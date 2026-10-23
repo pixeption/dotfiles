@@ -4,7 +4,7 @@
 # way (round-lib.sh) and leave the same files.
 #
 #   codex-round <implement|run|review|advise> -C <dir> -p <prompt-file> -o <out-file> [-u <unit>]...
-#               [--repo <dir>]... [-m openai/gpt-6.1-sol] [-e medium] [-s <session>]
+#               [--repo <dir>]... [-m openai/gpt-6.1-sol] [-e medium] [-s <session> | --fresh <reason>]
 #               [--no-subagents] [--title <t>] [--port 4096|--url <url>]
 #
 # Jobs: implement and run edit in place (OpenCode's default agent with --auto; CLI
@@ -22,9 +22,15 @@
 # CLI session (refused past codex's 30-minute prompt-cache TTL); a resume whose channel is down
 # exits 3. A usage limit on OpenCode does not try the CLI: it is the same account.
 #
+# Recheck loop: an -o named review-<unit>-r<N>.txt (N > 1) without -s resumes the session of
+# review-<unit>-r<N-1>.txt beside it when that has a .session, and only when it ran with the same -m
+# and -e (its .args); a different or unrecorded -m/-e is refused before any round file. --fresh
+# <reason> starts a new session instead, printing the reason and writing it into the .log; an
+# explicit -s wins. A resume refusal of an auto-resume names --fresh.
+#
 # Files: <out> (the final message, or `Blocked: <reason>` + the partial answer + a blocked BEES line),
 # .log (the raw event stream: never read it into context), .session, .pid (this script, written
-# before the run), .cwd, .url (OpenCode: the server it ran on) and .usage, written last because
+# before the run), .cwd, .args (`-m <model> -e <effort>`), .url (OpenCode: the server it ran on) and .usage, written last because
 # bees-watch reads it as "finished".
 #
 # Exit 0 finished · 1 the round failed or was refused · 2 usage · 3 codex unavailable.
@@ -99,7 +105,7 @@ esac
 
 model="openai/gpt-6.1-sol"   # standard tier: fast (priority) mode is off; pass -m openai/gpt-6.1-sol-fast to opt in
 effort="medium"
-workdir=""; promptfile=""; outfile=""; session=""; port="4096"; url=""; title=""; subagents=1
+workdir=""; promptfile=""; outfile=""; session=""; fresh=""; port="4096"; url=""; title=""; subagents=1
 units=(); repos=()
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -111,6 +117,7 @@ while [ $# -gt 0 ]; do
     -u|--unit)        units+=("$2"); shift 2 ;;
     --repo)           repos+=(--repo "$2"); shift 2 ;;
     -s|--session)     session="$2"; shift 2 ;;
+    --fresh)          fresh="$2"; shift 2 ;;
     --port)           port="$2"; shift 2 ;;
     --url)            url="$2"; shift 2 ;;
     --title)          title="$2"; shift 2 ;;
@@ -121,6 +128,7 @@ done
 [ -n "$workdir" ] && [ -d "$workdir" ] || die 2 "need -C <existing directory>"
 [ -n "$promptfile" ] && [ -f "$promptfile" ] || die 2 "need -p <prompt-file>"
 [ -n "$outfile" ] || die 2 "need -o <out-file>"
+[ -z "$session" ] || [ -z "$fresh" ] || die 2 "-s and --fresh exclude each other"
 command -v jq >/dev/null 2>&1 || die 1 "'jq' not on PATH (brew install jq)"
 if [ -n "$url" ]; then port="${url##*:}"; port="${port%%/*}"; else url="http://127.0.0.1:${port}"; fi
 
@@ -141,6 +149,30 @@ outfile="$(mkdir -p "$(dirname "$outfile")" && cd "$(dirname "$outfile")" && pwd
 workdir="$(cd "$workdir" && pwd -P)"
 [ -n "$title" ] || { title="$(basename "$outfile")"; [ "$role" = impl ] || title="review $title"; }
 logfile="${outfile}.log"; usagefile="${outfile}.usage"
+
+prev_round() { # prev_round <out-file>: review-<unit>-r<N-1>.txt for a review-<unit>-r<N>.txt with N > 1
+  [[ $(basename "$1") =~ ^(review-.+-r)([0-9]+)\.txt$ ]] && (( 10#${BASH_REMATCH[2]} > 1 )) &&
+    echo "$(dirname "$1")/${BASH_REMATCH[1]}$((10#${BASH_REMATCH[2]} - 1)).txt"
+}
+# A recheck resumes the previous round so the reviewer keeps what it read; a different -m/-e would
+# re-read the whole history cold, so it must start fresh on purpose.
+round_args="-m $model -e $effort"; resumed_from=""
+if [ -z "$session" ] && [ -z "$fresh" ] && prev="$(prev_round "$outfile")" && [ -s "$prev.session" ]; then
+  prev_args="$(cat "$prev.args" 2>/dev/null)"
+  [ "$prev_args" = "$round_args" ] ||
+    die 1 "$prev ran with ${prev_args:-unrecorded -m/-e}, not $round_args: a resume needs the same -m/-e; start fresh with --fresh \"<reason>\" and hand the reviewer $prev"
+  session="$(cat "$prev.session")"; resumed_from="$prev"
+  say "resuming session $session of $prev (--fresh \"<reason>\" starts a new one)"
+fi
+[ -z "$fresh" ] || say "fresh session: $fresh"
+resume_refused() { # resume_refused <exit>: a refused auto-resume points at --fresh
+  [ -z "$resumed_from" ] || say "auto-resume of $resumed_from refused: rerun with --fresh \"<reason>\" and hand the reviewer $resumed_from"
+  exit "$1"
+}
+round_started() { # the sidecars written just before the run, and the --fresh reason opening the log
+  echo $$ > "${outfile}.pid"; printf '%s\n' "$workdir" > "${outfile}.cwd"; printf '%s\n' "$round_args" > "${outfile}.args"
+  [ -z "$fresh" ] || printf 'codex-round: fresh session: %s\n' "$fresh" > "$logfile"
+}
 
 preflight() {
   "$here/opencode-preflight" --url "$url" --port "$port" -m "$model" -C "$workdir" ${repos[@]+"${repos[@]}"} \
@@ -167,9 +199,9 @@ cli_resume_checks() {
 case "$session" in
   "") preflight; rc=$?
       case "$rc" in 0) channel=opencode ;; 3) channel=cli; say "no OpenCode server — using the codex CLI" ;; *) exit 1 ;; esac ;;
-  ses_*) channel=opencode; opencode_resume_checks
+  ses_*) channel=opencode; (opencode_resume_checks) || resume_refused $?
          preflight; rc=$?; [ "$rc" = 0 ] || exit $(( rc == 3 ? 3 : 1 )) ;;
-  *) channel=cli; cli_resume_checks ;;
+  *) channel=cli; (cli_resume_checks) || resume_refused $? ;;
 esac
 if [ "$channel" = cli ]; then
   codex="$("$here/resolve-codex")" || die 3 "codex unavailable: no OpenCode server and no codex CLI"
@@ -198,7 +230,7 @@ if [ "$channel" = opencode ]; then
   [ -z "$agent" ] || curl -sf -m 10 "${url}/config" | jq -e --arg a "$agent" '
       .agent[$a].permission.edit == "deny" and ($a != "review-followup" or .agent[$a].permission.task == {"*": "deny", "scout": "allow"})' >/dev/null ||
     die 1 "server at ${url} lacks the required ${agent} permissions (started before the config change?); restart opencode serve and rerun"
-  echo $$ > "${outfile}.pid"; printf '%s\n' "$workdir" > "${outfile}.cwd"; printf '%s\n' "$url" > "${outfile}.url"
+  round_started; printf '%s\n' "$url" > "${outfile}.url"
   say "WATCH LIVE -> opencode attach ${url} --dir ${workdir}"
   run_args=(--auto); [ -z "$agent" ] || run_args=(--agent "$agent" --auto)
   [ -z "$session" ] || run_args+=(--session "$session")
@@ -211,15 +243,15 @@ if [ "$channel" = opencode ]; then
   exit $(( rc == 0 || rc == 3 ? rc : 1 ))
 fi
 
-echo $$ > "${outfile}.pid"; printf '%s\n' "$workdir" > "${outfile}.cwd"
+round_started
 cli_args=(-m "$cli_model" -c model_reasoning_effort="$effort" -c service_tier="$tier"
   --skip-git-repo-check --json --output-last-message "$outfile")
 # < /dev/null always: codex exec appends stdin as a block and hangs on an fd that never closes.
 if [ -n "$session" ]; then
-  (cd "$workdir" && "$codex" exec --sandbox "$sandbox" resume "$session" "${cli_args[@]}" "$prompt" < /dev/null > "$logfile" 2>&1)
+  (cd "$workdir" && "$codex" exec --sandbox "$sandbox" resume "$session" "${cli_args[@]}" "$prompt" < /dev/null >> "$logfile" 2>&1)
 else
   "$codex" exec -C "$workdir" --sandbox "$sandbox" -c 'project_doc_fallback_filenames=["CLAUDE.md"]' \
-    "${cli_args[@]}" "$prompt" < /dev/null > "$logfile" 2>&1
+    "${cli_args[@]}" "$prompt" < /dev/null >> "$logfile" 2>&1
 fi
 status=$?
 

@@ -73,7 +73,7 @@ stalled() {
   still=$((still + poll)); [ "$still" -ge $((stall_min * 60)) ]
 }
 
-"$@" < /dev/null > "$logfile" 2>&1 &
+"$@" < /dev/null >> "$logfile" 2>&1 &
 runpid=$!
 blocked=""; unsafe=""
 tick=0

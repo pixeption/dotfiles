@@ -77,7 +77,7 @@ ok() { echo "ok   $1"; }
 bad() { echo "FAIL $1: $2"; fail=1; }
 # round <want-exit> <job> <args>…: runs one round into a fresh $out, with fresh call logs.
 round() {
-  local want=$1 code; shift; n=$((n + 1)); out="$TMP/out/r$n.txt"
+  local want=$1 code; shift; n=$((n + 1)); out="$TMP/out/${OUT_NAME:-r$n.txt}"
   export STUB_CALLS="$TMP/calls/$n"; mkdir -p "$STUB_CALLS"
   "$SCRIPT" "$@" -C "$TMP/work" -p "$TMP/prompt" -o "$out" -u U-1 2>"$TMP/err/$n"; code=$?
   [ "$code" = "$want" ] || { echo "     exit $code, want $want; stderr: $(tail -3 "$TMP/err/$n")"; return 1; }
@@ -151,6 +151,32 @@ then ok "CLI review without a verdict"; else bad "CLI review without a verdict" 
 export ANSWER=$'Findings.\n\n**Verdict: REQUEST_CHANGES**'
 if round 0 review --url "$dead" && [ "$(tail -n 1 "$out")" = CHANGES_REQUIRED ]
 then ok "CLI review with a markdown verdict"; else bad "CLI review with a markdown verdict" "$(tail -n 1 "$out")"; fi
+
+# The recheck loop: review-<unit>-r<N>.txt resumes r<N-1>'s session when it ran with the same -m/-e.
+prior() { # prior <name> <session> [args]: a finished earlier round's sidecars
+  echo "$2" > "$TMP/out/$1.session"; [ -z "${3:-}" ] || echo "$3" > "$TMP/out/$1.args"
+}
+refused() { ! called codex && [ ! -e "$out" ] && [ ! -e "$out.pid" ] && grep -q -- "$1" "$TMP/err/$n"; }
+prior review-A-r1.txt 0199-uuid "-m openai/gpt-6.1-sol -e medium"
+if OUT_NAME=review-A-r2.txt round 0 review --url "$dead" --no-subagents &&
+   grep -q "^exec --sandbox read-only resume 0199-uuid " "$STUB_CALLS/codex" && grep -q "resuming session 0199-uuid" "$TMP/err/$n" &&
+   [ "$(cat "$out.args")" = "-m openai/gpt-6.1-sol -e medium" ]
+then ok "recheck r2 resumes r1's session"; else bad "recheck auto-resume" "$(cat "$TMP/err/$n")"; fi
+if OUT_NAME=review-A-r3.txt round 1 review --url "$dead" --no-subagents -e high && refused 'needs the same -m/-e; start fresh with --fresh'
+then ok "recheck with another effort refused"; else bad "recheck with another effort" "$(cat "$TMP/err/$n")"; fi
+if OUT_NAME=review-A-r3.txt round 1 review --url "$dead" --no-subagents && refused 'auto-resume of .*review-A-r2.txt refused: rerun with --fresh'
+then ok "a resume check refusing the auto-resume names --fresh"; else bad "refused auto-resume" "$(cat "$TMP/err/$n")"; fi
+prior review-B-r1.txt 0199-uuid
+if OUT_NAME=review-B-r2.txt round 1 review --url "$dead" --no-subagents && refused 'unrecorded -m/-e'
+then ok "recheck after a round with unrecorded -m/-e refused"; else bad "recheck after unrecorded args" "$(cat "$TMP/err/$n")"; fi
+if OUT_NAME=review-B-r2.txt round 0 review --url "$dead" --no-subagents --fresh "other artifact" && ! grep -q resume "$STUB_CALLS/codex" &&
+   [ "$(head -1 "$out.log")" = "codex-round: fresh session: other artifact" ] && grep -q "fresh session: other artifact" "$TMP/err/$n"
+then ok "--fresh skips the auto-resume and logs its reason"; else bad "--fresh" "$(cat "$TMP/err/$n")"; fi
+if OUT_NAME=review-B-r3.txt round 0 review --url "$dead" --no-subagents -e high -s 0199-uuid && grep -q "resume 0199-uuid " "$STUB_CALLS/codex"
+then ok "an explicit -s wins over the auto-resume"; else bad "explicit -s" "$(cat "$TMP/err/$n")"; fi
+prior review-C-r0.txt 0199-uuid "-m openai/gpt-6.1-sol -e medium"
+if OUT_NAME=review-C-r1.txt round 0 review --url "$dead" --no-subagents && ! grep -q resume "$STUB_CALLS/codex"
+then ok "recheck r1 starts fresh"; else bad "recheck r1" "$(cat "$STUB_CALLS/codex")"; fi
 
 n=$((n + 1)); out="$TMP/out/r$n.txt"; echo keep > "$out"; export STUB_CALLS="$TMP/calls/$n"; mkdir -p "$STUB_CALLS"
 "$SCRIPT" implement -C "$TMP/work" -p "$TMP/prompt" -o "$out" --url "$dead" 2>/dev/null; code=$?
