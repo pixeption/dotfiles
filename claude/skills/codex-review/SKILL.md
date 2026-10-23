@@ -93,6 +93,11 @@ session too**: a resume with a different `-e`/`-m` invalidates the prompt cache 
 whole history cold. For a different effort, start fresh with a round-1 prompt and hand it the
 previous session's out-file to read.
 
+Under bees, recheck 1 of a fix unit starts a fresh session pointed at the review file; every later
+recheck of that unit resumes the previous round's session. `codex-round` does this by out-file name
+(`review-<unit>-r<N>.txt` resumes `-r<N-1>`'s session when it ran with the same `-m`/`-e`, and
+refuses otherwise); `--fresh "<reason>"` overrides it for the cases above.
+
 **A review session continues further than an implementor's**, since a resumed round rereads
 findings, not the repo: past the session threshold the hook refuses `-s`; start fresh and hand over
 the last out-file.

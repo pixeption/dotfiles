@@ -140,7 +140,8 @@ not-started item depending on the faulty one; a Minor runs only in an idle lane,
 row (priority `review`) at once; a Nit rides with a fix unit. No exact fix: a diagnosis first.
 One review's lines are one fix unit `<item>-fix<n>`: `reuse <lane> --unit <item>-fix<n> --base
 <target tip> --target <target>`, `bees-brief --kind fix` (briefs "Composing a brief"); once it
-hands back, codex `--kind recheck` on `git diff <base>..HEAD` until every id is Fixed; then `land
+hands back, codex `--kind recheck` on `git diff <base>..HEAD` until every id is Fixed
+([review.md "Once per unit"](reference/review.md#once-per-unit)); then `land
 … --message 'fix(<scope>): <item> <ids> — <summary>'`, no `--mark`; a rebase conflict returns to
 the implementor to resolve, rerun the item's filter and recheck the resolution diff before
 retrying land; no review after landing. Log each recheck `[<item>-fix<n>] review: <sha> recheck

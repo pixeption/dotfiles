@@ -22,8 +22,9 @@ When codex is unavailable (both channels down or a usage limit), the review is s
 | Every fix unit | fix → recheck before it lands (SKILL.md "Fixes"), skipped and logged only when codex is unavailable |
 
 Code reviews check the change against the item's brief and Tests. The reviewed SHA is the landed
-SHA, and its verdict is the item's `review:` log line. A recheck is a fresh session pointed at the review
-file whenever the first passed its review line (`codex-review` "One session for the whole loop").
+SHA, and its verdict is the item's `review:` log line. Recheck 1 of a fix unit starts a fresh
+session pointed at the review file; every later recheck of that fix unit resumes the previous round's
+session (codex-review "One session for the whole loop").
 
 ## The review
 
