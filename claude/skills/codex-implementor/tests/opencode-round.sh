@@ -11,6 +11,9 @@
 #   newer-step-open     - a newer message's step began and never finished, server says stop for the
 #                         text message: exit 1.
 #   verdict-*, advise-* - a review must end in a verdict (markdown normalised); advise keeps prose.
+#   never-started       - the run prints nothing: killed after OPENCODE_ROUND_START_SEC, exit 1, BEES blocked.
+#   activity-unreadable - the session stays busy but its messages cannot be read (a wedged server):
+#                         a stall after OPENCODE_ROUND_STALL_MIN, exit 1, BEES blocked.
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 SCRIPT="$here/../scripts/opencode-round"
@@ -74,4 +77,16 @@ review verdict-heading 0 '## Verdict: APPROVE' '^APPROVE$'
 review verdict-bold 0 '**Verdict: REQUEST_CHANGES**' '^CHANGES_REQUIRED$'
 review verdict-prose 1 'I would approve this.' 'blocked'
 review advise-prose 0 'I would approve this.' '^I would approve this\.$' advise
+# A wedged server: the attach never prints a session, or the session stays busy with nothing readable.
+wedged() { # wedged <name> <want-blocked-regex> <run command>...
+  local name=$1 re=$2 out="$TMP/$1.txt" code; shift 2
+  "$SCRIPT" --url "$url" -C "$TMP" --role impl -o "$out" -u STEP-05 -- "$@" 2>/dev/null; code=$?
+  if [[ $code == 1 && $(head -1 "$out") =~ $re && $(tail -n 1 "$out") == "BEES: results=STEP-05:blocked:-" ]]; then echo "ok   $name"
+  else echo "FAIL $name (exit $code): $(head -1 "$out")"; fail=1; fi
+}
+OPENCODE_ROUND_POLL=1 OPENCODE_ROUND_START_SEC=2 wedged never-started '^Blocked: the run never started' sleep 30
+rm -rf "$TMP/www/session"; mkdir -p "$TMP/www/session"; echo '[]' > "$TMP/www/permission"
+jq -n --arg s "$sid" '{($s): {type: "busy"}}' > "$TMP/www/session/status"
+OPENCODE_ROUND_POLL=5 OPENCODE_ROUND_STALL_MIN=1 wedged activity-unreadable "^Blocked: the session's activity was unreadable" \
+  sh -c 'head -1 "$1"; exec sleep 300' - "$FIXTURE"
 exit $fail

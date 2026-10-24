@@ -9,9 +9,13 @@
 # can answer it; a /permission query or a reject that fails stops the run and aborts its session
 # (or the Blocked line says it is still pending and must not be resumed). A busy session whose model
 # stream produces nothing for OPENCODE_ROUND_STALL_MIN minutes (default 15) with no tool being formed
-# or run is aborted and the round fails; a provider retry (status `retry`) or a failed probe restarts
-# the count. The provider can hold a stream open indefinitely without tripping OpenCode's own
-# chunkTimeout (2026-09-28: 107 min on one reasoning line). Afterwards:
+# or run is aborted and the round fails; a provider retry (status `retry`) or an unreadable status
+# restarts the count, while an activity probe that cannot be read counts as no progress (a wedged
+# server still reports the session busy but answers nothing about it). The provider can hold a
+# stream open indefinitely without tripping OpenCode's own chunkTimeout (2026-09-28: 107 min on one
+# reasoning line). A run that prints no session within
+# OPENCODE_ROUND_START_SEC seconds (default 300) is killed and the round fails: a wedged server
+# accepts the attach but never creates the session. Afterwards:
 # <out-file>.session, the out-file (the final assistant message, via extract-opencode-final), then
 # <out-file>.usage, written last because bees-watch reads it as "finished". The round FAILED when an
 # ask was rejected or could not be checked, the stream stalled, the log has an `error` event, the
@@ -58,15 +62,16 @@ reject() {
 }
 
 poll="${OPENCODE_ROUND_POLL:-15}"; stall_min="${OPENCODE_ROUND_STALL_MIN:-15}"
+start_sec="${OPENCODE_ROUND_START_SEC:-300}"   # a healthy server prints the session in seconds
 activity=""; still=0
 session_status() { curl -sfG -m 10 "${url}/session/status" --data-urlencode "directory=${dirs[0]}" 2>/dev/null |
   jq -r --arg s "$1" '.[$s].type // empty' 2>/dev/null; }
 stalled() {
   local now="" state=""
-  if ! state="$(session_status "$1")" || [ "$state" != busy ] ||
-     ! now="$("$here/opencode-activity" "$url" "${dirs[0]}" "$1")"; then
+  if ! state="$(session_status "$1")" || [ "$state" != busy ]; then
     activity=""; still=0; return 1
   fi
+  now="$("$here/opencode-activity" "$url" "${dirs[0]}" "$1")" || now=unreadable
   if [ -z "$now" ] || [ "$now" = tool ] || [ "$now" != "$activity" ]; then
     activity="$now"; still=0; return 1
   fi
@@ -79,7 +84,12 @@ blocked=""; unsafe=""
 tick=0
 while kill -0 "$runpid" 2>/dev/null; do
   sleep 1; tick=$((tick + 1)); [ $((tick % poll)) = 0 ] || continue
-  sid="$(session_id)"; [ -n "$sid" ] || continue
+  sid="$(session_id)"
+  if [ -z "$sid" ]; then
+    [ "$tick" -ge "$start_sec" ] || continue
+    blocked="Blocked: the run never started — no session after ${start_sec} s; the server is likely wedged (opencode-preflight restarts it once no round is attached)."
+    kill "$runpid" 2>/dev/null; break
+  fi
   if ! ask="$(pending_ask "$sid")"; then
     unsafe="Could not read /permission for session ${sid}"
   elif [ -n "$ask" ]; then
@@ -88,6 +98,7 @@ while kill -0 "$runpid" 2>/dev/null; do
     reject "$ask" || unsafe="Rejecting the ask failed"
   elif stalled "$sid"; then
     blocked="Blocked: the model stream stalled — no output and no tool running for ${stall_min} min."
+    [ "$activity" = unreadable ] && blocked="Blocked: the session's activity was unreadable for ${stall_min} min; the server is likely wedged."
     abort_session "$url" "$sid" "${dirs[@]}" && blocked="$blocked Session aborted; resume it with -s." || unsafe="Aborting the stalled stream failed"
   else
     continue
