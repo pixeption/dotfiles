@@ -286,10 +286,13 @@ print(next((e["location"] + "/Contents/MacOS/Unity" for e in json.load(sys.stdin
 # `unity run` adds -quit and would exit before the runner's asynchronous run starts. Run it only
 # with `&`: it exits, and a ( ) body would fork a second process the stop signal never reaches.
 run_shard() {
-  local out="$2/Logs/unity-suite-shard.xml" deadline=$((SECONDS + TIMEOUT)) pid="" rc
-  trap '[[ -z "$pid" ]] || { kill -KILL "$pid"; wait "$pid"; } 2>/dev/null' EXIT
+  local out="$2/Logs/unity-suite-shard.xml" deadline=$((SECONDS + TIMEOUT)) pid="" rc launched=""
+  # <report>.editor: the editor's launch and exit times, written however the worker ends, for print_timing.
+  trap '[[ -z "$pid" ]] || { kill -KILL "$pid"; wait "$pid"; } 2>/dev/null
+        [[ -z "$launched" ]] || echo "$launched $EPOCHREALTIME" >"$out.editor"' EXIT
   trap 'exit 143' TERM
-  mkdir -p "$2/Logs" && rm -f "$out" "$out.plan.json" "$out.progress" || die "could not prepare shard $1's reports"
+  mkdir -p "$2/Logs" && rm -f "$out" "$out.plan.json" "$out.progress" "$out.editor" || die "could not prepare shard $1's reports"
+  launched=$EPOCHREALTIME
   "$UNITY" -batchmode -projectPath "$2" -logFile "$2/Logs/Editor.log" -executeMethod UnitySuite.ShardRunner.Run \
     -shard "$1/$SHARDS" -shardOut "$out" ${TIMINGS[@]:+"${TIMINGS[@]}"} \
     ${FILTER:+-shardFilter "$FILTER"} ${CATEGORY:+-shardCategory "$CATEGORY"} >/dev/null 2>&1 &
@@ -309,7 +312,7 @@ stop_shards() {
 }
 
 run_shards() {
-  local root k shard pids=() timings p rc broken=0
+  local root k shard prepared pids=() timings p rc broken=0
   mkdir -p "$SHARD_ROOT" && root=$(cd "$SHARD_ROOT" && pwd) || die "cannot create --shard-root $SHARD_ROOT"
   # The last merged report: its per-test durations balance the next split.
   timings="$root/timings.xml"
@@ -319,12 +322,13 @@ run_shards() {
   MIRROR_PATHS=(); [[ -z "$paths" ]] || readarray -t MIRROR_PATHS <<<"$paths"
   echo "running in $SHARDS shard editors under $root" >&2
   for ((k = 1; k <= SHARDS; k++)); do
-    shard="$root/shard-$k/$(basename "$PROJECT")"
+    shard="$root/shard-$k/$(basename "$PROJECT")" prepared=$EPOCHREALTIME
     [[ -d "$shard" ]] || seed_shard "$root/shard-$k" "$shard"
     project_idle "$shard" || die "$shard is held by a running editor"
     sync_shard "$shard"
     sync_mirrors "$root/shard-$k"
     ensure_head "$root/shard-$k"
+    SHARD_PREP+=("$shard/Logs/unity-suite-shard.xml" "$prepared" "$EPOCHREALTIME")
   done
   trap stop_shards EXIT; trap 'exit 130' INT; trap 'exit 143' TERM
   for ((k = 1; k <= SHARDS; k++)); do
@@ -345,7 +349,7 @@ run_shards() {
   done
   trap - EXIT INT TERM
 
-  python3 - "$REPORT" "$root" "$(basename "$PROJECT")" "$SHARDS" <<'MERGE' || exit 2
+  python3 - "$REPORT" "$root" "$(basename "$PROJECT")" "$SHARDS" <<'MERGE' || { print_timing; exit 2; }
 import json, os, re, sys, xml.etree.ElementTree as ET
 from collections import Counter
 report, root, name, shards = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
@@ -409,7 +413,7 @@ run.attrib.update(total=str(sum(seen.values()) + len(explicit)), passed=count("P
                   inconclusive=count("Inconclusive"), skipped=count("Skipped"))
 ET.ElementTree(run).write(report, encoding="utf-8", xml_declaration=True)
 MERGE
-  (( broken == 0 )) || DIE_CODE=2 die "a shard editor crashed or timed out (see its Logs/Editor.log)"
+  (( broken == 0 )) || { print_timing; DIE_CODE=2 die "a shard editor crashed or timed out (see its Logs/Editor.log)"; }
   # A full run replaces the timings, dropping removed tests; a filtered run merges its durations in, so
   # the tests it added are weighed by their own time next run, and the unselected keep theirs.
   if [[ -z "$FILTER$CATEGORY" ]]; then cp "$REPORT" "$timings"; else merge_timings "$timings" "$REPORT"; fi
@@ -429,6 +433,40 @@ os.replace(timings + ".tmp", timings)
 TIMINGS
 }
 
+# Prints the run's timing lines: per shard its test time (its report's duration), its wall (its own
+# preparation plus its editor's lifetime, since all shards are prepared before any editor starts) and
+# their difference, the overhead; then the run's test time, summed over its assemblies, and its wall.
+# A value no report backs prints n/a.
+print_timing() {
+  python3 - "$RUN_START" "$EPOCHREALTIME" "$REPORT" ${SHARD_PREP[@]+"${SHARD_PREP[@]}"} <<'TIMING'
+import sys, xml.etree.ElementTree as ET
+start, end, report, prep = float(sys.argv[1]), float(sys.argv[2]), sys.argv[3], sys.argv[4:]
+def parse(path):
+    try: return ET.parse(path).getroot()
+    except (OSError, ET.ParseError): return None
+def editor_span(xml):
+    try: launched, exited = map(float, open(xml + ".editor").read().split()); return exited - launched
+    except (OSError, ValueError): return None
+seconds = lambda v: "n/a" if v is None else f"{v:.1f} s"
+assemblies = lambda root: sum(float(s.get("duration", 0)) for s in root.iter("test-suite") if s.get("type") == "Assembly")
+shards = [(prep[i], float(prep[i + 1]), float(prep[i + 2])) for i in range(0, len(prep), 3)]
+roots, tests = [], []
+for k, (xml, prepared, ready) in enumerate(shards, 1):
+    root, span = parse(xml), editor_span(xml)
+    test = None if root is None else float(root.get("duration", 0))
+    wall = None if span is None else ready - prepared + span
+    overhead = None if None in (test, wall) else wall - test
+    print(f"timing: shard {k}: test {seconds(test)} · overhead {seconds(overhead)} · wall {seconds(wall)}")
+    if root is not None: roots.append(root); tests.append(test)
+if not shards: roots = [r for r in [parse(report)] if r is not None]
+missing = len(shards) - len(roots) if shards else 1 - len(roots)
+note = f", {missing} without a report" if missing else ""
+slowest = f" · slowest shard test {seconds(max(tests, default=None))}" if shards else ""
+print(f"timing: total test {sum(map(assemblies, roots)):.1f} s (sum of assembly durations{note}){slowest} · run wall {end - start:.1f} s")
+TIMING
+}
+
+RUN_START=$EPOCHREALTIME SHARD_PREP=()
 if [[ -n "$SHARDS" ]]; then
   run_shards
 else
@@ -475,3 +513,6 @@ for tc in bad:
     print("   ", (msg.text or "").strip()[:300] if msg is not None else "")
 sys.exit(1 if bad or failed != "0" or os.environ.get("UNITY_SUITE_SHARD_FAILED") == "1" else 0)
 PY
+rc=$?
+print_timing
+exit "$rc"

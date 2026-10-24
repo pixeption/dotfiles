@@ -6,7 +6,8 @@
 # run merges its durations into them instead; --filter and --category reach every shard. A duplicate
 # test, a shard without a report, shards listing different tests, a crashed or hung shard editor, a
 # failed suite and an occupied shard fail the run; a shard killed at its timeout names the tests
-# it did not finish; stopping the run stops its editors.
+# it did not finish; stopping the run stops its editors. Every sharded run, failed or not, and an unsharded
+# run with a report end with their timing lines.
 set -uo pipefail
 SCRIPT="$(cd "$(dirname "$0")/.." && pwd)/scripts/unity-suite"
 TMP=$(mktemp -d); trap 'pkill -KILL -f "$TMP/" 2>/dev/null; rm -rf "$TMP"' EXIT
@@ -18,9 +19,15 @@ mkdir -p "$SRC/.claude/skills/x" && touch "$SRC/.claude/skills/x/new.md"
 mkdir -p "$TMP/src/Shared/pkg" "$TMP/src/docs/ui" && touch "$TMP/src/Shared/pkg/package.json" "$TMP/src/docs/ui/spec.yaml"
 echo '{"dependencies":{"shared":"file:../../Shared/pkg","abs":"file:/opt/pkg","reg":"1.0.0"}}' >"$SRC/Packages/manifest.json"
 
+# The stub CLI: no editor open, and an unsharded `unity test` writes a one-assembly report.
 cat >"$TMP/home/.unity/bin/unity" <<EOF
 #!/usr/bin/env bash
-echo '{"data":[{"version":"1.0f1","location":"$TMP/Unity.app"}]}'
+case \$1 in
+  status) echo '{"data":{}}';;
+  test) while [[ \$# -gt 0 ]]; do [[ \$1 == --output ]] && out=\$2; shift; done
+        echo '<test-run total="1" passed="1" duration="3"><test-suite type="Assembly" duration="2.5"><test-case fullname="A.a" result="Passed"/></test-suite></test-run>' >"\$out";;
+  *) echo '{"data":[{"version":"1.0f1","location":"$TMP/Unity.app"}]}';;
+esac
 EOF
 # The stub runner: shard 1 runs A.a, shard 2 runs B.b. STUB picks shard 2's misbehaviour: dup also
 # runs A.a, none writes nothing, drift lists and runs C.c in place of B.b, unplanned runs X.y in
@@ -53,7 +60,7 @@ tests=${tests//_GeneratedTestCase2/}
 [[ $k == 2 && $STUB == unplanned ]] && tests=X.y
 
 suite=Passed; [[ $k == 1 && $STUB == suitefail ]] && suite='Failed" site="TearDown'
-{ echo "<test-run duration=\"1\"><test-suite fullname=\"S$k\" result=\"$suite\"><failure><message>teardown threw</message></failure>"
+{ echo "<test-run duration=\"$k\"><test-suite type=\"Assembly\" duration=\"$k.5\" fullname=\"S$k\" result=\"$suite\"><failure><message>teardown threw</message></failure>"
   for t in $tests; do echo "<test-case fullname=\"$t\" result=\"Passed\" duration=\"${DUR:-0.5}\"/>"; done
   echo '</test-suite></test-run>'; } >"$out"
 [[ $k == 2 && $STUB == crash ]] && exit 3
@@ -66,11 +73,21 @@ run() { HOME="$TMP/home" STUB_ARGS="$TMP/args" STUB=$1 exec "$SCRIPT" "$SRC" --s
 suite() { run "$@" 2>&1; }
 editors() { pgrep -f "$TMP/Unity.app" >/dev/null; }
 fail() { echo "FAIL $1"; printf '%s\n' "$out"; exit 1; }
+# shard_timing <k> <test>: shard k's timing line carries that test time and an overhead of wall − test.
+shard_timing() {
+  [[ $out =~ "timing: shard $1: test $2 · overhead "(-?[0-9.]+ s|n/a)" · wall "([0-9.]+)" s" ]] || return 1
+  [[ $2 == n/a ]] && { [[ ${BASH_REMATCH[1]} == n/a ]]; return; }
+  python3 -c 'import sys; t, o, w = map(float, sys.argv[1:]); sys.exit(abs(w - t - o) > 0.11)' "${2% s}" "${BASH_REMATCH[1]% s}" "${BASH_REMATCH[2]}"
+}
 
 out=$(suite ok); code=$?
 [[ $code == 0 && $out == *"2/3 passed, 0 failed, 1 skipped"* ]] || fail "merged run (exit $code)"
 grep -q 'fullname="E.x" name="E.x" result="Skipped" label="Explicit"' "$TMP/report.xml" || fail "explicit test in the report"
 echo "ok   two shards and an explicit test merge into one report"
+shard_timing 1 "1.0 s" && shard_timing 2 "2.0 s" \
+  && [[ $out =~ "timing: total test 4.0 s (sum of assembly durations) · slowest shard test 2.0 s · run wall "[0-9.]+" s" ]] \
+  || fail "timing lines"
+echo "ok   each shard prints its test, overhead (wall − test) and wall, and the run its summed assembly time and wall"
 git -C "$ROOT/shard-2" rev-parse -q --verify HEAD >/dev/null && [[ -f "$ROOT/shard-2/GameCore/Library/warm" && -f "$ROOT/shard-2/GameCore/Assets/Editor/Tool.cs" \
    && -f "$ROOT/shard-2/GameCore/Assets/Editor/ShardRunner/ShardRunner.cs" ]] || fail "seeded shard layout"
 echo "ok   a missing shard is seeded: git checkout with a HEAD, cloned Library, synced sources, runner installed"
@@ -120,7 +137,9 @@ out=$(suite dup); code=$?
 echo "ok   a test run by two shards fails the run"
 out=$(suite none); code=$?
 [[ $code == 2 && $out == *"shard 2 wrote no report"* ]] || fail "missing report (exit $code)"
-echo "ok   a shard without a report fails the run"
+shard_timing 1 "1.0 s" && shard_timing 2 n/a && [[ $out == *"timing: total test 1.5 s (sum of assembly durations, 1 without a report)"* ]] \
+  || fail "timing without a report"
+echo "ok   a shard without a report fails the run, and still prints its timing and the total"
 
 out=$(suite drift); code=$?
 [[ $code == 2 && $out == *"shard 2: its test list differs from shard 1's"* ]] || fail "same-count test list drift (exit $code)"
@@ -140,7 +159,8 @@ echo "ok   a shard editor that crashes after writing its report fails the run"
 start=$SECONDS; out=$(suite hang --timeout 2); code=$?
 [[ $code == 2 && $out == *"shard 2 timed out after 2s"* ]] && (( SECONDS - start < 8 )) && ! editors \
   || fail "hung editor that ignores SIGTERM (exit $code, $((SECONDS - start)) s)"
-echo "ok   a hung shard editor is killed at the timeout and fails the run"
+shard_timing 2 n/a && [[ $out == *"timing: total test 1.5 s"* ]] || fail "timing of a timed-out shard"
+echo "ok   a hung shard editor is killed at the timeout and fails the run, and still prints its timing and the total"
 out=$(suite slow --timeout 2); code=$?
 [[ $code == 2 && $out == *"shard 2 did not finish 1 of its planned tests; stopped in B.c"* ]] \
   && grep -qx B.c "$ROOT/shard-2/GameCore/Logs/unity-suite-shard.xml.unfinished" || fail "timed-out shard names its unfinished tests (exit $code)"
@@ -160,3 +180,8 @@ mkdir -p "$TMP/held"; printf '#!/usr/bin/env bash\nsleep 30\n' >"$TMP/held/Unity
 out=$(suite ok); code=$?; kill "$held"
 [[ $code != 0 && $out == *"shard-1/GameCore is held by a running editor"* ]] || fail "occupied shard (exit $code)"
 echo "ok   a shard held by a batch editor is refused, its path read literally, not as a regex"
+
+out=$(HOME="$TMP/home" "$SCRIPT" "$SRC" --output "$TMP/single.xml" 2>&1); code=$?
+[[ $code == 0 && $out =~ "timing: total test 2.5 s (sum of assembly durations) · run wall "[0-9.]+" s" && $out != *"timing: shard"* ]] \
+  || fail "unsharded timing (exit $code)"
+echo "ok   an unsharded run prints the total timing line"
