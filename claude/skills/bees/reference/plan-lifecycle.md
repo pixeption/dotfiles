@@ -84,7 +84,8 @@ model id that exists:
 Exit 0 = the server is up, carries the fence, lists the model, and every `--repo` outside `-C` is
 inside the fence (as given and symlink-resolved; the last matching rule wins). A repo you do not
 pass is unchecked, so pass the plan's repo and every sibling the brief names, as absolute paths.
-A failure restarts an idle server and checks again; a busy server is never restarted. What still
+A failure restarts an idle server and checks again; a busy server is never restarted, but a wedged
+one (its session listing never answers) is idle once no round is attached. What still
 fails names the path to allow in `opencode.jsonc` — an owner edit; their reviews are skipped and
 logged `review: skipped, codex unavailable` until then.
 

@@ -7,22 +7,25 @@ only, so a long-running server can lack the fence, lack a newly allowed director
 model the wrapper asks for (a stale catalogue: `ProviderModelNotFoundError`, 2026-09-24).
 
   opencode-preflight -m <provider/model> -C <dir> [--repo <dir>]... [--url http://127.0.0.1:4096]
-                     [--port 4096] [--serverlog <file>] [--no-restart] [--max-rss-mb 4096]
-  opencode-preflight --stop [--url http://127.0.0.1:4096] [--port 4096]
+                     [--port 4096] [--serverlog <file>] [--no-restart] [--max-rss-mb 4096] [--wedge-sec 10]
+  opencode-preflight --stop [--url http://127.0.0.1:4096] [--port 4096] [--wedge-sec 10]
 
 Checks, against the live server:
   fence  /config has a permission.external_directory block
   paths  every --repo outside -C is allowed by that block, both as given and symlink-resolved
          (-C itself is the session's own directory)
   model  -m is listed by /config/providers
+  wedge  a session listing answers within --wedge-sec (a wedged server answers /config but never its
+         database: every session on it is frozen and every new run hangs before its session)
   memory the server's resident memory is under --max-rss-mb (it keeps every session it has served
          on its JavaScript heap, so a week-old server reaches gigabytes)
 A server that is down is started. A failed check restarts it only when no `opencode run`/`attach`
 process names its port and no session in any directory is busy, then checks again; a busy server,
-or one whose sessions cannot be listed, is never restarted. Memory alone never refuses a round: a
+or one whose sessions cannot be listed, is never restarted — except a wedged one, idle once no
+client is attached, since none of its sessions can progress. Memory alone never refuses a round: a
 busy server over the cap (or one under --no-restart) gets a warning and exit 0, so parallel rounds
 do not serialise on it; fence, path and model findings on a busy server still exit 1.
---stop stops `opencode serve --port <p>` only when it is idle by the same test, exit 1 naming why
+--stop stops `opencode serve --port <p>` only when it is idle by the same test (wedged included), exit 1 naming why
 not; exit 0 when it stopped or was not running. Success prints one line naming the
 server state, the model and the repos checked against the fence. Exit 0 ok · 1 not fixed · 2 usage ·
 3 no server and it cannot be started (`opencode` missing, or `serve` exits or times out), which
@@ -34,7 +37,7 @@ fromConfig): a leading `~/` or `$HOME` becomes the home dir, `*` matches any run
 A file's ask is `<its directory>/*`, from the given path on some tool paths and the canonical one on
 others, so a repo passes only when both spellings are allowed.
 """
-import argparse, json, os, re, shutil, subprocess, sys, time, urllib.parse, urllib.request
+import argparse, json, os, re, shutil, socket, subprocess, sys, time, urllib.parse, urllib.request
 
 
 def say(msg):
@@ -52,6 +55,18 @@ def get(url, path):
             return json.load(r)
     except Exception:
         return None
+
+
+WEDGED = "the server is wedged: its session listing did not answer — restart it once no round is attached"
+
+
+def wedged(url, seconds):
+    """True only when the listing times out; a refused or failed request is some other problem."""
+    try:
+        urllib.request.urlopen(url + "/experimental/session?limit=1", timeout=seconds).close()
+        return False
+    except Exception as e:
+        return isinstance(e, socket.timeout) or isinstance(getattr(e, "reason", None), socket.timeout)
 
 
 def expand_home(pattern):
@@ -89,11 +104,11 @@ def over_memory(port, max_rss_mb):
     return [f"the server holds {rss} MB resident, over --max-rss-mb {max_rss_mb}"] if rss > max_rss_mb else []
 
 
-def problems(url, model, workdir, repos):
+def problems(url, model, workdir, repos, wedge_sec):
     config = get(url, "/config")
     if config is None:
         return ["no server"]
-    out = []
+    out = [WEDGED] if wedged(url, wedge_sec) else []
     fence = (config.get("permission") or {}).get("external_directory")
     if not isinstance(fence, dict):
         out.append("the server has no permission fence (external_directory) — every outside path would be an ask nobody answers")
@@ -127,10 +142,10 @@ def client_attached(port):
     return clients.returncode != 1
 
 
-def busy_reason(url, port):
+def busy_reason(url, port, is_wedged):
     if client_attached(port):
         return "a client is attached"
-    if session_busy(url):
+    if not is_wedged and session_busy(url):
         return "a session is busy or its status is unreadable"
     return None
 
@@ -168,11 +183,11 @@ def kill_server(url, port):
     wait(url, False, 10) or fail(f"server at {url} did not stop (not started as 'opencode serve --port {port}'?) — stop it by hand")
 
 
-def stop_server(url, port):
+def stop_server(url, port, wedge_sec):
     if get(url, "/config") is None:
         say(f"no server at {url}")
         return 0
-    reason = busy_reason(url, port)
+    reason = busy_reason(url, port, wedged(url, wedge_sec))
     if reason:
         fail(f"not stopping {url}: {reason}")
     kill_server(url, port)
@@ -191,12 +206,13 @@ def main():
     a.add_argument("--serverlog")
     a.add_argument("--no-restart", action="store_true")
     a.add_argument("--max-rss-mb", type=int, default=4096)  # restarts a days-old server, not one mid-plan
+    a.add_argument("--wedge-sec", type=float, default=10)  # a healthy listing answers in milliseconds
     a = a.parse_args()
     url = a.url or f"http://127.0.0.1:{a.port}"
     endpoint = urllib.parse.urlsplit(url)
     a.port = str(endpoint.port or (443 if endpoint.scheme == "https" else 80))
     if a.stop:
-        return stop_server(url, a.port)
+        return stop_server(url, a.port, a.wedge_sec)
     if not (a.model and a.dir):
         say("need -m <provider/model> and -C <dir>, or --stop")
         return 2
@@ -208,12 +224,12 @@ def main():
     if get(url, "/config") is None:
         start(url, a.port, a.serverlog)
         server = "started"
-    found = problems(url, a.model, workdir, repos)
+    found = problems(url, a.model, workdir, repos, a.wedge_sec)
     memory = over_memory(a.port, a.max_rss_mb)
     if not found and not memory:
         ok(server)
         return 0
-    reason = "--no-restart" if a.no_restart else busy_reason(url, a.port)
+    reason = "--no-restart" if a.no_restart else busy_reason(url, a.port, WEDGED in found)
     if reason and not found:
         say(f"warning: {memory[0]} — not restarting: {reason}")
         ok(server)
@@ -226,7 +242,7 @@ def main():
     say(f"{'; '.join(found + memory)} — restarting the idle server")
     kill_server(url, a.port)
     start(url, a.port, a.serverlog, unavailable_code=1)
-    found = problems(url, a.model, workdir, repos)
+    found = problems(url, a.model, workdir, repos, a.wedge_sec)
     for p in found:
         say(f"after restart: {p}")
     if found:

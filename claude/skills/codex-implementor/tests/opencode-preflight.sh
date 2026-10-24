@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Offline test for opencode-preflight's memory cap and --stop. A stub server answering /config,
+# Offline test for opencode-preflight's memory cap, wedge check and --stop. A stub server answering /config,
 # /config/providers, /experimental/session and /session/status from $WWW runs as
 # `opencode serve --port <p>` on a private port, so server_rss_mb, the restart's pkill and the
-# cap see it; a stub `opencode` on PATH starts the same stub on a restart. Never touches the real server.
+# cap see it; a stub `opencode` on PATH starts the same stub on a restart. A `<path>.hang` file in
+# $WWW makes the next request for it hang once (a wedged server). Never touches the real server.
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 SCRIPT="$here/../scripts/opencode-preflight"
@@ -11,15 +12,17 @@ mkdir -p "$TMP/bin" "$TMP/srv" "$TMP/www" "$TMP/work"
 export PATH="$TMP/bin:$PATH" WWW="$TMP/www" PIDFILE="$TMP/pidfile"
 
 cat > "$TMP/srv/opencode" <<'STUB'
-import http.server, os, sys
+import http.server, os, sys, time
 www = os.environ["WWW"]
 class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         f = os.path.join(www, self.path.split("?")[0].strip("/").replace("/", "_"))
+        if os.path.isfile(f + ".hang"):
+            os.remove(f + ".hang"); time.sleep(30)
         body = open(f, "rb").read() if os.path.isfile(f) else None
         self.send_response(200 if body else 404); self.end_headers(); self.wfile.write(body or b"")
     def log_message(self, *a): pass
-s = http.server.HTTPServer(("127.0.0.1", int(sys.argv[3])), H)
+s = http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[3])), H)
 open(os.environ["PIDFILE"], "w").write(str(os.getpid()))
 s.serve_forever()
 STUB
@@ -60,4 +63,14 @@ then ok "--stop --url with a client attached: exit 1, server lives"; else bad "-
 kill $client; wait $client 2>/dev/null
 if "$SCRIPT" --stop --url "$url" 2>"$TMP/err" && ! up
 then ok "--stop --url while idle: stopped"; else bad "--stop --url while idle"; fi
+busy; serve; pid=$(server_pid); (exec -a "opencode run --attach $url" sleep 30) & client=$!; sleep 0.2
+touch "$WWW/experimental_session.hang"
+if ! preflight --wedge-sec 1 && grep -q "server is wedged" "$TMP/err" && grep -q "not restarting: a client is attached" "$TMP/err" && [ "$(server_pid)" = "$pid" ]
+then ok "wedged with a client attached: exit 1, not restarted"; else bad "wedged with a client attached"; fi
+kill $client; wait $client 2>/dev/null; touch "$WWW/experimental_session.hang"
+if preflight --wedge-sec 1 --max-rss-mb 4096 && grep -q "server is wedged.*restarting the idle server" "$TMP/err" && up && [ "$(server_pid)" != "$pid" ]
+then ok "wedged with busy sessions and no client: restarted"; else bad "wedged and no client"; fi
+touch "$WWW/experimental_session.hang"
+if "$SCRIPT" --stop --port "$port" --wedge-sec 1 2>"$TMP/err" && ! up
+then ok "--stop of a wedged server with no client: stopped"; else bad "--stop of a wedged server"; fi
 exit $fail
