@@ -28,4 +28,14 @@ rm "$W"/review-X-r1.txt*; failed_round impl-X-r1.txt
 check impl-hidden-after-accept 0 'hidden' '- [X] accept: 3 green'
 check impl-flagged-without-accept 1 '^impl-X-r1\.txt: failed' '- [X] decision: none'
 
+# A wedged server accepts connections and never answers: the watch still prints the round and exits.
+python3 -c 'import socket, sys, time; s = socket.socket(); s.bind(("127.0.0.1", 0)); s.listen()
+print(s.getsockname()[1], flush=True); time.sleep(60)' > "$TMP/port" & hang=$!
+for _ in $(seq 50); do [ -s "$TMP/port" ] && break; sleep 0.1; done
+echo '{"sessionID": "ses_1"}' > "$TMP/run.txt.log"
+out=$(BEES_WATCH_TIMEOUT=1 perl -e 'alarm 20; exec @ARGV' "$SCRIPT" "$TMP/run.txt" --url "http://127.0.0.1:$(cat "$TMP/port")" 2>&1); code=$?
+kill $hang
+if [[ $code == 0 ]] && grep -q '^run.txt: running .* idle' <<<"$out"; then echo "ok   wedged-server-bounded"
+else echo "FAIL wedged-server-bounded (exit $code): $out"; fail=1; fi
+
 exit $fail

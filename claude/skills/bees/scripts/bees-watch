@@ -17,10 +17,12 @@
 # impl-/review-/run-<units>-r<N>.txt.log, never opencode-serve-<port>.log.
 # A quiet BUSY round says whether opencode-activity sees a tool or a model stream; one sample cannot
 # tell a slow stream from a stalled one, so stalls are opencode-round's call (it compares samples).
+# Each server call gives up after BEES_WATCH_TIMEOUT seconds (default 5), so a wedged server makes
+# a round read idle, then STALE, instead of hanging the watch.
 # Exit 0 when every round is live or finished, 1 when any is STALE, DEAD, failed, has an ask waiting,
 # or its activity cannot be read. Exit 2 on bad usage or a missing opencode-activity (codex-implementor).
 set -uo pipefail
-url="http://127.0.0.1:4096"; stale=20; files=(); dir=""; all=0
+url="http://127.0.0.1:4096"; stale=20; timeout="${BEES_WATCH_TIMEOUT:-5}"; files=(); dir=""; all=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --dir) dir="${2%/}"; for l in "$dir"/{impl,review,run}-*-r[0-9]*.txt.log; do f="${l%.log}"; [ -e "$f" ] || [ -e "$l" ] && files+=("$f"); done; shift 2 ;;
@@ -33,9 +35,9 @@ while [ $# -gt 0 ]; do
 done
 [ "${#files[@]}" -gt 0 ] || { echo "bees-watch: nothing to watch" >&2; exit 2; }
 
-busy_on_server() { curl -sfG "$url/session/status" --data-urlencode "directory=$1" 2>/dev/null |
+busy_on_server() { curl -sfG -m "$timeout" "$url/session/status" --data-urlencode "directory=$1" 2>/dev/null |
   jq -e --arg s "$2" '.[$s].type == "busy"' >/dev/null 2>&1; }
-asks_waiting() { curl -sfG "$url/permission" --data-urlencode "directory=$1" 2>/dev/null |
+asks_waiting() { curl -sfG -m "$timeout" "$url/permission" --data-urlencode "directory=$1" 2>/dev/null |
   jq -r --arg s "$2" '[.[] | select(.sessionID==$s)] | length' 2>/dev/null || echo 0; }
 history() {
   [ -n "$dir" ] || return 1
