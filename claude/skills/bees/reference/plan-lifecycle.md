@@ -17,7 +17,8 @@ handoff needs only the preflight.
 ## Planning a plan
 
 SKILL.md "Lifecycle" steps 1–4, from `brief draft` to `ready`; the status file's `Stage:` moves at
-each step. Each review stage is at most two codex rounds, one discovery and one recheck of the
+each step, but a stage move is not a commit: planning commits by path only when it stops for the
+owner and at `ready` (SKILL.md "Status and acceptance"). Each review stage is at most two codex rounds, one discovery and one recheck of the
 fixes, never a round 3.
 
 1. `brief draft`: a planner drafts the brief (`--kind plan-brief`, `--work <plan>.work`) for the
@@ -108,6 +109,6 @@ the close commit is the durable completion record.
 
 The report (about 10 lines) comes from the checklist, the status file and the log: the items
 landed with their SHAs (`git log --grep '<ID>'`); the findings and their fix units (the log's
-`review:` lines, the fix units' recheck `review:` lines); the backlog rows added with priority `review`; the
+`review:` lines, the fix units' recheck `review:` lines); the backlog rows added with state `review`; the
 rework count — findings whose fix changed an item that already depended on the faulty one and had
 landed; and whether the server was stopped or why it remains running.

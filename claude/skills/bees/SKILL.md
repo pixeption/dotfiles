@@ -13,7 +13,7 @@ brief's work, a **round** one wrapper call; context × turns is the cost the rul
 ## Setup (every new bees session)
 
 Read, in order, nothing else: each plan the owner names with its `<plan>.status.md`, whole (`plan`
-skill "Checklist"), then `tools/workspace.sh list`: the whole committed state, so any
+skill "Checklist"), then `tools/workspace.sh list`: the whole state, committed at every landing and every stop, so any
 machine resumes from it. Open a unit's section (`sed -En '/^### <unit> ·/,/^#{1,3} /p'`) only when
 a decision of yours turns on it. The status file's Rules override the defaults; always, a decision
 with a recommendation takes it. One you cannot take, a change to a frozen artifact included, goes to
@@ -130,14 +130,17 @@ the worktree after; log `[<ID>] review: <new> <clean | findings <ids> → Fixes>
 
 The log has five kinds of line: `accept`, `review`, `gate` (`[GATE-<n>] gate: <sha> <commands>
 <counts> <green|red>`), `decision` and `escape`. **Commit cadence**: one commit per item, plan files
-folded into its landing; docs-only commits (a stage, a close, a handoff) go by path.
+folded into its landing by `land`. A docs-only commit, by path, happens only when the session
+stops: an owner wait, `ready` or the close. A handoff, dispatch, review line, decision, Resources
+or Now/Next edit stays uncommitted in integration and rides the next commit, since a commit per
+edit buries the landings in the history.
 
 ## Fixes
 
 Each Critical or Major finding is one status-file line, `- [ ] <id> · <item> · <severity> ·
 <reviewer's exact fix> (<review file>)`, deleted once its fix lands; never a checklist row. Critical and Major take the next free lane before any new item, and a Critical blocks every
-not-started item depending on the faulty one; a Minor runs only in an idle lane, else is a backlog
-row (priority `review`) at once; a Nit rides with a fix unit. No exact fix: a diagnosis first.
+not-started item depending on the faulty one; a Minor runs only in an idle lane, else is routed
+like any gap ("Intake"); a Nit rides with a fix unit. No exact fix: a diagnosis first.
 One review's lines are one fix unit `<item>-fix<n>`: `reuse <lane> --unit <item>-fix<n> --base
 <target tip> --target <target>`, `bees-brief --kind fix` (briefs "Composing a brief"); once it
 hands back, codex `--kind recheck` on `git diff <base>..HEAD` until every id is Fixed

@@ -109,13 +109,13 @@ implementor reads its scope and its filter from the item alone. Each stage has a
 
 The **brief** is one page per plan, in plain words with no code references: a `## Brief` section
 after the tables holds how the result is used and an architecture note of a few lines, and each item
-carries its Outcome, Right and Wrong.
+carries its Outcome, plus a Right or Wrong only where the Outcome leaves a real doubt.
 
 | Stage | Field | Holds |
 |---|---|---|
-| brief draft | **Outcome** | what the result looks like and how it is used |
-| | **Right** | a concrete example of the result working as meant |
-| | **Wrong** | a concrete example it must not produce, and what the item deliberately doesn't do |
+| brief draft | **Outcome** | what the result looks like and how it is used, shown by one concrete demonstration |
+| | **Right** | optional: a second example, only when the demonstration alone leaves a plausible misreading |
+| | **Wrong** | optional: a tempting result it must not produce, or what the item deliberately doesn't do, only when a reader would otherwise get it wrong |
 | brief review | — | adds no field: codex reviews the brief, then the owner approves it (bees "Planning a plan") |
 | expand | **Today** | what the code does now and why it falls short, naming files and symbols (a line only where it will not move); for a bug, the symptom and its evidence |
 | | **Approach** | the decided mechanism and where it goes, the invariants and traps it must not break, and the guidance sections that apply, by heading. A planner that cannot settle it from the code makes the item a diagnosis first |
@@ -147,7 +147,8 @@ Tests read output the other changes.
 An item lands on green as **one commit** whose subject names its id (and whose body lists its
 sub-items), found with `git log --grep '<ID>'`; its landed commit is then reviewed (bees "Status and acceptance", why in nono4u's ADR-020).
 Review and landing are never their own rows. Plan, status and log edits ride in an item's landing
-or a docs-only stage, close or handoff commit; log lines are never committed alone.
+or a docs-only commit when the session stops (bees "Status and acceptance"); log lines are never
+committed alone.
 
 Every plan ends with a final `GATE-<n>` row (1 pt, `Depends` listing every item ID). In a plan of
 large items the planner may place more `GATE-<n>` rows between items, each depending on the items

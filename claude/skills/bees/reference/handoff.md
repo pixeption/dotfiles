@@ -30,10 +30,9 @@ accepting hand-backs as usual. Every unit done and none startable: hand off with
       decision that still applies, in place; no environment lines — the successor re-runs
       machine checks.
 - [ ] `git diff --numstat -- <plan>.md`: a handoff edits at most the checklist, so more deletions
-      than those edits mean a truncated write — restore the plan before committing.
-- [ ] Log `handoff: <tab name>`; the handoff commit, by path:
-      `git commit -m 'docs(plans): handoff …' -- <plan>.md <plan>.status.md <plan>.log.md`
-      (one of the docs-only commits bees "Status and acceptance" permits).
+      than those edits mean a truncated write — restore the plan before spawning.
+- [ ] Log `handoff: <tab name>` and commit nothing: the successor works in this checkout, so the
+      plan-file edits ride its next commit (bees "Status and acceptance").
 - [ ] Spawn the successor (below) and confirm it is up (ListAgents shows its name).
 - [ ] Become the relay ("Relaying") until every `in flight` unit is forwarded.
 ```
@@ -53,7 +52,7 @@ Keep its printed `NAME=`: every relay message goes there.
 
 ## Relaying
 
-After the handoff commit the successor is the only ledger keeper, since two writers of the plan
+Once the successor is up it is the only ledger keeper, since two writers of the plan
 files, the claim registry or `integration` conflict. The relay edits nothing — no plan file, no
 `workspace.sh` command, no landing, no dispatch, no review — and only forwards, with `SendMessage`
 to the successor's name:

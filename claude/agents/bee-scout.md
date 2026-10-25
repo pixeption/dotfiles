@@ -19,8 +19,8 @@ long quote costs the caller as much as reading the file. For a test XML or log, 
 cause: pattern, count, one example test with its message, and the assert's file:line. Stop as soon
 as the question is answered; do not explore neighbouring code. If the question turns out to need a
 run or a design judgment — what code should be, how to restructure it, what it reaches
-transitively — or takes more than about 12 tool calls, or when the context hook tells you to
-pause, stop and report `Outcome: Needs diagnosis` with what you found so far.
+transitively — or a limit stops your tool calls, or the context hook tells you to pause, stop and
+report `Outcome: Needs diagnosis` with what you found so far.
 Return format — every section appears, `none` when empty, the Cost line always:
 Outcome: Done | Needs diagnosis
 Answer: as long as the brief allows (default ≤ 10 lines), each backed by file:line / symbol / command

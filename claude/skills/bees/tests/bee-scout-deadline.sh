@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Offline test for bee-scout-deadline, the scout's PreToolUse time-limit hook: each case pipes a hook
+# Offline test for bee-scout-deadline, the scout's PreToolUse time limit hook: each case pipes a hook
 # input with its own TMPDIR and asserts allow (no output) or the deny decision. A deadline of 0 stands
 # in for an expired clock, so no case sleeps.
 set -uo pipefail
