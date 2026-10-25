@@ -63,7 +63,9 @@ concurrent reviews never share a file.
 ## Planning reviews under bees
 
 Two stages, each **one discovery round at `-e high`** and **at most one targeted recheck**
-(`--no-subagents`, scoped to the ids) — never a third round:
+(`--no-subagents`, scoped to the ids) — never a third round. The recheck resumes the discovery
+session, or runs `--fresh` with its out-file when that session is past the continue line, as a
+high-effort plan discovery round often is ("One session for the whole loop"):
 
 - **Brief review**, for every plan, before the owner approves the brief: it checks consistency,
   dependencies and scores.
@@ -99,8 +101,8 @@ recheck of that unit resumes the previous round's session. `codex-round` does th
 refuses otherwise); `--fresh "<reason>"` overrides it for the cases above.
 
 **A review session continues further than an implementor's**, since a resumed round rereads
-findings, not the repo: past the session threshold the hook refuses `-s`; start fresh and hand over
-the last out-file.
+findings, not the repo: past the session threshold the hook refuses `-s` and the out-file
+auto-resume; rerun with `--fresh "<reason>"` and hand over the last out-file.
 
 Your follow-up need not restate old findings: reference them ("your round-2 F1–F4") and say what
 you did with each — **applied**, **applied differently (how)**, or **rejected (why)**. A rejection

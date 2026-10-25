@@ -62,7 +62,7 @@ dead="http://127.0.0.1:$(free_port)"
 fence='{"permission": {"external_directory": {"*": "allow"}},
   "agent": {"review-discovery": {"permission": {"edit": "deny"}}, "review-followup": {"permission": {"edit": "deny", "task": {"*": "deny", "scout": "allow"}}}}}'
 echo "$fence" > "$TMP/www/config"
-echo '{"providers": [{"id": "openai", "models": {"gpt-6.1-sol": {}}}]}' > "$TMP/www/config_providers"
+echo '{"providers": [{"id": "openai", "models": {"gpt-6.1-sol": {}, "gpt-6.1-sol-fast": {}}}]}' > "$TMP/www/config_providers"
 echo '[]' > "$TMP/www/permission"
 echo 'Brief.' > "$TMP/prompt"
 
@@ -95,15 +95,20 @@ for job in implement run review advise; do
   title="r$((n + 1)).txt"; case $job in review|advise) title="review $title" ;; esac
   if round 0 "$job" --url "$live" && [ "$(cat "$out")" = "$answer" ] && artifacts .url && [ "$(cat "$out.url")" = "$live" ] &&
      ! called codex && grep -q -- "run --attach $live --dir $(cd "$TMP/work" && pwd -P) ${agent}--auto" "$STUB_CALLS/opencode" &&
-     grep -q -- "--title $title --format" "$STUB_CALLS/opencode"
+     grep -q -- "-m openai/gpt-6.1-sol-fast --variant medium --title $title --format" "$STUB_CALLS/opencode"
   then ok "$job on OpenCode"; else bad "$job on OpenCode" "$(head -1 "$out" 2>/dev/null)"; fi
   sandbox=danger-full-access; case $job in review|advise) sandbox=read-only ;; esac
   if round 0 "$job" --url "$dead" && [ "$(cat "$out")" = "$answer" ] && artifacts && [ ! -e "$out.url" ] &&
      [ "$(jq .context_tokens "$out.usage")" = 15 ] &&
-     grep -q -- "--sandbox $sandbox .*-m gpt-6.1-sol -c model_reasoning_effort=medium -c service_tier=default " "$STUB_CALLS/codex" &&
+     grep -q -- "--sandbox $sandbox .*-m gpt-6.1-sol -c model_reasoning_effort=medium -c service_tier=priority " "$STUB_CALLS/codex" &&
      grep -q '^serve' "$STUB_CALLS/opencode"
   then ok "$job on the CLI when the server cannot start"; else bad "$job on the CLI" "$(head -1 "$out" 2>/dev/null)"; fi
 done
+
+export ANSWER="Did it." CODEX_MODE=ok OC_LOG="$TMP/oc-implement.log"
+if CODEX_ROUND_FAST=0 round 0 implement --url "$live" && grep -q -- "-m openai/gpt-6.1-sol --variant" "$STUB_CALLS/opencode" &&
+   CODEX_ROUND_FAST=0 round 0 implement --url "$dead" && grep -q -- "-c service_tier=default " "$STUB_CALLS/codex"
+then ok "CODEX_ROUND_FAST=0 runs the standard tier on both channels"; else bad "CODEX_ROUND_FAST=0" "$(cat "$TMP/err/$n")"; fi
 
 export CODEX_MODE=limit
 if round 3 implement --url "$dead" && [[ $(head -1 "$out") == "Blocked: codex unavailable"* ]] &&

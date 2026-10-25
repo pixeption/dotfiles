@@ -14,6 +14,8 @@
 # -o is taken verbatim and refused when it already holds a round. -u labels the failed-round
 # `BEES: results=<unit>:blocked:-` line. --repo is a sibling the round touches outside -C, checked
 # against the server's fence. -e is OpenCode's --variant and the CLI's model_reasoning_effort.
+# Fast mode is the `fast` switch below (CODEX_ROUND_FAST=0|1 per run): on, an openai/ -m runs as its
+# -fast id on OpenCode and with service_tier=priority on the CLI, so -m always names the plain id.
 #
 # Channel: a new round runs opencode-preflight first, before any round file; its exit 3 (no server
 # and none can start) picks the CLI, its exit 1 (fence, path or model) fails the round, so a refusal
@@ -103,7 +105,8 @@ case "$job" in
   *) die 2 "usage: codex-round <implement|run|review|advise> -C <dir> -p <prompt-file> -o <out-file> … (see --help)" ;;
 esac
 
-model="openai/gpt-6.1-sol"   # standard tier: fast (priority) mode is off; pass -m openai/gpt-6.1-sol-fast to opt in
+model="openai/gpt-6.1-sol"
+fast="${CODEX_ROUND_FAST:-1}"   # the fast-mode switch: 1 = priority tier, 0 = standard
 effort="medium"
 workdir=""; promptfile=""; outfile=""; session=""; fresh=""; port="4096"; url=""; title=""; subagents=1
 units=(); repos=()
@@ -125,6 +128,7 @@ while [ $# -gt 0 ]; do
     *) die 2 "unknown arg '$1'" ;;
   esac
 done
+case "$fast:$model" in 1:openai/*) run_model="${model}-fast" ;; *) run_model="$model" ;; esac
 [ -n "$workdir" ] && [ -d "$workdir" ] || die 2 "need -C <existing directory>"
 [ -n "$promptfile" ] && [ -f "$promptfile" ] || die 2 "need -p <prompt-file>"
 [ -n "$outfile" ] || die 2 "need -o <out-file>"
@@ -175,7 +179,7 @@ round_started() { # the sidecars written just before the run, and the --fresh re
 }
 
 preflight() {
-  "$here/opencode-preflight" --url "$url" --port "$port" -m "$model" -C "$workdir" ${repos[@]+"${repos[@]}"} \
+  "$here/opencode-preflight" --url "$url" --port "$port" -m "$run_model" -C "$workdir" ${repos[@]+"${repos[@]}"} \
     --serverlog "${outfile%/*}/opencode-serve-${port}.log"
 }
 opencode_resume_checks() {
@@ -206,10 +210,10 @@ esac
 if [ "$channel" = cli ]; then
   codex="$("$here/resolve-codex")" || die 3 "codex unavailable: no OpenCode server and no codex CLI"
   case "$model" in
-    openai/*-fast) cli_model="${model#openai/}"; cli_model="${cli_model%-fast}"; tier=priority ;;
-    openai/*)      cli_model="${model#openai/}"; tier=default ;;
+    openai/*) cli_model="${model#openai/}" ;;
     *) die 1 "the codex CLI runs openai/ models only, not ${model}" ;;
   esac
+  [ "$run_model" = "$model" ] && tier=default || tier=priority
 fi
 
 if [ "$role" = impl ]; then
@@ -237,7 +241,7 @@ if [ "$channel" = opencode ]; then
   unit_args=(); for u in ${units[@]+"${units[@]}"}; do unit_args+=(-u "$u"); done
   "$here/opencode-round" --url "$url" -C "$workdir" --role "$role" -o "$outfile" ${unit_args[@]+"${unit_args[@]}"} -- \
     opencode run --attach "$url" --dir "$workdir" "${run_args[@]}" \
-    -m "$model" --variant "$effort" --title "$title" --format json "$prompt"
+    -m "$run_model" --variant "$effort" --title "$title" --format json "$prompt"
   rc=$?
   say "$job via OpenCode $( [ "$rc" = 0 ] && echo done || echo FAILED ) -> $outfile; session $(cat "${outfile}.session" 2>/dev/null || echo unknown); usage $usagefile"
   exit $(( rc == 0 || rc == 3 ? rc : 1 ))

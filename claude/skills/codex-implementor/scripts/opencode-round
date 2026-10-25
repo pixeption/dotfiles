@@ -16,11 +16,13 @@
 # reasoning line). A run that prints no session within
 # OPENCODE_ROUND_START_SEC seconds (default 300) is killed and the round fails: a wedged server
 # accepts the attach but never creates the session. Afterwards:
-# <out-file>.session, the out-file (the final assistant message, via extract-opencode-final), then
-# <out-file>.usage, written last because bees-watch reads it as "finished". The round FAILED when an
-# ask was rejected or could not be checked, the stream stalled, the log has an `error` event, the
-# run exited non-zero, there is no final message, the final message's step did not finish with
-# reason `stop` (per the log, or the server when the log lacks it), or (review) the answer does not
+# the log gets the final message's finished text and step-finish parts it lacks, from the server and
+# tagged "source":"server" (`opencode run` exits on session idle before printing them, up to the
+# whole answer), then <out-file>.session, the out-file (the final assistant message, via
+# extract-opencode-final) and <out-file>.usage, written last because bees-watch reads it as
+# "finished". The round FAILED when an ask was rejected or could not be checked, the stream stalled,
+# the log has an `error` event, the run exited non-zero, there is no final message, the final
+# message's step did not finish with reason `stop`, or (review) the answer does not
 # end in APPROVE/CHANGES_REQUIRED; advise runs the same checks without the verdict. A failed out-file
 # is `Blocked: <reason>`, the partial answer without BEES lines, and `BEES: results=<unit>:blocked:-`
 # for every -u (none without -u), so a failed review never reads as a verdict (round-lib.sh).
@@ -112,6 +114,15 @@ done
 wait "$runpid"; status=$?
 
 sid="$(session_id)"
+recover_final_parts() {
+  local seen
+  seen="$(jq -cnR '[inputs | fromjson? | .part.id // empty]' "$logfile")"
+  curl -sfG -m 10 "${url}/session/${sid}/message" --data-urlencode "directory=${dirs[0]}" --data-urlencode limit=1 2>/dev/null |
+    jq -c --arg s "$sid" --argjson seen "$seen" '.[] | select(.info.role == "assistant") | .parts[] |
+      select((.type == "text" and .time.end != null) or .type == "step-finish") | select(.id | IN($seen[]) | not) |
+      {type: (if .type == "text" then "text" else "step_finish" end), sessionID: $s, source: "server", part: .}' 2>/dev/null
+}
+[ -n "$sid" ] && recover_final_parts >> "$logfile"
 [ -n "$sid" ] && printf '%s\n' "$sid" > "${outfile}.session"
 "$here/extract-opencode-final" "$logfile" "$sid" > "$outfile" 2>/dev/null
 apierr="$(jq -rR 'fromjson? | select(.type=="error") | .error | "\(.name // "error")\(if .data.ref then " (\(.data.ref))" else "" end): \(.data.message // "")"' "$logfile" 2>/dev/null | head -1)"
@@ -120,15 +131,7 @@ final_step_stopped() {
   jq -enR --arg s "$sid" --arg msg "$1" '[inputs | fromjson? | select(.sessionID == $s and .type == "step_finish")] | last |
     .part.messageID == $msg and .part.reason == "stop"' "$logfile" >/dev/null 2>&1
 }
-# `opencode run` can exit on session idle before printing the last step_finish (opencode 1.18.33:
-# the final step's step_finish was missing from the log but stored on the server), so ask the server
-# for it, as a log event, and use it for both the finish check and .usage.
-server_step_finish() {
-  curl -sfG -m 10 "${url}/session/${sid}/message/$1" --data-urlencode "directory=${dirs[0]}" 2>/dev/null |
-    jq -c --arg s "$sid" '[.parts[] | select(.type == "step-finish")] | last | select(.reason == "stop") |
-      {type: "step_finish", sessionID: $s, part: .}' 2>/dev/null
-}
-final_msg="$(final_message_id)"; server_finish=""
+final_msg="$(final_message_id)"
 final_message_is_latest() {
   jq -enR --arg s "$sid" --arg msg "$final_msg" '
     [inputs | fromjson? |
@@ -136,14 +139,7 @@ final_message_is_latest() {
     last | .part.messageID == $msg
   ' "$logfile" >/dev/null 2>&1
 }
-if [ -n "$final_msg" ] && final_message_is_latest &&
-   ! final_step_stopped "$final_msg"; then
-  server_finish="$(server_step_finish "$final_msg")" || server_finish=""
-fi
-final_finished() {
-  [ -n "$final_msg" ] && final_message_is_latest &&
-    { final_step_stopped "$final_msg" || [ -n "$server_finish" ]; }
-}
+final_finished() { [ -n "$final_msg" ] && final_message_is_latest && final_step_stopped "$final_msg"; }
 unavailable=""
 [ -z "$blocked" ] && [ -n "$apierr" ] && is_usage_limit "$apierr" && unavailable=1 && blocked="Blocked: codex unavailable: opencode ${apierr}"
 [ -z "$blocked" ] && [ -n "$apierr" ] && blocked="Blocked: opencode ${apierr}"
@@ -156,6 +152,6 @@ if [ -n "$blocked" ]; then
   write_blocked "$outfile" "$blocked" ${units[@]+"${units[@]}"}
   echo "opencode-round: $blocked" >&2
 fi
-"$here/extract-opencode-usage" <(cat "$logfile"; [ -z "$server_finish" ] || printf '%s\n' "$server_finish") "$sid" > "${outfile}.usage"
+"$here/extract-opencode-usage" "$logfile" "$sid" > "${outfile}.usage"
 [ -z "$unavailable" ] || exit 3
 [ -z "$blocked" ]

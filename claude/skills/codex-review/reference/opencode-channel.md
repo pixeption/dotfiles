@@ -94,6 +94,11 @@ or (review) an answer not ending in `APPROVE`/`CHANGES_REQUIRED` — gets an out
 counts as a result or a verdict. Widen the fence or re-brief; never answer an ask by hand in the
 TUI and carry on.
 
+`opencode run` exits on session idle before printing the final message's last events, up to the
+whole answer, so the wrapper first adds what the log lacks from the server's copy (lines tagged
+`"source":"server"`). "No final message" or "did not finish" therefore means the server has none
+either: resume with `-s` as for a stall.
+
 ## Watching a round
 
 - **A quiet round is inspected, not waited on.** Run
