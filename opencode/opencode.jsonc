@@ -10,7 +10,7 @@
     // read-only commands.
     "agent": {
         // The one sub-agent codex rounds may spawn: a read-only lookup on luna in fast (priority) mode, sharing bee-scout's
-        // prompt. Unlike bee-scout it has no time or step limit.
+        // prompt. plugin/scout-deadline.js denies its tool calls after OPENCODE_SCOUT_DEADLINE seconds (default 500).
         "scout": {
             "mode": "subagent",
             "description": "Read-only repository lookups: maps the code a task will touch, finds where things are when you are unsure where to look, traces call paths, quotes code, groups a run's failures. Returns a compact report.",
