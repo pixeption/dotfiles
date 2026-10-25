@@ -63,18 +63,24 @@ server_failed() { log_is_ours && grep -m1 "^Failed to start Pipeline Server" "$(
 # Prints a tool's decoded data.result as one JSON line, or the single token `unreachable` — which is
 # what a mid-domain-reload or Play-mode editor looks like, and is "still working", not an error.
 # data.result is sometimes a JSON-encoded string rather than an object; this decodes both.
+# A command the editor does not have is a bug in the caller, not a busy editor: it ends the whole
+# script (the call runs in a $(...) subshell, where exit would only end the subshell).
 result_json() {                      # result_json <project> <tool> [args...]
   local project=$1; shift
   local out
   out=$(unity command "$1" --project-path "$project" --format json "${@:2}" 2>/dev/null | python3 -c '
 import sys, json
 try:
-    r = (json.load(sys.stdin).get("data") or {}).get("result")
+    d = json.load(sys.stdin)
+    missing = [e for e in d.get("errors") or [] if e.get("code") == "REMOTE_COMMAND_NOT_FOUND"]
+    if missing: print("no_such_command:" + missing[0].get("message", "")); sys.exit()
+    r = (d.get("data") or {}).get("result")
     if isinstance(r, str): r = json.loads(r)
     print("unreachable" if r is None else json.dumps(r))
 except Exception:
     print("unreachable")
 ' 2>/dev/null)
+  case $out in no_such_command:*) echo "unity command $1: ${out#no_such_command:}" >&2; kill -TERM $$;; esac
   printf '%s' "${out:-unreachable}"
 }
 

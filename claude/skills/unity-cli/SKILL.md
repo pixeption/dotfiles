@@ -29,8 +29,9 @@ package is in the target project. Updating the CLI does not update the package, 
 stays one shell word. Project `[CliCommand]`s declared without a group (`ui_*`, `agent_sync`,
 `devconsole`) live in `global` and run by bare name. An ungrouped built-in name (`editor_status`,
 `run_tests`) fails with exit 13 `REMOTE_COMMAND_NOT_FOUND` naming its replacement; `unity command
---obsolete-command-names` lists them all. `_common.sh`'s `result_json` reads that failure as
-`unreachable`, so a helper calling an old name spins to its deadline instead of failing.
+--obsolete-command-names` lists them all. `_common.sh`'s `result_json` ends the calling helper on
+that failure, printing the message, so a helper with an old name fails at once instead of polling.
+Offline test: `tests/result-json.sh`.
 
 Everyday verbs: `status`, `list`, `open`, `close`, `recompile`, `test`, `run`, `command` (alias
 `cmd`), `job`. `unity --help` has the rest (`assets`, `docs`, `pipeline`, `mcp`, `editors`,
