@@ -52,7 +52,7 @@ answers() { [[ "$(result_json "$PROJECT" editor.status)" != unreachable ]]; }
 
 if [[ "$MODE" == ensure ]]; then
   if ! editor_open "$PROJECT"; then echo "no live editor for $PROJECT"; exit 3; fi
-  if wait_for "$DEADLINE" answers 2>/dev/null; then echo "editor responsive"; exit 0; fi
+  if wait_for "$DEADLINE" answers; then echo "editor responsive"; exit 0; fi
   echo "editor silent for ${DEADLINE}s - hung; restarting" >&2
   MODE=restart
 fi

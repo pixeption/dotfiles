@@ -12,11 +12,9 @@ Inspect the schema (`unity list`) before relying on positionals. Two collisions:
 - A tool parameter named `format` collides with the CLI's global `--format`. Pass the tool's own
   flag after a bare `--`: `unity command component.get_fields --target X --format json -- --format value`.
 - `--timeout <seconds>` before the `--` bounds the CLI request (digits only; the default is per
-  command). `test.run` has its own `timeout` (default 600 s), and it matters even under `--detach`: a run that outlives it is
-  cancelled but the command **never completes**, which holds the editor's one-command exec gate
-  forever (every later command times out, `job wait` never returns, `/api/progress` reads
-  `active: true`; only `unity-editor restart` clears it). Pass it after the bare `--`
-  (`… --detach -- --timeout 1500`); `unity-test` does, from its `--deadline`.
+  command). `test.run` also has its own timeout (default 600 s), including for detached runs.
+  Pass the tool timeout after the bare `--` (`… --detach -- --timeout 1500`);
+  `unity-test` sets it from `--deadline`.
 
 ## Reading the console
 
@@ -73,5 +71,8 @@ unity command job.wait --project-path <dir> --result-only -- \
   --condition '{"member":"UnityEngine.Time.frameCount","op":"changed"}' --timeout 10
 ```
 
-`met: true` with `framesObserved` above 0 is the proof; `timedOut: true` means a frozen player
-loop, so check `editor.set_auto_tick` first on a windowed editor (a headless one always ticks).
+`met: true` with `framesObserved` above 0 is the proof. If `timedOut: true`, inspect
+`editor.status`: check whether Play Mode is paused and whether `runInBackground` is false.
+For an unfocused player with background play disabled, run
+`unity command editor.playmode.set_run_in_background --project-path <dir> --enable true`,
+then repeat the frame-advance check.

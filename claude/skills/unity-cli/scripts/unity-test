@@ -14,8 +14,8 @@ source "$(dirname "$0")/_common.sh"
 DIE_CODE=2
 
 FILTER=""; TYPE=testName; MODE=EditMode; PROJECT_ARG="${UNITY_PROJECT_PATH:-.}"; RESULT_FILE=""; RESTART=1
-# DEADLINE bounds the whole run and is passed on as `test run`'s own timeout: 15 min is far above a
-# filtered run, and it must outlast the run or the tool's timeout wedges the exec gate (below).
+# DEADLINE bounds the whole run and is also passed as `test run`'s timeout: 15 min is far above a
+# filtered run.
 DEADLINE=900
 # A healthy run logs "Run started" within seconds; 2 min allows a busy editor yet ends the silent
 # hang long before DEADLINE. UNITY_TEST_START_DEADLINE sets it where no flag reaches (unity-suite's tests).
@@ -108,9 +108,7 @@ return null;
 the test framework's save prompt would cancel the run - discard it in the editor first"
 fi
 
-# The tool's own --timeout (after the bare --; before it, --timeout is the CLI's request timeout) is
-# load-bearing: its default is 300 s, and when it fires Pipeline 0.7 cancels the collector but never
-# completes the command, which then holds the one-command exec gate until the editor restarts.
+# Before the bare --, --timeout bounds the CLI request; after it, it bounds the test run.
 run_tests() { unity command test.run --project-path "$PROJECT" --mode "$MODE" --filter "$FILTER" --filter_type "$TYPE" --format json "$@" -- --timeout "$DEADLINE"; }
 
 if [[ "$MODE" == EditMode ]]; then

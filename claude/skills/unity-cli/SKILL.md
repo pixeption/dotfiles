@@ -24,7 +24,7 @@ The CLI is the client, the package is the server: `unity command`/`unity list` o
 package is in the target project. Updating the CLI does not update the package, and vice versa.
 
 **Editor commands are grouped**: `unity command <group> <name>` (`unity command editor status`,
-`unity command editor playmode start`). The dotted form is the same command as one token
+`unity command editor.playmode start`). A group is one token, dots included. The dotted form is the same command as one token
 (`editor.status`, `editor.playmode.start`), which is what the helpers and this file use, since it
 stays one shell word. Project `[CliCommand]`s declared without a group (`ui_*`, `agent_sync`,
 `devconsole`) live in `global` and run by bare name. An ungrouped built-in name (`editor_status`,
