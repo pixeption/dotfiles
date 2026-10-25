@@ -188,7 +188,7 @@ print(next((s["path"] for s in json.load(sys.stdin)["scenes"] if s["isActive"] a
 
   if [[ $was_open -eq 1 ]]; then
     up_err=$("$HERE/unity-editor" up "$PROJECT" ${scene:+--scene "$scene"} $windowed 2>&1 >/dev/null) \
-      || echo "WARNING: could not reopen the editor that was open before this run: $(tail -1 <<<"$up_err")" >&2
+      || echo "WARNING: could not reopen the editor that was open before this run: $up_err" >&2
   fi
 
   if [[ ! -s "$REPORT" ]]; then
