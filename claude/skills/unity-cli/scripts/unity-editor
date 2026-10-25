@@ -2,7 +2,7 @@
 # unity-editor up [project] [--scene <path.unity>] [--windowed]   open (or reuse) a live editor
 # unity-editor down [project] [--force]                           close it
 # unity-editor restart [project] [--scene <s>] [--windowed]       force-close, then up
-# unity-editor ensure [project] [--deadline 30]                   restart only if editor_status stays silent
+# unity-editor ensure [project] [--deadline 30]                   restart only if `editor status` stays silent
 #
 # A new editor is headless (-batchmode without -quit, logging to <project>/Logs/Editor.log): a window
 # takes the user's focus on every launch, and nothing stops it. --windowed opens today's GUI editor
@@ -10,8 +10,8 @@
 #
 # ensure: an editor that answers nothing for the deadline is hung (a modal dialog, a main-thread
 # deadlock - "/api/exec ... Main thread operation timed out"), and no further command will get
-# through; force-close and relaunch it rather than retrying. Rule out active work first: a
-# detached test run still holds the exec gate, so editor_status can go quiet while it works.
+# through; force-close and relaunch it rather than retrying. Rule out active work first: a busy
+# main thread (a test run, an import) can hold `editor status` for up to 60 s per poll.
 #
 # up: skips `unity open` if the project already has a live editor (checked via `unity status`,
 # never assumed from a prior run), waits for it with unity-wait, enables autotick (an unfocused
@@ -48,7 +48,7 @@ if [[ "$MODE" == down ]]; then
   exit $?
 fi
 
-answers() { [[ "$(result_json "$PROJECT" editor_status)" != unreachable ]]; }
+answers() { [[ "$(result_json "$PROJECT" editor.status)" != unreachable ]]; }
 
 if [[ "$MODE" == ensure ]]; then
   if ! editor_open "$PROJECT"; then echo "no live editor for $PROJECT"; exit 3; fi
@@ -95,12 +95,12 @@ if ! editor_open "$PROJECT"; then
   esac
 fi
 
-unity command set_autotick --project-path "$PROJECT" --enable true --format json >/dev/null \
-  || die "set_autotick failed — is the editor really up?"
-unity command clear_console --project-path "$PROJECT" --format json >/dev/null 2>&1 || true
+unity command editor.set_auto_tick --project-path "$PROJECT" --enable true --format json >/dev/null \
+  || die "editor set_auto_tick failed — is the editor really up?"
+unity command console.clear --project-path "$PROJECT" --format json >/dev/null 2>&1 || true
 
 active_scene() {
-  result_json "$PROJECT" list_open_scenes | python3 -c '
+  result_json "$PROJECT" scene.list_open | python3 -c '
 import sys, json
 a = next((s for s in json.load(sys.stdin)["scenes"] if s["isActive"]), None)
 print("%s\t%s" % (a["path"] or a["name"] or "(untitled)", a["rootCount"]) if a else "(none)\t0")'
@@ -108,8 +108,8 @@ print("%s\t%s" % (a["path"] or a["name"] or "(untitled)", a["rootCount"]) if a e
 
 IFS=$'\t' read -r ACTIVE ROOTS <<<"$(active_scene)"
 if [[ -n "$SCENE" && "$SCENE" != "$ACTIVE" ]]; then
-  unity command open_scene --project-path "$PROJECT" --path "$SCENE" --format json >/dev/null \
-    || die "open_scene failed for $SCENE (active: $ACTIVE)"
+  unity command scene.open --project-path "$PROJECT" --path "$SCENE" --format json >/dev/null \
+    || die "scene open failed for $SCENE (active: $ACTIVE)"
   IFS=$'\t' read -r ACTIVE ROOTS <<<"$(active_scene)"
 fi
 echo "active scene: $ACTIVE (rootCount $ROOTS)"

@@ -29,8 +29,8 @@ case "\$1 \$2" in
     else nohup bash -c 'sleep 60; :' "Unity -projectpath $PROJ \$args" >/dev/null 2>&1 & fi;;
   "close "*) pkill -f "Unity -projectpath $PROJ "; sleep 0.2;;
   "status "*) alive && echo '{"data":{"instances":[{"project":"$PROJ"}]}}' || echo '{"data":{"instances":[]}}';;
-  "command editor_status") alive && echo '{"data":{"result":{"playMode":"stopped"}}}' || echo '{"data":{}}';;
-  "command list_open_scenes") echo '{"data":{"result":{"scenes":[{"name":"","path":"","isActive":true,"rootCount":0}]}}}';;
+  "command editor.status") alive && echo '{"data":{"result":{"playMode":"stopped"}}}' || echo '{"data":{}}';;
+  "command scene.list_open") echo '{"data":{"result":{"scenes":[{"name":"","path":"","isActive":true,"rootCount":0}]}}}';;
   *) echo '{"data":{"result":{}}}';;
 esac
 EOF

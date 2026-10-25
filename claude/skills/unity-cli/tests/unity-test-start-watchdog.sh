@@ -36,13 +36,13 @@ cat >"$TMP/home/.unity/bin/unity" <<EOF
 S=\${STUB%-big}
 dirty() { python3 "$TMP/scenes.py" dirty; }
 case "\$1 \$2" in
-  "command list_open_scenes") python3 "$TMP/scenes.py" list;;
-  "command eval") echo eval >>"$TMP/evals"; while [[ \$1 != --code ]]; do shift; done; python3 "$TMP/scenes.py" eval "\$2";;
+  "command scene.list_open") python3 "$TMP/scenes.py" list;;
+  "command script.eval") echo eval >>"$TMP/evals"; while [[ \$1 != --code ]]; do shift; done; python3 "$TMP/scenes.py" eval "\$2";;
   "status "*)             echo '{"data":{"instances":[{"project":"$PROJ"}]}}';;
-  "command editor_status") echo '{"data":{"result":{"playMode":"stopped"}}}';;
-  "command recompile")    echo recompile >>"$TMP/recompiles"; echo '{"data":{}}';;
-  "command recompile_status") echo '{"data":{"result":{"status":"up_to_date","failed":false}}}';;
-  "command run_tests")
+  "command editor.status") echo '{"data":{"result":{"playMode":"stopped"}}}';;
+  "command script.recompile")    echo recompile >>"$TMP/recompiles"; echo '{"data":{}}';;
+  "command script.recompile_status") echo '{"data":{"result":{"status":"up_to_date","failed":false}}}';;
+  "command test.run")
     log="$PROJ/Logs/Editor.log"; [[ -f \$log ]] || log="$TMP/home/Library/Logs/Unity/Editor.log"
     echo '[PipelineTestRunner] Running 3 tests' >>"\$log"
     if dirty; then echo 'Canceling DisplayDialog: Scene(s) Have Been Modified Do you want to save the changes' >>"\$log"

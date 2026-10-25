@@ -3,9 +3,9 @@
 #                     [--deadline <seconds>] [--start-deadline <seconds>] [--result <file.json>] [--no-restart]
 # EditMode runs detach (`--detach` + `unity job wait`): the result survives the CLI request timeout, not a domain reload.
 # PlayMode cannot detach — entering Play mode drops the request — so it runs --async_tests and polls
-# test_status. --result saves the run's result JSON (after the filter check) for a caller to merge;
+# `test status`. --result saves the run's result JSON (after the filter check) for a caller to merge;
 # --no-restart exits 2 on the start hang instead of restarting the editor, for a caller holding it.
-# A filter of several names joined with ; runs one unity-test per name (Pipeline's run_tests matches
+# A filter of several names joined with ; runs one unity-test per name (Pipeline's `test run` matches
 # one substring) and reports their union. Every run first recompiles, so an edit since the last
 # compile is never tested against the old assemblies.
 # Exit 0 all passed, 1 failures / no tests matched / filter mismatch, 2 could not run.
@@ -14,7 +14,7 @@ source "$(dirname "$0")/_common.sh"
 DIE_CODE=2
 
 FILTER=""; TYPE=testName; MODE=EditMode; PROJECT_ARG="${UNITY_PROJECT_PATH:-.}"; RESULT_FILE=""; RESTART=1
-# DEADLINE bounds the whole run and is passed on as run_tests' own timeout: 15 min is far above a
+# DEADLINE bounds the whole run and is passed on as `test run`'s own timeout: 15 min is far above a
 # filtered run, and it must outlast the run or the tool's timeout wedges the exec gate (below).
 DEADLINE=900
 # A healthy run logs "Run started" within seconds; 2 min allows a busy editor yet ends the silent
@@ -63,8 +63,8 @@ fi
 PROJECT=$(resolve_project "$PROJECT_ARG") || exit 2
 editor_open "$PROJECT" || die "no live editor for $PROJECT — unity-editor up '$PROJECT'"
 "$(dirname "$0")/unity-wait" --project-path "$PROJECT" ready 180 >/dev/null \
-  || die "editor not ready: editor_status silent for 180s (a stuck command holds the exec gate?) - unity-editor ensure '$PROJECT'"
-PM=$(result_json "$PROJECT" editor_status | field playMode)
+  || die "editor not ready: editor status silent for 180s (a stuck command holds the exec gate?) - unity-editor ensure '$PROJECT'"
+PM=$(result_json "$PROJECT" editor.status | field playMode)
 [[ "$MODE" == PlayMode || -z "$PM" || "$PM" == stopped ]] \
   || die "editor is in Play Mode (playMode: $PM) — an EditMode run makes no progress; stop it first"
 
@@ -72,14 +72,14 @@ COMPILE=$("$(dirname "$0")/unity-wait" --project-path "$PROJECT" recompile 2>&1)
   || die "the recompile before the run did not finish clean; no tests ran:
 $COMPILE"
 
-unity command clear_console --project-path "$PROJECT" --format json >/dev/null 2>&1
+unity command console.clear --project-path "$PROJECT" --format json >/dev/null 2>&1
 
 # The test framework asks to save modified scenes before a run; the editor auto-cancels that
 # "Scene(s) Have Been Modified" dialog and the run never starts, holding the exec gate. A dirty
 # untitled active scene holds nothing anyone saved, so it is replaced by an empty one; a dirty titled
 # scene is the user's work, so it is only named if the run hangs. Prints the first dirty titled
 # scene's path, else `untitled` for a dirty untitled active scene, else nothing.
-dirty_scene() { result_json "$PROJECT" list_open_scenes | python3 -c '
+dirty_scene() { result_json "$PROJECT" scene.list_open | python3 -c '
 import sys, json
 scenes = json.load(sys.stdin)["scenes"]
 titled = [s["path"] for s in scenes if s["isDirty"] and s["path"]]
@@ -89,7 +89,7 @@ DIRTY_SCENE=$(dirty_scene) || die "could not inspect open scenes; no tests ran"
 if [[ "$DIRTY_SCENE" == untitled ]]; then
   # One command, so the scene it discards is re-checked at the moment it is discarded; other open
   # scenes stay open.
-  unity command eval --project-path "$PROJECT" --format json --code '
+  unity command script.eval --project-path "$PROJECT" --format json --code '
 if (UnityEditor.EditorApplication.isPlayingOrWillChangePlaymode)
     throw new System.InvalidOperationException("Cannot replace a scene during Play Mode.");
 var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
@@ -111,7 +111,7 @@ fi
 # The tool's own --timeout (after the bare --; before it, --timeout is the CLI's request timeout) is
 # load-bearing: its default is 300 s, and when it fires Pipeline 0.7 cancels the collector but never
 # completes the command, which then holds the one-command exec gate until the editor restarts.
-run_tests() { unity command run_tests --project-path "$PROJECT" --mode "$MODE" --filter "$FILTER" --filter_type "$TYPE" --format json "$@" -- --timeout "$DEADLINE"; }
+run_tests() { unity command test.run --project-path "$PROJECT" --mode "$MODE" --filter "$FILTER" --filter_type "$TYPE" --format json "$@" -- --timeout "$DEADLINE"; }
 
 if [[ "$MODE" == EditMode ]]; then
   log_slice() { tail -c +"$LOG_FROM" "$LOG"; }
@@ -123,8 +123,8 @@ except Exception: pass'; }
   job_done() { [[ $(job_state) =~ ^(completed|failed|canceled)$ ]]; }
   hung() { [[ $(job_state) == running ]] && log_slice | grep '^\[PipelineTestRunner\] Running [0-9]* tests' >/dev/null && ! run_started; }
   started_or_done() { run_started || job_done; }
-  # Pipeline can accept run_tests, log "Running N tests" and never start the TestRunnerApi run: the
-  # job stays `running`, holds the one-command exec gate (editor_status times out) and ignores
+  # Pipeline can accept `test run`, log "Running N tests" and never start the TestRunnerApi run: the
+  # job stays `running`, holds the one-command exec gate (every later command waits) and ignores
   # `job cancel`. Nothing will ever arrive, so give up within START_DEADLINE instead of the full DEADLINE.
   start_run() {
     LOG=$(editor_log)
@@ -134,20 +134,20 @@ except Exception: pass'; }
     wait_for "$START_DEADLINE" started_or_done 2>/dev/null && return
     unity job cancel "$JOB" --project-path "$PROJECT" --format json >/dev/null 2>&1
     log_slice | grep -F 'Canceling DisplayDialog: Scene(s) Have Been Modified' >/dev/null \
-      && die "run_tests job $JOB never started: the test framework's 'Scene(s) Have Been Modified' dialog was
+      && die "test run job $JOB never started: the test framework's 'Scene(s) Have Been Modified' dialog was
 auto-cancelled (${DIRTY_SCENE:-a scene} has unsaved changes), and the cancelled run holds the exec gate.
 Save that scene in the editor if it is worth keeping, then: unity-editor ensure '$PROJECT'"
     hung && return 1
-    die "run_tests job $JOB: no '[TestResultCollector] Run started' in $LOG and no terminal job state
+    die "test run job $JOB: no '[TestResultCollector] Run started' in $LOG and no terminal job state
 within ${START_DEADLINE}s; cancellation requested. Not the known hang (job not running with
 'Running N tests' logged), so the editor was left alone: check \`unity job status $JOB\` and /api/progress."
   }
   start_run || {
-    (( RESTART )) || die "run_tests job $JOB: no '[TestResultCollector] Run started' within ${START_DEADLINE}s
+    (( RESTART )) || die "test run job $JOB: no '[TestResultCollector] Run started' within ${START_DEADLINE}s
 (the known start hang); cancellation requested, editor left alone (--no-restart): unity-editor ensure '$PROJECT'."
-    echo "run_tests job $JOB did not start within ${START_DEADLINE}s; restarting the editor once and retrying" >&2
+    echo "test run job $JOB did not start within ${START_DEADLINE}s; restarting the editor once and retrying" >&2
     "$(dirname "$0")/unity-editor" restart "$PROJECT" >&2 || die "unity-editor restart '$PROJECT' failed"
-    start_run || die "run_tests job $JOB: no '[TestResultCollector] Run started' in $LOG and no terminal job state
+    start_run || die "test run job $JOB: no '[TestResultCollector] Run started' in $LOG and no terminal job state
 within ${START_DEADLINE}s; cancellation requested. One editor restart did not help."; }
   RESULT=$(unity job wait "$JOB" --project-path "$PROJECT" --timeout "$DEADLINE" --format json \
            | python3 -c 'import sys,json; print(json.dumps(json.load(sys.stdin)["data"]["result"]))') \
@@ -155,7 +155,7 @@ within ${START_DEADLINE}s; cancellation requested. One editor restart did not he
 else
   run_tests --async_tests true >/dev/null || die "run did not start"
   LAST=""
-  finished() { LAST=$(result_json "$PROJECT" test_status); [[ "$(printf '%s' "$LAST" | field status)" == completed ]]; }
+  finished() { LAST=$(result_json "$PROJECT" test.status); [[ "$(printf '%s' "$LAST" | field status)" == completed ]]; }
   wait_for "$DEADLINE" finished || exit 2
   RESULT=$LAST
 fi

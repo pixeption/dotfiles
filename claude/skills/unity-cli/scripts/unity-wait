@@ -71,7 +71,7 @@ case "$MODE" in
     # is gone.
     DEADLINE=${2:-$DEADLINE_DEFAULT}; START=$SECONDS
     while (( SECONDS - START < DEADLINE )); do
-      [[ "$(status_json editor_status)" != unreachable ]] && { echo "editor ready"; exit 0; }
+      [[ "$(status_json editor.status)" != unreachable ]] && { echo "editor ready"; exit 0; }
       if in_safe_mode; then
         echo "editor opened into Safe Mode - compile errors, the pipeline server will never start:" >&2
         compile_errors >&2
@@ -104,17 +104,17 @@ case "$MODE" in
     # would wait out the whole deadline while the editor silently keeps running the OLD code. Stop
     # Play and carry on - the agent owns the editor during a run; a human watching it is inspecting,
     # not working in it. UNITY_WAIT_NO_STOP=1 fails fast instead for a session worth protecting.
-    PM=$(status_json editor_status | field playMode)
+    PM=$(status_json editor.status | field playMode)
     if [[ -n "$PM" && "$PM" != stopped ]]; then
       [[ -n "${UNITY_WAIT_NO_STOP:-}" ]] && die "editor is in Play Mode (playMode: $PM) - a recompile is deferred and will not take effect.
-stop it first:  unity command editor_stop --project-path '$PROJECT'
-then re-run this; resume with editor_play afterwards."
+stop it first:  unity command editor.playmode.stop --project-path '$PROJECT'
+then re-run this; resume with editor.playmode.start afterwards."
       echo "editor was in Play Mode ($PM) - stopping it so the recompile can land" >&2
-      unity command editor_stop --project-path "$PROJECT" --format json >/dev/null 2>&1
-      check_stopped() { [[ "$(status_json editor_status | field playMode)" == stopped ]]; }
-      wait_for 60 check_stopped || die "editor_stop did not take effect within 60s - check: unity status"
+      unity command editor.playmode.stop --project-path "$PROJECT" --format json >/dev/null 2>&1
+      check_stopped() { [[ "$(status_json editor.status | field playMode)" == stopped ]]; }
+      wait_for 60 check_stopped || die "editor playmode stop did not take effect within 60s - check: unity status"
     fi
-    unity command recompile --project-path "$PROJECT" --format json >/dev/null 2>&1
+    unity command script.recompile --project-path "$PROJECT" --format json >/dev/null 2>&1
     LAST=""; SILENT_SINCE=""
     exit_if_hung() {
       server_idle || { SILENT_SINCE=""; return; }
@@ -124,7 +124,7 @@ then re-run this; resume with editor_play afterwards."
       exit 4
     }
     check_compiled() {
-      LAST=$(status_json recompile_status)
+      LAST=$(status_json script.recompile_status)
       [[ "$LAST" == unreachable ]] && { exit_if_hung; return 1; }
       SILENT_SINCE=""
       local s; s=$(printf '%s' "$LAST" | field status)
@@ -138,14 +138,14 @@ for e in json.loads(sys.stdin.read()).get("errors", [])[:20]: print(e)
 '
       exit 1
     fi
-    # `recompile_status: completed` is not a reconnect signal: the domain reload lands after it, so
+    # `script recompile_status: completed` is not a reconnect signal: the domain reload lands after it, so
     # the very next command can hit a mid-reload editor and fail with a bare network error. Wait for
     # two consecutive answers a poll apart - one is satisfied by the pre-reload domain still holding
     # the socket - before calling it clean.
     settled() {
       local start=$SECONDS streak=0
       while (( SECONDS - start < SETTLE )); do
-        if [[ "$(status_json editor_status)" == unreachable ]]; then streak=0
+        if [[ "$(status_json editor.status)" == unreachable ]]; then streak=0
         elif (( ++streak >= 2 )); then return 0
         fi
         sleep 3

@@ -101,7 +101,7 @@ live_blocker() {
 # fails when the editor's test list cannot be read.
 excluded_test() {
   [[ -z "$CATEGORY" ]] && return
-  result_json "$PROJECT" list_tests --mode editor | python3 -c '
+  result_json "$PROJECT" test.list --mode editor | python3 -c '
 import sys, json
 tests = json.load(sys.stdin)["Tests"]
 terms, cat = sys.argv[1].lower().split("|"), sys.argv[2].lower()
@@ -158,12 +158,12 @@ MERGE
 }
 
 run_batch() {
-  answers() { [[ "$(result_json "$PROJECT" editor_status)" != unreachable ]]; }
+  answers() { [[ "$(result_json "$PROJECT" editor.status)" != unreachable ]]; }
   local was_open=0 scene="" windowed="" test_json test_rc errors
   if editor_open "$PROJECT"; then
     was_open=1
     editor_windowed && windowed=--windowed
-    scene=$(result_json "$PROJECT" list_open_scenes | python3 -c '
+    scene=$(result_json "$PROJECT" scene.list_open | python3 -c '
 import sys, json
 print(next((s["path"] for s in json.load(sys.stdin)["scenes"] if s["isActive"] and s["path"]), ""))' 2>/dev/null)
     "$HERE/unity-editor" down "$PROJECT" || { ! wait_for 30 answers 2>/dev/null && "$HERE/unity-editor" down "$PROJECT" --force; } \

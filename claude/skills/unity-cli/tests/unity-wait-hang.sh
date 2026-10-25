@@ -6,7 +6,7 @@
 #   reload   - no command answers, server down (a domain reload): waits out the deadline, exit 2.
 #   triggered, compiling - no command answers, server `ready`, but the on-disk recompile status says a
 #              compile is under way (a long compile holds the exec gate): waits out the deadline, exit 2.
-#   answered - recompile_status answers: compiled clean, exit 0.
+#   answered - `script recompile_status` answers: compiled clean, exit 0.
 #   suite    - unity-suite on a hung editor says "editor hung", not "compiler errors", and runs nothing.
 set -uo pipefail
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
@@ -24,12 +24,12 @@ case "\$1 \$2" in
     state=ready; [[ \$STUB == dialog ]] && state=blocked_by_dialog
     if [[ \$STUB == reload && -f "$TMP/recompiled" ]]; then echo '{"data":{"instances":[]}}'
     else echo '{"data":{"instances":[{"project":"$PROJ","state":"'\$state'"}]}}'; fi;;
-  "command recompile") touch "$TMP/recompiled"; echo '{"data":{}}';;
-  "command recompile_status")
+  "command script.recompile") touch "$TMP/recompiled"; echo '{"data":{}}';;
+  "command script.recompile_status")
     [[ \$STUB == answered ]] && echo '{"data":{"result":{"status":"up_to_date","failed":false}}}' || echo '{"data":{}}';;
-  "command editor_status")
+  "command editor.status")
     [[ \$STUB == answered ]] && echo '{"data":{"result":{"status":"ready","playMode":"stopped"}}}' || echo '{"data":{}}';;
-  "command run_tests") echo run_tests >>"$TMP/calls"; echo '{"data":{}}';;
+  "command test.run") echo run_tests >>"$TMP/calls"; echo '{"data":{}}';;
   *) echo '{"data":{}}';;
 esac
 EOF

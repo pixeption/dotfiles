@@ -10,7 +10,7 @@
 #               beside the report: exit 2, editor left open.
 #   hang      - a term's run never starts: exit 2, editor neither restarted nor closed.
 #   taint     - the first term enters Play: the second never starts live, the whole filter reruns in batch.
-#   nolist    - list_tests does not answer while checking --category: exit 2, nothing runs.
+#   nolist    - `test list` does not answer while checking --category: exit 2, nothing runs.
 #   full      - no filter: batch.
 #   playmode  - --mode PlayMode: batch.
 #   played    - the editor's log shows it entered Play this session: batch.
@@ -33,14 +33,14 @@ cat >"$TMP/home/.unity/bin/unity" <<EOF
 #!/usr/bin/env bash
 case "\$1 \$2" in
   "status "*) [[ \$STUB == closed ]] && echo '{"data":{"instances":[]}}' || echo '{"data":{"instances":[{"project":"$PROJ"}]}}';;
-  "command editor_status")    echo '{"data":{"result":{"status":"ready","playMode":"stopped"}}}';;
-  "command recompile_status") echo '{"data":{"result":{"status":"up_to_date","failed":false}}}';;
-  "command list_open_scenes") echo '{"data":{"result":{"scenes":[]}}}';;
-  "command list_tests")
+  "command editor.status")    echo '{"data":{"result":{"status":"ready","playMode":"stopped"}}}';;
+  "command script.recompile_status") echo '{"data":{"result":{"status":"up_to_date","failed":false}}}';;
+  "command scene.list_open") echo '{"data":{"result":{"scenes":[]}}}';;
+  "command test.list")
     [[ \$STUB == nolist ]] && { echo '{"data":{}}'; exit 0; }
     cat='[]'; [[ \$STUB == excluded ]] && cat='["Integration"]'
     echo '{"data":{"result":{"Tests":[{"FullName":"N.FooTests.A","Categories":[]},{"FullName":"N.FooTests.B","Categories":'"\$cat"'},{"FullName":"N.BarTests.C","Categories":[]},{"FullName":"N.BazTests.D","Categories":["Integration"]}]}}}';;
-  "command run_tests")
+  "command test.run")
     while [[ \$# -gt 0 ]]; do [[ \$1 == --filter ]] && echo "\$2" >"$TMP/filter"; shift; done
     echo "run_tests \$(cat "$TMP/filter")" >>"$TMP/calls"
     echo '[PipelineTestRunner] Running 2 tests' >>"$LOG"

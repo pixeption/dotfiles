@@ -4,12 +4,17 @@ Read before an upgrade of the CLI or the Pipeline package, or when an asmdef dec
 commands.
 
 
-- **`[CliCommand]`/`[CliArg]`, `[CodeReload]`/`[OnCodeReload]` live in `Unity.Pipeline.Attributes`**
-  (namespaces unchanged: `Unity.Pipeline.Commands`, `Unity.Pipeline.CodeReload`). Any asmdef that
+- **`[CliCommand]`/`[CliGroupCommand]`/`[CliArg]`, `[MethodReload]`/`[OnMethodReloaded]` live in
+  `Unity.Pipeline.Attributes`** (namespaces `Unity.Pipeline.Commands`, `Unity.Pipeline.MethodReload`). Any asmdef that
   declares Pipeline commands must reference that assembly explicitly; referencing
   `Unity.Pipeline`/`Unity.Pipeline.Editor` does not pull it in, and the miss is a `CS0246` that
   opens the editor into Safe Mode on resolve. Loose `Assets/` scripts with no asmdef are
   unaffected (it is `autoReferenced`).
+- **Declaring a command.** `[CliCommand(group, name, description)]` puts it in a group (run as
+  `unity command <group> <name>`); `[CliCommand(name, description)]` reads a dotted name as
+  `group.name` and an undotted one as the `global` group, which runs by bare name;
+  `[CliGroupCommand(group, description)]` describes a group. A command the package also declares
+  under the same name is refused. A runtime-only command is tagged `runtime`.
 - `InstanceDescriptor`/`RuntimeInstanceDescriptor` and several internals are `internal`. Read the
   descriptor JSON directly (`port`/`evalToken` are stable) rather than referencing those types.
 - Runtime Pipeline/Roslyn are excluded from non-development builds unless
