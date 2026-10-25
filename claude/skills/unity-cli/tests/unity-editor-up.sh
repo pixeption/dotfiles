@@ -6,6 +6,7 @@
 #   windowed - up --windowed opens -automated alone; exit 0.
 #   compile  - the headless editor logs `error CS` to its -logFile and exits: up prints the
 #              errors, exit 1.
+#   autotick - editor.set_auto_tick fails after ready: up names the auto-tick step, exit 1.
 #   restart  - restart of a running windowed editor relaunches it windowed.
 #   missing  - ensure against an editor without `editor.status` prints the CLI's message and ends.
 set -uo pipefail
@@ -32,6 +33,7 @@ case "\$1 \$2" in
   "status "*) alive && echo '{"data":{"instances":[{"project":"$PROJ"}]}}' || echo '{"data":{"instances":[]}}';;
   "command editor.status") [[ \$STUB == missing ]] && { echo '{"errors":[{"code":"REMOTE_COMMAND_NOT_FOUND","message":"no such command"}]}'; exit 13; }
     alive && echo '{"data":{"result":{"playMode":"stopped"}}}' || echo '{"data":{}}';;
+  "command editor.set_auto_tick") [[ \$STUB == autotick ]] && exit 1; echo '{"data":{"result":{}}}';;
   "command scene.list_open") echo '{"data":{"result":{"scenes":[{"name":"","path":"","isActive":true,"rootCount":0}]}}}';;
   *) echo '{"data":{"result":{}}}';;
 esac
@@ -51,6 +53,7 @@ HEADLESS="-batchmode|-automated|-logFile|$PROJ/Logs/Editor.log"
 check headless 0 "$HEADLESS"   "active scene: (untitled)" up "$PROJ"
 check windowed 0 "-automated"  "active scene: (untitled)" up "$PROJ" --windowed
 check compile  1 "$HEADLESS"   "$ERR"                     up "$PROJ"
+check autotick 1 "$HEADLESS"   "up failed at auto-tick"   up "$PROJ"
 
 nohup bash -c 'sleep 60; :' "Unity -projectpath $PROJ -automated" >/dev/null 2>&1 &
 sleep 0.2

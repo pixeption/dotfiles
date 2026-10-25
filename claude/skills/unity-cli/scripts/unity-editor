@@ -91,12 +91,12 @@ if ! editor_open "$PROJECT"; then
        die "fix the compile errors above, then re-run unity-editor up";;
     3) force_close
        die "closed the editor - its Pipeline server failed twice; is m_Port in ProjectSettings/Packages/com.unity.pipeline/EditorPipelineConfig.json pinned to a port in use?";;
-    *) exit 2;;
+    *) die "up failed at launch/ready: the editor did not become ready (unity-wait exit $RC)";;
   esac
 fi
 
 unity command editor.set_auto_tick --project-path "$PROJECT" --enable true --format json >/dev/null \
-  || die "editor set_auto_tick failed — is the editor really up?"
+  || die "up failed at auto-tick: editor set_auto_tick failed — is the editor really up?"
 unity command console.clear --project-path "$PROJECT" --format json >/dev/null 2>&1 || true
 
 active_scene() {
@@ -109,7 +109,7 @@ print("%s\t%s" % (a["path"] or a["name"] or "(untitled)", a["rootCount"]) if a e
 IFS=$'\t' read -r ACTIVE ROOTS <<<"$(active_scene)"
 if [[ -n "$SCENE" && "$SCENE" != "$ACTIVE" ]]; then
   unity command scene.open --project-path "$PROJECT" --path "$SCENE" --format json >/dev/null \
-    || die "scene open failed for $SCENE (active: $ACTIVE)"
+    || die "up failed at scene restore: scene open failed for $SCENE (active: $ACTIVE)"
   IFS=$'\t' read -r ACTIVE ROOTS <<<"$(active_scene)"
 fi
 echo "active scene: $ACTIVE (rootCount $ROOTS)"
