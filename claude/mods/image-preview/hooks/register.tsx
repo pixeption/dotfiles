@@ -47,6 +47,12 @@ const preview = ($: EngineInterface, raw: string) => {
   return cached
 }
 
+const imagePaths = (tool: string, input: unknown): string[] => {
+  const { file_path, files } = (input ?? {}) as { file_path?: unknown; files?: unknown }
+  const paths: unknown[] = tool === 'Read' ? [file_path] : tool === 'SendUserFile' && Array.isArray(files) ? files : []
+  return paths.flatMap(p => (typeof p === 'string' ? p.match(IMAGE_PATH) ?? [] : []))
+}
+
 const withPreviews = async ($: EngineInterface, e: TerminalRender, own: RenderElement, paths: string[]) => {
   const found = (await Promise.all(paths.map(p => preview($, p)))).filter(p => p !== null)
   const unique = [...new Map(found.map(p => [p.path, p])).values()].slice(0, MAX_PER_MESSAGE)
@@ -69,9 +75,13 @@ export const register: Register = on => {
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
     const own = await next(e)
     const { tool, input, isRunning, isErrored } = e.props
-    const filePath = (input as { file_path?: unknown } | undefined)?.file_path
-    if (e.surface !== 'terminal' || tool !== 'Read' || isRunning || isErrored || typeof filePath !== 'string') return own
-    return withPreviews($, e, own, filePath.match(IMAGE_PATH) ?? [])
+    if (e.surface !== 'terminal' || isRunning || isErrored) return own
+    return withPreviews($, e, own, imagePaths(tool, input))
+  })
+
+  on('ui.render', { component: 'ToolGroup' }, ($, e, next) => {
+    const hasImage = e.surface === 'terminal' && e.props.calls.some(c => imagePaths(c.tool, c.input).length > 0)
+    return next(hasImage ? { ...e, props: { ...e.props, isExpanded: true } } : e)
   })
 
   on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
