@@ -90,15 +90,6 @@ if [[ -n "$FAILED" ]]; then
   RERUN=--rerun-failed
   OUTPUT=${OUTPUT:-$FAILED}
 fi
-if [[ -n "$OUTPUT" ]]; then
-  mkdir -p "$(dirname "$OUTPUT")" || die "cannot create the directory of --output $OUTPUT"
-  REPORT="$(cd "$(dirname "$OUTPUT")" && pwd)/$(basename "$OUTPUT")"
-  [[ -n "$FAILED" && ! "$FAILED" -ef "$REPORT" ]] && cp "$FAILED" "$REPORT"
-else
-  REPORT=$(mktemp -t unity-suite-XXXXXX).xml
-fi
-# A report left at --output by an earlier run would read as this run's result.
-[[ -z "$RERUN" ]] && rm -f "$REPORT"
 
 # Unity logs one of these on every Play entry, with and without domain reload.
 PLAY_ENTRY='^(Entering Playmode|Reloading assemblies for play mode)'
@@ -288,7 +279,7 @@ check_checkouts() {
     git -C "$c" check-ignore -q "$RUNNER_DIR/x.cs" && git -C "$c" check-ignore -q "$RUNNER_DIR.meta" \
       || die "$c: add an ignore rule for $RUNNER_DIR/ and $RUNNER_DIR.meta"
     [[ -z $(git -C "$c" ls-files -- "$RUNNER_DIR" "$RUNNER_DIR.meta") ]] || die "$c: git tracks files under $RUNNER_DIR"
-    [[ ! -L "$c/Assets" && ! -L "$c/$RUNNER_DIR" ]] || die "$c: $RUNNER_DIR or Assets is a symlink"
+    [[ ! -L "$c/Assets" && ! -L "$c/$RUNNER_DIR" && ! -L "$c/$RUNNER_DIR.meta" ]] || die "$c: Assets, $RUNNER_DIR or $RUNNER_DIR.meta is a symlink"
   done
 }
 
@@ -387,8 +378,6 @@ run_shards() {
   local root="" k shard prepared pids=() store snapshot p rc broken=0 c head
   if [[ ${#CHECKOUTS[@]} -eq 0 ]]; then
     mkdir -p "$SHARD_ROOT" && root=$(cd "$SHARD_ROOT" && pwd) || die "cannot create --shard-root $SHARD_ROOT"
-  else
-    check_checkouts
   fi
   # The last merged report: its per-test durations balance the next split. Every shard reads one
   # snapshot of it, so a run finishing meanwhile on the same project cannot change the split.
@@ -561,6 +550,17 @@ slowest = f" · slowest shard test {seconds(max(tests, default=None))}" if shard
 print(f"timing: total test {sum(map(assemblies, roots)):.1f} s (sum of assembly durations{note}){slowest} · run wall {end - start:.1f} s")
 TIMING
 }
+
+if (( ${#CHECKOUTS[@]} )); then check_checkouts; fi
+if [[ -n "$OUTPUT" ]]; then
+  mkdir -p "$(dirname "$OUTPUT")" || die "cannot create the directory of --output $OUTPUT"
+  REPORT="$(cd "$(dirname "$OUTPUT")" && pwd)/$(basename "$OUTPUT")"
+  [[ -n "$FAILED" && ! "$FAILED" -ef "$REPORT" ]] && cp "$FAILED" "$REPORT"
+else
+  REPORT=$(mktemp -t unity-suite-XXXXXX).xml
+fi
+# A report left at --output by an earlier run would read as this run's result.
+[[ -z "$RERUN" ]] && rm -f "$REPORT"
 
 RUN_START=$EPOCHREALTIME SHARD_PREP=()
 if [[ -n "$SHARDS" ]]; then

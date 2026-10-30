@@ -204,7 +204,8 @@ STORE="$REPO/.git/unity-suite/timings/GameCore.xml"
 runc() { HOME="$TMP/home" STUB_ARGS="$TMP/args" STUB=$1 "$SCRIPT" --output "$TMP/creport.xml" "${@:2}" 2>&1; }
 refused() {                          # refused <message> <runc args>...: exit 2 with <message>, no editor, no runner
   rm -f "$TMP/args"; out=$(runc "${@:2}"); local code=$?
-  [[ $code == 2 && $out == *"$1"* && ! -e "$TMP/args" && ! -e "$L1/Assets/UnitySuiteShardRunner" ]]
+  [[ $code == 2 && $out == *"$1"* && ! -e "$TMP/args" && ! -e "$L1/Assets/UnitySuiteShardRunner" && ! -e "$L2/Assets/UnitySuiteShardRunner" \
+    && ! -e "$L3/Assets/UnitySuiteShardRunner" ]]
 }
 
 refused "names a project twice" ok "${ALL[@]}" --checkout "$L2/." || fail "duplicate checkout"
@@ -219,6 +220,15 @@ refused "has uncommitted or untracked files" ok "${ALL[@]}" || fail "dirty check
 rm "$L3/Assets/new.cs"; printf '%s\n' .gitignore '!/UnitySuiteShardRunner.meta' >"$L3/Assets/.gitignore"
 refused "add an ignore rule for Assets/UnitySuiteShardRunner/ and Assets/UnitySuiteShardRunner.meta" ok "${ALL[@]}" || fail "runner path not ignored"
 rm "$L3/Assets/.gitignore"
+ln -s /nonexistent "$L3/Assets/UnitySuiteShardRunner.meta"
+refused "UnitySuiteShardRunner.meta is a symlink" ok "${ALL[@]}" || fail "ignored runner meta symlink"
+rm "$L3/Assets/UnitySuiteShardRunner.meta"
+mkdir -p "$L1/Logs/earlier" && echo earlier >"$L1/Logs/earlier/out.xml" && touch -t 200101010000 "$L1/Logs/earlier/out.xml"
+before=$(stat -f '%m %z' "$L1/Logs/earlier/out.xml")
+refused "is not the project GameCore/" ok "${ALL[@]}" --checkout "$TMP/lane-3/Other" --output "$L1/Logs/earlier/out.xml" \
+  && [[ $(stat -f '%m %z' "$L1/Logs/earlier/out.xml") == "$before" ]] && refused "is not the project GameCore/" ok "${ALL[@]}" --checkout "$TMP/lane-3/Other" \
+  --output "$TMP/no-such-dir/out.xml" && [[ ! -e "$TMP/no-such-dir" ]] || fail "a refused checkout run touched its --output"
+rm -r "$L1/Logs/earlier"
 $G worktree add -q --detach "$TMP/tracked" HEAD~1 && T="$TMP/tracked/GameCore" && mkdir -p "$T/Assets/UnitySuiteShardRunner" \
   && echo mine >"$T/Assets/UnitySuiteShardRunner/ShardRunner.cs" && touch -t 200101010000 "$T/Assets/UnitySuiteShardRunner/ShardRunner.cs" \
   && git -C "$TMP/tracked" add -f GameCore/Assets/UnitySuiteShardRunner/ShardRunner.cs || exit 1
@@ -227,7 +237,7 @@ before=$(stat -f '%m %z' "$T/Assets/UnitySuiteShardRunner/ShardRunner.cs")
 refused "git tracks files under Assets/UnitySuiteShardRunner" ok --checkout "$T" \
   && [[ $(stat -f '%m %z' "$T/Assets/UnitySuiteShardRunner/ShardRunner.cs") == "$before" && $(cat "$T/Assets/UnitySuiteShardRunner/ShardRunner.cs") == mine ]] \
   || fail "force-tracked runner file"
-echo "ok   --checkout refuses, before any editor starts or runner is written: a checkout named twice, --shard-root, --mirror, a mismatching --shards or <project>, another commit or project, a dirty checkout, unignored runner paths and a tracked runner file"
+echo "ok   --checkout refuses, before any editor starts or runner is written: a checkout named twice, --shard-root, --mirror, a mismatching --shards or <project>, another commit or project, a dirty checkout, unignored or symlinked runner paths and a tracked runner file, leaving an existing --output file untouched"
 
 touch -t 200101010000 "$L2/Assets/Editor/Tool.cs"; sentinel=$(stat -f '%i %m' "$L2/Assets/Editor/Tool.cs")
 heads=$(for k in 1 2 3; do git -C "$TMP/lane-$k" rev-parse HEAD; done)
