@@ -6,7 +6,8 @@
 # run merges its durations into them instead; --filter and --category reach every shard. A duplicate
 # test, a shard without a report, shards listing different tests, a crashed or hung shard editor, a
 # failed suite and an occupied shard fail the run; a shard killed at its timeout names the tests
-# it did not finish; stopping the run stops its editors. Every sharded run, failed or not, and an unsharded
+# it did not finish; stopping the run stops its editors; the editors start under the launch lock and free it
+# once running. Every sharded run, failed or not, and an unsharded
 # run with a report end with their timing lines.
 set -uo pipefail
 SCRIPT="$(cd "$(dirname "$0")/.." && pwd)/scripts/unity-suite"
@@ -179,6 +180,17 @@ for _ in {1..50}; do editors && break; sleep 0.1; done
 kill -TERM "$pid"; wait "$pid"; sleep 1
 editors && { out="editor still running after the run was stopped"; fail "termination cleanup"; }
 echo "ok   stopping the run stops its shard editors"
+
+# lock <seconds>: another launcher takes the launch lock within 1 s and holds it that long.
+lock() { HOME="$TMP/home" UNITY_LAUNCH_LOCK_WAIT=1 bash -c 'source "$1" && launch_lock_take && sleep "$2"' _ "${SCRIPT%/*}/launch-lock.sh" "$1"; }
+lock 2 & holder=$!; sleep 0.5
+run hang >/dev/null 2>&1 & pid=$!
+sleep 1; editors && { out="a shard editor started while another launcher held the lock"; fail "launch lock"; }
+wait "$holder"
+for _ in {1..50}; do editors && break; sleep 0.1; done
+out=$(lock 0 2>&1) || fail "launch lock still held while the shard editors run"
+kill -TERM "$pid"; wait "$pid"; sleep 1
+echo "ok   shard editors start only once another launcher frees the launch lock, and free it while they run"
 
 mkdir -p "$TMP/held"; printf '#!/usr/bin/env bash\nsleep 30\n' >"$TMP/held/Unity"; chmod +x "$TMP/held/Unity"
 "$TMP/held/Unity" -batchmode -projectPath "$ROOT/shard-1/GameCore" -logFile x & held=$!

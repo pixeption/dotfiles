@@ -118,6 +118,12 @@ active; report the active scene and its `rootCount`. Why each step exists:
   the GUI editor (`--args "-automated"`) for what needs a visible window: someone watching it, or a
   capture of the real screen. `restart` and `ensure` relaunch a windowed editor windowed.
   Offline test: `tests/unity-editor-up.sh`.
+- **Launch lock.** `up` launches holding the machine-wide launch lock (`scripts/launch-lock.sh`, a
+  sourced helper; `~/.unity/launch.lock`) until the editor process runs, and so do `unity-suite`'s
+  shard editors, so two launchers that each checked a host budget cannot both pass the cap. A caller
+  that checks a budget first sources the helper and holds the lock across that check and the launch:
+  `launch_lock_take`, check, launch, `launch_lock_release`; the launcher it starts reuses the held
+  lock and frees it once its editors run. A lock still held after 10 min fails the launch.
 - **`-automated`**: without it a modal dialog (import prompt, safe-mode prompt, API updater) can
   block a windowed editor's main thread with nothing to dismiss it, silently hanging every later
   `unity command`. Batch editors can't show modals. Cheap check for a hung command:
@@ -317,7 +323,7 @@ rather than guessing from the exit code. Under the count line it prints
 `--category` select, in N batch editors at once, one per warm copy `<dir>/shard-<k>/<project name>`,
 and never touches `<project>` or its editor. A filtered run merges its durations into the last full run's timings. It
 takes no `--mode`, `--assemblies` or `--failed-only`, and picks no N: one editor per shard counts against the host
-budget, so the caller sizes N.
+budget, so the caller sizes N, and the editors start under the launch lock (see `unity-editor up`).
 
 **Sharded over checkouts.** `unity-suite [<project>] --checkout <project>... [--filter …] [--category …]
 [--output …]` runs shard k in the k-th given checkout instead, N being their count (1 allowed), with

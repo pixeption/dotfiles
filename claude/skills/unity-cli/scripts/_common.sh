@@ -1,5 +1,6 @@
 # Sourced by the unity-* helpers beside it. Needs: bash, python3, unity on PATH.
 export PATH="$HOME/.unity/bin:$PATH"
+source "$(dirname "${BASH_SOURCE[0]}")/launch-lock.sh"
 
 die() { echo "$*" >&2; exit "${DIE_CODE:-1}"; }
 

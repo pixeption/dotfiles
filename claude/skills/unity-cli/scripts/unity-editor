@@ -69,12 +69,15 @@ fi
 
 export LAUNCH_MARKER; LAUNCH_MARKER=$(mktemp); trap 'rm -f "$LAUNCH_MARKER"' EXIT
 launch() {
+  launch_lock_take || die "up failed at launch: no launch lock"
   touch "$LAUNCH_MARKER"
   # `unity open` splits --args like a shell, honouring double quotes: a path with spaces stays whole.
   local args="-batchmode -automated -logFile \"$PROJECT/Logs/Editor.log\""
   [[ -n "$WINDOWED" ]] && args="-automated"
   mkdir -p "$PROJECT/Logs"
-  unity open "$PROJECT" --args "$args" >/dev/null || die "unity open failed"
+  unity open "$PROJECT" --args "$args" >/dev/null 8>&- || die "unity open failed"
+  wait_for 30 editor_process >/dev/null
+  launch_lock_release
   UNITY_PROJECT_PATH="$PROJECT" "$HERE/unity-wait" ready
 }
 

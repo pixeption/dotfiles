@@ -358,7 +358,7 @@ run_shard() {
   launched=$EPOCHREALTIME
   "$UNITY" -batchmode -projectPath "$2" -logFile "$2/Logs/Editor.log" -executeMethod UnitySuite.ShardRunner.Run \
     -shard "$1/$SHARDS" -shardOut "$out" ${TIMINGS[@]:+"${TIMINGS[@]}"} \
-    ${FILTER:+-shardFilter "$FILTER"} ${CATEGORY:+-shardCategory "$CATEGORY"} >/dev/null 2>&1 &
+    ${FILTER:+-shardFilter "$FILTER"} ${CATEGORY:+-shardCategory "$CATEGORY"} >/dev/null 2>&1 8>&- &
   pid=$!
   while kill -0 "$pid" 2>/dev/null; do
     (( SECONDS < deadline )) || { echo "shard $1 timed out after ${TIMEOUT}s" >&2; exit 124; }
@@ -367,6 +367,9 @@ run_shard() {
   wait "$pid"; rc=$?; pid=""
   exit "$rc"
 }
+
+# A shard's editor counts against the host budget once it runs, or never when its worker already ended.
+shard_started() { pgrep -P "$1" -f 'Unity -batchmode' >/dev/null || ! kill -0 "$1" 2>/dev/null; }
 
 stop_shards() {
   local p
@@ -409,10 +412,13 @@ run_shards() {
     done
   fi
   trap stop_shards EXIT; trap 'exit 130' INT; trap 'exit 143' TERM
+  launch_lock_take || die "could not take the launch lock"
   for ((k = 1; k <= SHARDS; k++)); do
     run_shard "$k" "${SHARD_PROJECTS[k-1]}" &
     pids+=($!)
   done
+  for p in "${pids[@]}"; do until shard_started "$p"; do sleep 0.1; done; done
+  launch_lock_release
   # The runner exits 2 when a test failed, which fails the run even if no report shows it. Anything else
   # non-zero is a crash or a timeout, which fails the run even after a report was written.
   export UNITY_SUITE_SHARD_FAILED=0
