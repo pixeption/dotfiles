@@ -9,6 +9,11 @@ description: >-
 One format for plans, audits and design reviews, so any session (or machine) can pick one up
 from the committed files alone.
 
+## File name
+
+`<MM-DD>-<slug>.md`, the date the plan is created (`10-30-backlog-clear.md`), so a folder listing
+reads in creation order; its companions share the stem (`<MM-DD>-<slug>.status.md`, `.log.md`, `.work/`).
+
 ## Header
 
 Right under the title:
