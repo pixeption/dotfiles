@@ -4,7 +4,7 @@
 <unit>: <why the run — the acceptance, baseline, gate or render batch it supplies evidence for>.
 
 ## Where it runs
-You hold <the claimed resource: a lane, the gate's worktree, the test shards>, claimed for you.
+You hold <the claimed resource: a lane, a lane-shard batch (`shards claim`)>, claimed for you.
 Off-limits: <every other slot, e.g. lane-2 and integration>.
 
 ## Commands — run verbatim, in this order

@@ -23,7 +23,7 @@ and its callers', as the item's section names them, narrowed to your piece when 
 fast and Integration alike, and nothing else: never a full suite, a whole category or another
 item's filter, because the orchestrator lands the item on that filter's count and runs the full
 suites at the plan's gates. A GameCore filter that selects more than
-one Integration test borrows the test shards (workspaces "Borrow the test shards").
+one Integration test borrows lane shards (workspaces "Borrow lane shards").
 No single command blocks for more than 270 s (Bash timeout < 300000), because past 5 idle minutes
 your prompt cache goes cold and the next turn re-writes your whole context: run anything longer in
 the background and check on it in waits of at most 240 s.
@@ -41,7 +41,9 @@ line is always the `BEES: results=…` line, one entry per unit; every commit su
 No report, no commit: when the required verification includes a Unity test run and that run
 produced no XML in this session, leave the tree dirty and report Blocked; verification that is not a
 Unity run records each command, its exit status and result instead, because evidence must match
-the required verification.
+the required verification. Only a commit subjected `checkpoint … (unverified)`, made to name the
+commit a borrowed run tests, may precede the report; it is not verification, and Done still needs
+that run's green XML.
 Never run `git reset --hard`, `git checkout -- <path>`, `git stash`, `git clean` or
 `git add -A`/`-u`/`.` in a tree that carries someone else's uncommitted work: stage by explicit
 path, and recover a mistake by re-applying from a copy.
