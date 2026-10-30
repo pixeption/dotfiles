@@ -2,10 +2,13 @@
 # unity-suite <project> [--failed-only <report.xml>] [--mode EditMode|PlayMode] [--timeout <seconds>]
 #             [--filter <A|B>] [--assemblies <A;B>] [--category <expr>] [--output <report.xml>]
 # unity-suite <project> --shards <N> --shard-root <dir> [--mirror <path>]... [--timeout <s>] [--filter <A|B>] [--category <expr>] [--output <report.xml>]
+# unity-suite [<project>] --checkout <project>... [--timeout <s>] [--filter <A|B>] [--category <expr>] [--output <report.xml>]
 #
 # --shards runs the Edit-Mode suite, or the part --filter/--category select, across N warm copies <dir>/shard-<k>/<project name>, one
 # batch editor each, and leaves <project> and its editor alone (run_shards). Each shard-<k> mirrors
 # <project>'s parent: its file: packages outside it, and each --mirror path, sit beside the copy.
+# --checkout instead runs shard k in the k-th given clean git checkout of the project, with its own
+# warm Library and sources as they are, writing only the git-ignored runner folder (check_checkouts).
 # A filtered Edit-Mode run goes to the open editor through unity-test, leaving it open, when that
 # editor never entered Play this session and its run selects what a batch run would (live_blocker,
 # excluded_tests). Everything else follows Game/CLAUDE.md's clean-suite rule: a Play-mode session
@@ -21,18 +24,32 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 source "$HERE/_common.sh"
 DIE_CODE=2
 
+# Rewrites CHECKOUTS as physical project paths, refusing a folder that is no project or is named twice.
+canonical_checkouts() {
+  local i c twice
+  for i in "${!CHECKOUTS[@]}"; do
+    c=$(cd "${CHECKOUTS[i]}" 2>/dev/null && pwd -P) && [[ -f "$c/ProjectSettings/ProjectVersion.txt" ]] \
+      || die "--checkout ${CHECKOUTS[i]} is not a Unity project folder"
+    CHECKOUTS[i]=$c
+  done
+  twice=$(printf '%s\n' "${CHECKOUTS[@]}" | sort | uniq -d)
+  [[ -z "$twice" ]] || die "--checkout names a project twice: $twice"
+}
+
 # TIMEOUT: 30 min is many times a full suite (Pipeline.UI runs ~2 min) yet still ends a hung batch
 # editor, which `unity test` alone would wait on forever.
 USAGE="usage: unity-suite <project> [--failed-only <report.xml>] [--mode EditMode|PlayMode] [--timeout <s>] [--filter <A|B>] [--assemblies <A;B>] [--category <expr>] [--output <report.xml>]
-       unity-suite <project> --shards <N> --shard-root <dir> [--mirror <path>]... [--timeout <s>] [--filter <A|B>] [--category <expr>] [--output <report.xml>]"
+       unity-suite <project> --shards <N> --shard-root <dir> [--mirror <path>]... [--timeout <s>] [--filter <A|B>] [--category <expr>] [--output <report.xml>]
+       unity-suite [<project>] --checkout <project>... [--timeout <s>] [--filter <A|B>] [--category <expr>] [--output <report.xml>]"
 # A bare call would close the editor and run the full suite, so it must name what to run.
 [[ $# -eq 0 ]] && die "$USAGE"
-ARG="."; MODE=EditMode; FAILED=""; OUTPUT=""; TIMEOUT=1800; FILTER=""; ASSEMBLIES=""; CATEGORY=""
-SHARDS=""; SHARD_ROOT=""; MIRRORS=()
+ARG=""; MODE=EditMode; FAILED=""; OUTPUT=""; TIMEOUT=1800; FILTER=""; ASSEMBLIES=""; CATEGORY=""
+SHARDS=""; SHARD_ROOT=""; MIRRORS=(); CHECKOUTS=()
 while [[ $# -gt 0 ]]; do case "$1" in
   --shards) SHARDS=$2; shift 2;;
   --shard-root) SHARD_ROOT=$2; shift 2;;
   --mirror) MIRRORS+=("$2"); shift 2;;
+  --checkout) CHECKOUTS+=("$2"); shift 2;;
   --failed-only) FAILED=$2; shift 2;;
   --output) OUTPUT=$2; shift 2;;
   --mode) MODE=$2; shift 2;;
@@ -43,11 +60,20 @@ while [[ $# -gt 0 ]]; do case "$1" in
   -*) die "$USAGE";;
   *) ARG=$1; shift;;
 esac; done
-PROJECT=$(resolve_project "$ARG") || exit 2
+if [[ ${#CHECKOUTS[@]} -gt 0 ]]; then
+  [[ -z "$SHARD_ROOT" && ${#MIRRORS[@]} -eq 0 ]] || die "--checkout takes no --shard-root or --mirror"
+  [[ -z "$SHARDS" || "$SHARDS" == "${#CHECKOUTS[@]}" ]] || die "--checkout runs one shard per checkout: --shards ${#CHECKOUTS[@]} or none"
+  canonical_checkouts
+  [[ -z "$ARG" || "$(cd "$ARG" 2>/dev/null && pwd -P)" == "${CHECKOUTS[0]}" ]] || die "<project> must be the first --checkout"
+  SHARDS=${#CHECKOUTS[@]} ARG=${CHECKOUTS[0]}
+fi
+PROJECT=$(resolve_project "${ARG:-.}") || exit 2
 
 [[ -z "$SHARDS" && ${#MIRRORS[@]} -gt 0 ]] && die "--mirror goes with --shards"
-if [[ -n "$SHARDS$SHARD_ROOT" ]]; then
+if [[ ${#CHECKOUTS[@]} -eq 0 && -n "$SHARDS$SHARD_ROOT" ]]; then
   [[ "$SHARDS" =~ ^[1-9][0-9]*$ && -n "$SHARD_ROOT" ]] || die "--shards <N ≥ 1> and --shard-root <dir> go together"
+fi
+if [[ -n "$SHARDS" ]]; then
   [[ -z "$FAILED$ASSEMBLIES" && "$MODE" == EditMode ]] \
     || die "--shards runs Edit Mode only: no --mode, --failed-only or --assemblies"
   [[ -z "$CATEGORY" || "$CATEGORY" =~ ^!?[A-Za-z0-9_]+$ ]] || die "--shards takes one --category: <Name> or !<Name>"
@@ -203,7 +229,9 @@ print(next((s["path"] for s in json.load(sys.stdin)["scenes"] if s["isActive"] a
 # skills, which tests read) but never Library/, Temp/, Logs/ or UserSettings/, and keeps the runner
 # installed (excluded from --delete) so neither costs a recompile. The git init and its empty commit
 # give tests that need a checkout root and a HEAD (git rev-parse HEAD) both, outside any repo.
-RUNNER_DIR=Assets/Editor/ShardRunner
+# The runner sits in a top-level folder of its own: under Assets/Editor/, Unity would create an
+# Assets/Editor.meta in a project without that folder.
+RUNNER_DIR=Assets/UnitySuiteShardRunner
 
 # 0 when no Unity process (editor or import worker) has <project> open, whatever its argument order.
 project_idle() {
@@ -235,9 +263,53 @@ sync_shard() {                       # sync_shard <shard project>
          else
            rm -rf -- "$1/.claude"
          fi; } \
-    && mkdir -p "$1/$RUNNER_DIR" \
-    && rsync -a --delete --exclude '*.meta' "$HERE/shard-runner/" "$1/$RUNNER_DIR/" \
+    && install_runner "$1" \
     || die "could not sync $1"
+}
+
+# Left installed after the run: removing it would recompile the project on its next open.
+install_runner() {                   # install_runner <project>
+  mkdir -p "$1/$RUNNER_DIR" && rsync -a --delete --exclude '*.meta' "$HERE/shard-runner/" "$1/$RUNNER_DIR/"
+}
+
+dirty() { git -C "$1" status --porcelain --untracked-files=all; }
+
+# Every check runs on every checkout before any is written to: idle, the first one's commit and
+# project folder, clean, and the runner's paths ignored, untracked and no symlink.
+check_checkouts() {
+  local c head prefix
+  head=$(git -C "$PROJECT" rev-parse HEAD 2>/dev/null) && prefix=$(git -C "$PROJECT" rev-parse --show-prefix) \
+    || die "$PROJECT is not in a git checkout"
+  for c in "${CHECKOUTS[@]}"; do
+    project_idle "$c" || die "$c is held by a running editor"
+    [[ $(git -C "$c" rev-parse HEAD 2>/dev/null) == "$head" ]] || die "$c is not at $PROJECT's commit $head"
+    [[ $(git -C "$c" rev-parse --show-prefix) == "$prefix" ]] || die "$c is not the project $prefix of its checkout"
+    [[ -z $(dirty "$c") ]] || die "$c has uncommitted or untracked files"
+    git -C "$c" check-ignore -q "$RUNNER_DIR/x.cs" && git -C "$c" check-ignore -q "$RUNNER_DIR.meta" \
+      || die "$c: add an ignore rule for $RUNNER_DIR/ and $RUNNER_DIR.meta"
+    [[ -z $(git -C "$c" ls-files -- "$RUNNER_DIR" "$RUNNER_DIR.meta") ]] || die "$c: git tracks files under $RUNNER_DIR"
+    [[ ! -L "$c/Assets" && ! -L "$c/$RUNNER_DIR" ]] || die "$c: $RUNNER_DIR or Assets is a symlink"
+  done
+}
+
+# 0 when Unity re-exported <project>'s package resolution since its manifest last changed, the rule
+# of nono4u's preflight: a run on a stale resolution tests other packages than the manifest names.
+packages_resolved() {
+  local export="$1/Library/PackageManager/workspace-packages.json"
+  [[ -f "$export" && ! "$export" -ot "$1/Packages/manifest.json" ]]
+}
+
+# One timings store per project, in its git common dir, so every worktree of the repo shares it and it
+# outlives any shard folder; a project outside git keeps it in <shard root>.
+timings_store() {                    # timings_store <shard root or empty>
+  local common prefix
+  if common=$(git -C "$PROJECT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) \
+     && prefix=$(git -C "$PROJECT" rev-parse --show-prefix); then
+    prefix=${prefix%/} && prefix=${prefix//\//%}
+    echo "$common/unity-suite/timings/${prefix:-root}.xml"
+  else
+    echo "$1/timings.xml"
+  fi
 }
 
 # Prints each path, relative to <project>'s parent, that a shard mirrors beside its project copy:
@@ -312,28 +384,44 @@ stop_shards() {
 }
 
 run_shards() {
-  local root k shard prepared pids=() timings p rc broken=0
-  mkdir -p "$SHARD_ROOT" && root=$(cd "$SHARD_ROOT" && pwd) || die "cannot create --shard-root $SHARD_ROOT"
-  # The last merged report: its per-test durations balance the next split.
-  timings="$root/timings.xml"
-  TIMINGS=(); [[ -f "$timings" ]] && TIMINGS=(-timings "$timings")
+  local root="" k shard prepared pids=() store snapshot p rc broken=0 c head
+  if [[ ${#CHECKOUTS[@]} -eq 0 ]]; then
+    mkdir -p "$SHARD_ROOT" && root=$(cd "$SHARD_ROOT" && pwd) || die "cannot create --shard-root $SHARD_ROOT"
+  else
+    check_checkouts
+  fi
+  # The last merged report: its per-test durations balance the next split. Every shard reads one
+  # snapshot of it, so a run finishing meanwhile on the same project cannot change the split.
+  store=$(timings_store "$root") && snapshot=$(mktemp -d) || die "cannot snapshot the timings"
+  TIMINGS=(); [[ -f "$store" ]] && cp "$store" "$snapshot/timings.xml" && TIMINGS=(-timings "$snapshot/timings.xml")
   UNITY=$(editor_binary); [[ -x "$UNITY" ]] || die "no installed editor for $PROJECT's ProjectVersion.txt (unity editors --installed)"
-  local paths; paths=$(mirror_paths) || die "cannot mirror $PROJECT's outside paths into its shards"
-  MIRROR_PATHS=(); [[ -z "$paths" ]] || readarray -t MIRROR_PATHS <<<"$paths"
-  echo "running in $SHARDS shard editors under $root" >&2
-  for ((k = 1; k <= SHARDS; k++)); do
-    shard="$root/shard-$k/$(basename "$PROJECT")" prepared=$EPOCHREALTIME
-    [[ -d "$shard" ]] || seed_shard "$root/shard-$k" "$shard"
-    project_idle "$shard" || die "$shard is held by a running editor"
-    sync_shard "$shard"
-    sync_mirrors "$root/shard-$k"
-    ensure_head "$root/shard-$k"
-    SHARD_PREP+=("$shard/Logs/unity-suite-shard.xml" "$prepared" "$EPOCHREALTIME")
-  done
+  SHARD_PROJECTS=()
+  if [[ -n "$root" ]]; then
+    local paths; paths=$(mirror_paths) || die "cannot mirror $PROJECT's outside paths into its shards"
+    MIRROR_PATHS=(); [[ -z "$paths" ]] || readarray -t MIRROR_PATHS <<<"$paths"
+    echo "running in $SHARDS shard editors under $root" >&2
+    for ((k = 1; k <= SHARDS; k++)); do
+      shard="$root/shard-$k/$(basename "$PROJECT")" prepared=$EPOCHREALTIME
+      [[ -d "$shard" ]] || seed_shard "$root/shard-$k" "$shard"
+      project_idle "$shard" || die "$shard is held by a running editor"
+      sync_shard "$shard"
+      sync_mirrors "$root/shard-$k"
+      ensure_head "$root/shard-$k"
+      SHARD_PROJECTS+=("$shard") SHARD_PREP+=("$shard/Logs/unity-suite-shard.xml" "$prepared" "$EPOCHREALTIME")
+    done
+  else
+    head=$(git -C "$PROJECT" rev-parse HEAD)
+    echo "running in $SHARDS checkouts at ${head:0:12}" >&2
+    for c in "${CHECKOUTS[@]}"; do
+      prepared=$EPOCHREALTIME
+      install_runner "$c" || die "could not install the runner in $c"
+      [[ -z $(dirty "$c") ]] || die "$c is not clean after installing the runner: $(dirty "$c")"
+      SHARD_PROJECTS+=("$c") SHARD_PREP+=("$c/Logs/unity-suite-shard.xml" "$prepared" "$EPOCHREALTIME")
+    done
+  fi
   trap stop_shards EXIT; trap 'exit 130' INT; trap 'exit 143' TERM
   for ((k = 1; k <= SHARDS; k++)); do
-    shard="$root/shard-$k/$(basename "$PROJECT")"
-    run_shard "$k" "$shard" &
+    run_shard "$k" "${SHARD_PROJECTS[k-1]}" &
     pids+=($!)
   done
   # The runner exits 2 when a test failed, which fails the run even if no report shows it. Anything else
@@ -348,11 +436,18 @@ run_shards() {
     esac
   done
   trap - EXIT INT TERM
+  rm -rf "$snapshot"
+  for c in "${CHECKOUTS[@]}"; do
+    packages_resolved "$c" || { echo "$c: package resolution not refreshed" >&2; broken=1; }
+    [[ $(git -C "$c" rev-parse HEAD) == "$head" ]] || { echo "$c: HEAD moved during the run" >&2; broken=1; }
+    [[ -z $(dirty "$c") ]] && continue
+    echo "warning: $c changed tracked files during the run:" >&2; dirty "$c" >&2
+  done
 
-  python3 - "$REPORT" "$root" "$(basename "$PROJECT")" "$SHARDS" <<'MERGE' || { print_timing; exit 2; }
+  python3 - "$REPORT" "${SHARD_PROJECTS[@]}" <<'MERGE' || { print_timing; exit 2; }
 import json, os, re, sys, xml.etree.ElementTree as ET
 from collections import Counter
-report, root, name, shards = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
+report, projects = sys.argv[1], sys.argv[2:]
 
 # Cases whose arguments print alike (e.g. two string[]) are listed as "(…, x GeneratedTestCase2)"
 # but reported under one shared name, so a run is checked as a multiset of reported names.
@@ -370,13 +465,13 @@ def unfinished(k, part):
             f"{running[-1] if running else 'no test'}; all listed in {part}.unfinished"
             + "".join("\n    " + t for t in left[:10]))
 run, seen, problems, totals, inventory, explicit = ET.Element("test-run"), Counter(), [], set(), None, []
-for k in range(1, shards + 1):
-    part = f"{root}/shard-{k}/{name}/Logs/unity-suite-shard.xml"
+for k, project in enumerate(projects, 1):
+    part = f"{project}/Logs/unity-suite-shard.xml"
     if os.path.isfile(part + ".plan.json") and not os.path.isfile(part):
         problems.append(unfinished(k, part))
         continue
     if not (os.path.isfile(part) and os.path.isfile(part + ".plan.json")):
-        log = f"{root}/shard-{k}/{name}/Logs/Editor.log"
+        log = f"{project}/Logs/Editor.log"
         errors = sorted({l.strip() for l in open(log, errors="replace") if re.search(r"error CS\d+", l)}) if os.path.isfile(log) else []
         problems.append(f"shard {k} wrote no report; see {log}" + "".join("\n    " + e for e in errors[:20]))
         continue
@@ -413,23 +508,24 @@ run.attrib.update(total=str(sum(seen.values()) + len(explicit)), passed=count("P
                   inconclusive=count("Inconclusive"), skipped=count("Skipped"))
 ET.ElementTree(run).write(report, encoding="utf-8", xml_declaration=True)
 MERGE
-  (( broken == 0 )) || { print_timing; DIE_CODE=2 die "a shard editor crashed or timed out (see its Logs/Editor.log)"; }
+  (( broken == 0 )) || { print_timing; DIE_CODE=2 die "a shard editor crashed or timed out, or left its project unusable (see its Logs/Editor.log)"; }
   # A full run replaces the timings, dropping removed tests; a filtered run merges its durations in, so
   # the tests it added are weighed by their own time next run, and the unselected keep theirs.
-  if [[ -z "$FILTER$CATEGORY" ]]; then cp "$REPORT" "$timings"; else merge_timings "$timings" "$REPORT"; fi
+  mkdir -p "$(dirname "$store")" || die "cannot create $(dirname "$store")"
+  if [[ -z "$FILTER$CATEGORY" ]]; then cp "$REPORT" "$store.tmp.$$" && mv "$store.tmp.$$" "$store"; else merge_timings "$store" "$REPORT"; fi
 }
 
 merge_timings() {
   python3 - "$1" "$2" <<'TIMINGS'
 import os, sys, xml.etree.ElementTree as ET
-timings, report = sys.argv[1:]
+timings, report, tmp = *sys.argv[1:], f"{sys.argv[1]}.tmp.{os.getppid()}"
 durations = lambda path: {c.get("fullname"): c.get("duration") for c in ET.parse(path).getroot().iter("test-case")
                           if c.get("duration")} if os.path.isfile(path) else {}
 merged = {**durations(timings), **durations(report)}
 run = ET.Element("test-run")
 for name in sorted(merged): ET.SubElement(run, "test-case", fullname=name, duration=merged[name])
-ET.ElementTree(run).write(timings + ".tmp", encoding="utf-8", xml_declaration=True)
-os.replace(timings + ".tmp", timings)
+ET.ElementTree(run).write(tmp, encoding="utf-8", xml_declaration=True)
+os.replace(tmp, timings)
 TIMINGS
 }
 

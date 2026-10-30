@@ -317,7 +317,21 @@ rather than guessing from the exit code. Under the count line it prints
 `--category` select, in N batch editors at once, one per warm copy `<dir>/shard-<k>/<project name>`,
 and never touches `<project>` or its editor. A filtered run merges its durations into the last full run's timings. It
 takes no `--mode`, `--assemblies` or `--failed-only`, and picks no N: one editor per shard counts against the host
-budget, so the caller sizes N. What each run does, and why:
+budget, so the caller sizes N.
+
+**Sharded over checkouts.** `unity-suite [<project>] --checkout <project>... [--filter …] [--category …]
+[--output …]` runs shard k in the k-th given checkout instead, N being their count (1 allowed), with
+each checkout's own warm Library and sources as they are: no seed, sync, mirror or fake HEAD. It
+takes no `--shard-root`, `--mirror` or other `--shards`, and `<project>`, if given, must be the first
+checkout. Before writing anything it refuses the run unless every checkout is a distinct, idle,
+clean (`git status --porcelain --untracked-files=all` empty) git checkout of the same project
+folder at the same commit, whose `Assets/UnitySuiteShardRunner/` and `.meta` are git-ignored, untracked
+and no symlink — **add those ignore rules to the repo** first. After the shards exit, a checkout
+whose `Library/PackageManager/workspace-packages.json` is missing or older than its
+`Packages/manifest.json`, or whose HEAD moved, fails the run (exit 2); files Unity rewrote are
+printed as a `warning:`, never reverted.
+
+What each run does, and why (the first three bullets only with `--shard-root`):
 
 - **A missing shard is seeded once**: `cp -cR` of `<project>/Library` (refused while `<project>`'s
   editor is open) plus `git init` and one empty commit in `shard-<k>`, so tests that need a
@@ -331,13 +345,19 @@ budget, so the caller sizes N. What each run does, and why:
   the manifest and lock file stay byte-identical and resolve unchanged. A path outside the parent, or
   missing, stops the run before any editor starts. Absolute `file:` paths resolve as they are.
 - **The runner ships in `scripts/shard-runner/`** and is installed to each shard's
-  `Assets/Editor/ShardRunner/`, excluded from the sync so it never recompiles. Each editor runs
+  `Assets/UnitySuiteShardRunner/` (top-level, so Unity creates no `Assets/Editor.meta`), excluded
+  from the sync and left in place after the run so it never recompiles. Each editor runs
   `-executeMethod UnitySuite.ShardRunner.Run -shard k/N`: it reads the current test list, packs it
-  into N bins by fixture, longest first, weighted by `<dir>/timings.xml` (the last full report, with
-  later filtered runs' durations merged in; an unseen test weighs its fixture's mean, else the
-  median), splits only a fixture heavier than a bin, breaks ties by name, and runs bin k by exact
+  into N bins by fixture, longest first, weighted by the project's timings store (the last full
+  report, with later filtered runs' durations merged in; an unseen test weighs its fixture's mean,
+  else the median), splits only a fixture heavier than a bin, breaks ties by name, and runs bin k by exact
   name. Every shard computes the same disjoint, covering split. `unity
   test --filter`/`--shard` cost ~50 s of filter parsing per shard; exact names cost nothing.
+- **The timings store** is one file per project in its git common dir,
+  `<git-common-dir>/unity-suite/timings/<project folder, / as %>.xml` (nono4u: `.git/unity-suite/timings/GameCore.xml`
+  and `Game.xml`), shared by every worktree and outliving any shard folder; a project outside git
+  keeps `<dir>/timings.xml`. Every shard reads one snapshot taken before the first starts, and the
+  write-back is atomic, so concurrent runs on one project never see a half-written file.
 - **`[Explicit]` tests are not run** (a name filter would run them) but are merged in as
   skipped, as a full run reports them.
 - The editors are launched directly, not through `unity run`, which adds `-quit`; each is killed

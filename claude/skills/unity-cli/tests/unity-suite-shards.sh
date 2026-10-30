@@ -29,21 +29,25 @@ case \$1 in
   *) echo '{"data":[{"version":"1.0f1","location":"$TMP/Unity.app"}]}';;
 esac
 EOF
-# The stub runner: shard 1 runs A.a, shard 2 runs B.b. STUB picks shard 2's misbehaviour: dup also
+# The stub runner: shard 1 runs A.a, shard 2 B.b, shard 3 of 3 C.c, a single shard both A.a and B.b; it
+# writes its project's package resolution export. STUB picks shard 2's misbehaviour: dup also
 # runs A.a, none writes nothing, drift lists and runs C.c in place of B.b, unplanned runs X.y in
 # place of B.b, crash and exit2 exit 3 and 2 after a passing report, hang never ends and ignores
-# SIGTERM; alike lists B.b as two cases that report under one name; slow plans B.b and B.c, finishes B.b and hangs in B.c; suitefail fails shard 1's suite in its teardown; dupexplicit lists E.x twice.
+# SIGTERM; stalepkgs leaves shard 2's package resolution export unwritten; alike lists B.b as two cases that report under one name; slow plans B.b and B.c, finishes B.b and hangs in B.c; suitefail fails shard 1's suite in its teardown; dupexplicit lists E.x twice.
 cat >"$TMP/Unity.app/Contents/MacOS/Unity" <<'EOF'
 #!/usr/bin/env bash
 echo "$*" >>"${STUB_ARGS:?}"
-while [[ $# -gt 0 ]]; do case $1 in -shard) k=${2%/*}; shift 2;; -shardOut) out=$2; shift 2;; *) shift;; esac; done
+while [[ $# -gt 0 ]]; do case $1 in -shard) k=${2%/*} n=${2#*/}; shift 2;; -shardOut) out=$2; shift 2;; -projectPath) project=$2; shift 2;; *) shift;; esac; done
+[[ $k == 2 && $STUB == stalepkgs ]] || { mkdir -p "$project/Library/PackageManager" && touch "$project/Library/PackageManager/workspace-packages.json"; }
 if [[ $k == 2 ]]; then
   case $STUB in
     none) exit 3;;
     hang) trap '' TERM; while :; do sleep 1; done;;
   esac
 fi
-tests=$([[ $k == 1 ]] && echo A.a || echo B.b); all='"A.a","B.b","E.x"' explicit='"E.x"' total=3
+case $k/$n in 1/1) tests="A.a B.b";; 1/*) tests=A.a;; 2/*) tests=B.b;; *) tests=C.c;; esac
+all='"A.a","B.b","E.x"' explicit='"E.x"' total=3
+[[ $n == 3 ]] && { all='"A.a","B.b","C.c","E.x"' total=4; }
 if [[ $k == 2 && $STUB == slow ]]; then
   echo '{"total":4,"allTests":["A.a","B.b","B.c","E.x"],"explicitTests":["E.x"],"tests":["B.b","B.c"]}' >"$out.plan.json"
   printf 'start B.b\nend B.b\nstart B.c\n' >"$out.progress"
@@ -89,7 +93,7 @@ shard_timing 1 "1.0 s" && shard_timing 2 "2.0 s" \
   || fail "timing lines"
 echo "ok   each shard prints its test, overhead (wall − test) and wall, and the run its summed assembly time and wall"
 git -C "$ROOT/shard-2" rev-parse -q --verify HEAD >/dev/null && [[ -f "$ROOT/shard-2/GameCore/Library/warm" && -f "$ROOT/shard-2/GameCore/Assets/Editor/Tool.cs" \
-   && -f "$ROOT/shard-2/GameCore/Assets/Editor/ShardRunner/ShardRunner.cs" ]] || fail "seeded shard layout"
+   && -f "$ROOT/shard-2/GameCore/Assets/UnitySuiteShardRunner/ShardRunner.cs" ]] || fail "seeded shard layout"
 echo "ok   a missing shard is seeded: git checkout with a HEAD, cloned Library, synced sources, runner installed"
 [[ -f "$ROOT/shard-2/Shared/pkg/package.json" && -f "$ROOT/shard-2/docs/ui/spec.yaml" ]] || fail "mirrored outside paths"
 echo "ok   an outside file: package and a --mirror path sit beside each shard's copy, as beside the project"
@@ -97,8 +101,9 @@ grep -q -- '-timings' "$TMP/args" && fail "first run passed -timings"
 rm "$TMP/args" "$SRC/Assets/Editor/Tool.cs" "$TMP/src/docs/ui/spec.yaml"
 mkdir -p "$ROOT/shard-1/GameCore/.claude/skills/x" && touch "$ROOT/shard-1/GameCore/.claude/skills/x/old.md"
 out=$(suite ok) || fail "second run"
-grep -q -- "-timings $ROOT/timings.xml" "$TMP/args" || fail "second run did not time from the last report"
-[[ ! -e "$ROOT/shard-1/GameCore/Assets/Editor/Tool.cs" && ! -e "$ROOT/shard-1/docs/ui/spec.yaml" && -f "$ROOT/shard-1/GameCore/Assets/Editor/ShardRunner/ShardRunner.cs" ]] \
+[[ -f "$ROOT/timings.xml" ]] && grep -q -- "-timings " "$TMP/args" && ! grep -q -- "-timings $ROOT/" "$TMP/args" \
+  || fail "second run did not time from a snapshot of the last report, stored in the shard root outside git"
+[[ ! -e "$ROOT/shard-1/GameCore/Assets/Editor/Tool.cs" && ! -e "$ROOT/shard-1/docs/ui/spec.yaml" && -f "$ROOT/shard-1/GameCore/Assets/UnitySuiteShardRunner/ShardRunner.cs" ]] \
   || fail "resync deletes removed sources and keeps the runner"
 [[ -f "$ROOT/shard-1/GameCore/.claude/skills/x/new.md" && ! -e "$ROOT/shard-1/GameCore/.claude/skills/x/old.md" ]] \
   || fail "resync mirrors the project's .claude/"
@@ -108,7 +113,7 @@ out=$(suite ok) || fail "run after removing the project's .claude/"
 for k in 1 2; do
   [[ ! -e "$ROOT/shard-$k/GameCore/.claude" \
     && -f "$ROOT/shard-$k/GameCore/Library/warm" \
-    && -f "$ROOT/shard-$k/GameCore/Assets/Editor/ShardRunner/ShardRunner.cs" ]] \
+    && -f "$ROOT/shard-$k/GameCore/Assets/UnitySuiteShardRunner/ShardRunner.cs" ]] \
     && git -C "$ROOT/shard-$k" rev-parse -q --verify HEAD >/dev/null \
     || fail "removing .claude/ clears stale skills and preserves the warm shard"
 done
@@ -185,3 +190,80 @@ out=$(HOME="$TMP/home" "$SCRIPT" "$SRC" --output "$TMP/single.xml" 2>&1); code=$
 [[ $code == 0 && $out =~ "timing: total test 2.5 s (sum of assembly durations) · run wall "[0-9.]+" s" && $out != *"timing: shard"* ]] \
   || fail "unsharded timing (exit $code)"
 echo "ok   an unsharded run prints the total timing line"
+
+# --checkout: three worktrees of one commit, each a GameCore project whose runner paths are ignored.
+REPO="$TMP/repo"; G="git -c user.name=t -c user.email=t@t -c commit.gpgsign=false -C $REPO"
+mkdir -p "$REPO/GameCore/ProjectSettings" "$REPO/GameCore/Assets/Editor" "$REPO/GameCore/Packages" "$REPO/Other/ProjectSettings"
+cp "$SRC/ProjectSettings/ProjectVersion.txt" "$REPO/GameCore/ProjectSettings/"; cp "$SRC/ProjectSettings/ProjectVersion.txt" "$REPO/Other/ProjectSettings/"
+echo tool >"$REPO/GameCore/Assets/Editor/Tool.cs"; echo '{"dependencies":{}}' >"$REPO/GameCore/Packages/manifest.json"
+printf '%s\n' /GameCore/Library/ /GameCore/Logs/ /GameCore/Assets/UnitySuiteShardRunner/ /GameCore/Assets/UnitySuiteShardRunner.meta >"$REPO/.gitignore"
+$G init -q && $G add -A && $G commit -q --no-verify -m one || exit 1
+for k in 1 2 3; do $G worktree add -q --detach "$TMP/lane-$k" || exit 1; done
+L1="$TMP/lane-1/GameCore" L2="$TMP/lane-2/GameCore" L3="$TMP/lane-3/GameCore"; ALL=(--checkout "$L1" --checkout "$L2" --checkout "$L3")
+STORE="$REPO/.git/unity-suite/timings/GameCore.xml"
+runc() { HOME="$TMP/home" STUB_ARGS="$TMP/args" STUB=$1 "$SCRIPT" --output "$TMP/creport.xml" "${@:2}" 2>&1; }
+refused() {                          # refused <message> <runc args>...: exit 2 with <message>, no editor, no runner
+  rm -f "$TMP/args"; out=$(runc "${@:2}"); local code=$?
+  [[ $code == 2 && $out == *"$1"* && ! -e "$TMP/args" && ! -e "$L1/Assets/UnitySuiteShardRunner" ]]
+}
+
+refused "names a project twice" ok "${ALL[@]}" --checkout "$L2/." || fail "duplicate checkout"
+refused "takes no --shard-root" ok "${ALL[@]}" --shard-root "$ROOT" && refused "takes no --shard-root or --mirror" ok "${ALL[@]}" --mirror docs/ui \
+  && refused "one shard per checkout: --shards 3" ok "${ALL[@]}" --shards 2 && refused "must be the first --checkout" ok "$L2" "${ALL[@]}" \
+  || fail "flags refused with --checkout"
+$G commit -q --no-verify --allow-empty -m two
+refused "is not at" ok "${ALL[@]}" --checkout "$REPO/GameCore" || fail "checkout at another commit"
+refused "is not the project GameCore/" ok "${ALL[@]}" --checkout "$TMP/lane-3/Other" || fail "checkout of another project"
+touch "$L3/Assets/new.cs"
+refused "has uncommitted or untracked files" ok "${ALL[@]}" || fail "dirty checkout"
+rm "$L3/Assets/new.cs"; printf '%s\n' .gitignore '!/UnitySuiteShardRunner.meta' >"$L3/Assets/.gitignore"
+refused "add an ignore rule for Assets/UnitySuiteShardRunner/ and Assets/UnitySuiteShardRunner.meta" ok "${ALL[@]}" || fail "runner path not ignored"
+rm "$L3/Assets/.gitignore"
+$G worktree add -q --detach "$TMP/tracked" HEAD~1 && T="$TMP/tracked/GameCore" && mkdir -p "$T/Assets/UnitySuiteShardRunner" \
+  && echo mine >"$T/Assets/UnitySuiteShardRunner/ShardRunner.cs" && touch -t 200101010000 "$T/Assets/UnitySuiteShardRunner/ShardRunner.cs" \
+  && git -C "$TMP/tracked" add -f GameCore/Assets/UnitySuiteShardRunner/ShardRunner.cs || exit 1
+git -c user.name=t -c user.email=t@t -C "$TMP/tracked" commit -q --no-verify -m tracked && touch -t 200101010000 "$T/Assets/UnitySuiteShardRunner/ShardRunner.cs"
+before=$(stat -f '%m %z' "$T/Assets/UnitySuiteShardRunner/ShardRunner.cs")
+refused "git tracks files under Assets/UnitySuiteShardRunner" ok --checkout "$T" \
+  && [[ $(stat -f '%m %z' "$T/Assets/UnitySuiteShardRunner/ShardRunner.cs") == "$before" && $(cat "$T/Assets/UnitySuiteShardRunner/ShardRunner.cs") == mine ]] \
+  || fail "force-tracked runner file"
+echo "ok   --checkout refuses, before any editor starts or runner is written: a checkout named twice, --shard-root, --mirror, a mismatching --shards or <project>, another commit or project, a dirty checkout, unignored runner paths and a tracked runner file"
+
+touch -t 200101010000 "$L2/Assets/Editor/Tool.cs"; sentinel=$(stat -f '%i %m' "$L2/Assets/Editor/Tool.cs")
+heads=$(for k in 1 2 3; do git -C "$TMP/lane-$k" rev-parse HEAD; done)
+rm -f "$TMP/args"; out=$(runc ok "${ALL[@]}"); code=$?
+[[ $code == 0 && $out == *"3/4 passed, 0 failed, 1 skipped"* && $out == *"shard 1: 1 tests"* && $out == *"shard 2: 1 tests"* && $out == *"shard 3: 1 tests"* ]] \
+  && for t in A.a B.b C.c; do [[ $(grep -c "fullname=\"$t\"" "$TMP/creport.xml") == 1 ]] || exit 1; done || fail "three checkouts (exit $code)"
+echo "ok   three checkouts at one commit run one shard each into one report with every test once"
+[[ -f "$STORE" ]] && ! grep -q -- -timings "$TMP/args" || fail "first checkout run stores its timings in the git common dir"
+for k in 1 2 3; do
+  [[ -z $(git -C "$TMP/lane-$k" status --porcelain --untracked-files=all) && -f "$TMP/lane-$k/GameCore/Assets/UnitySuiteShardRunner/ShardRunner.cs" ]] || fail "lane-$k left dirty"
+done
+[[ $(for k in 1 2 3; do git -C "$TMP/lane-$k" rev-parse HEAD; done) == "$heads" && $(stat -f '%i %m' "$L2/Assets/Editor/Tool.cs") == "$sentinel" ]] \
+  || fail "checkout HEAD or sources changed"
+echo "ok   the checkouts stay clean at their HEAD, with their sources untouched and the ignored runner installed"
+rm "$TMP/args"; out=$(runc ok "${ALL[@]}") || fail "second checkout run"
+[[ $(grep -c -- "-timings " "$TMP/args") == 3 ]] && ! grep -q -- "-timings $REPO/" "$TMP/args" && ! grep -q -- "-timings $(cd "$REPO" && pwd -P)/" "$TMP/args" \
+  || fail "second checkout run reads a snapshot of the store"
+echo "ok   the next checkout run times its split from a snapshot of the store in the git common dir"
+out=$(runc ok --checkout "$L1"); code=$?
+[[ $code == 0 && $out == *"2/3 passed, 0 failed, 1 skipped"* && $out == *"shard 1: 2 tests"* ]] || fail "one checkout (exit $code)"
+echo "ok   one checkout runs as a one-shard run"
+
+sed -i '' 's|<test-case fullname="A.a"|<test-case fullname="Z.z" duration="7"/>&|' "$STORE"
+out=$(DUR=0.9 runc ok "${ALL[@]}" --filter 'A|B|C') || fail "filtered checkout run"
+grep -q 'fullname="Z.z" duration="7"' "$STORE" && grep -q 'fullname="A.a" duration="0.9"' "$STORE" || fail "a filtered checkout run merges into the store"
+out=$(runc ok "${ALL[@]}") && ! grep -q Z.z "$STORE" || fail "a full checkout run replaces the store"
+echo "ok   a filtered checkout run merges its durations into the store, a full one replaces it"
+
+rm "$L2/Library/PackageManager/workspace-packages.json"
+out=$(runc stalepkgs "${ALL[@]}"); code=$?
+[[ $code == 2 && $out == *"lane-2/GameCore: package resolution not refreshed"* ]] || fail "stale package resolution (exit $code)"
+echo "ok   a checkout whose package resolution was not refreshed fails the run as broken"
+cp "$STORE" "$TMP/store"
+out=$(runc crash "${ALL[@]}"); code=$?
+[[ $code == 2 && $out == *"crashed or timed out"* ]] && cmp -s "$STORE" "$TMP/store" || fail "crashed checkout shard (exit $code)"
+out=$(runc exit2 "${ALL[@]}"); code=$?
+[[ $code == 1 ]] && cmp -s "$STORE" "$TMP/creport.xml" || fail "checkout shard reporting a failure (exit $code)"
+for k in 1 2 3; do [[ -z $(git -C "$TMP/lane-$k" status --porcelain --untracked-files=all) ]] || fail "lane-$k dirty after a failed run"; done
+echo "ok   a crashed checkout shard fails the run and keeps the store; a test failure exits 1 and still replaces it; both leave the checkouts clean"
