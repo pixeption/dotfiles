@@ -75,6 +75,9 @@ returns the split and real scores, or a scout if you can write its report's head
 3. **Codex unavailable**: log `review: skipped, codex unavailable`.
    **A Claude usage limit**: start no new unit; report the pause, since codex does not implement.
 
+A repo's own agents (its `.claude/agents/`, such as nono4u's `designer`) are routed by that repo's
+workflow doc, not by this list.
+
 Never pass `model:` on the Agent call; the agent files and wrapper flags own it. A round runs only
 its item's filter, the full suites only a GATE row; a bug caught a level later is an `escape` line.
 
