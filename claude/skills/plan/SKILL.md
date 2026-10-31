@@ -150,7 +150,7 @@ Tests read output the other changes.
 ## Review, landing and the gate
 
 An item lands on green as **one commit** whose subject names its id (and whose body lists its
-sub-items), found with `git log --grep '<ID>'`; its landed commit is then reviewed (bees "Status and acceptance", why in nono4u's ADR-020).
+sub-items), found with `git log --grep '<ID>'`; its landed commit is then reviewed (bees "Status and acceptance").
 Review and landing are never their own rows. Plan, status and log edits ride in an item's landing
 or a docs-only commit when the session stops (bees "Status and acceptance"); log lines are never
 committed alone.
