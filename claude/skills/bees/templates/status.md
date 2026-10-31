@@ -17,7 +17,7 @@ Stage: <brief draft | brief review | expand | plan review | ready | run | close>
 ## Resources
 - <lane>: <unit> (<branch>) · integration: <holder|free>
 - codex session <id> · pinned <dir> · last <out-file> · ctx <k>
-- Budget: <used>/<token cap> tokens; <planned>/<point cap> planned points · counted: <out-file and report names> (a delegated plan only)
+- Budget: <used>/<token cap> tokens; <planned>/<point cap> planned points · counted: <out-file and report names> (a plan holding a standing-delegation ledger, including its pre-milestone holder)
 
 ## Rules
 - <owner rule for this plan; a new rule names the one it replaces>

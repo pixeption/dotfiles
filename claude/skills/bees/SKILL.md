@@ -119,7 +119,7 @@ line whose work is done is deleted, never struck or marked ✅, because the chec
 `tools/workspace.sh land <lane> --plan <plan> --log <log> --with <plan>.status.md --mark '<ID>=✅
 <count>'` (`workspaces` "Integrate a lane"), log `[<ID>] accept: <sentence> — <count> green, <filter>, landed <new>, rules <IDs>`, write
 `<ID> · landed <new> · review <out-file>` in Now until its `review:` line is logged, and `reuse` the lane at once.
-A delegated plan (`PROC-03`) also updates its Resources `Budget:` line at each hand-back — the new
+A plan holding the PROC-03 ledger, including the pilot's owner-started plan before the milestone exists, updates its Resources `Budget:` line at each hand-back — the new
 `.usage` totals and report `Cost:` figures, each counted once by name — and starts no new unit once
 the budget is spent (a `stop:` line). A sub-item
 (`plan` skill "Scoring") is accepted without landing: mark its row and log its `accept:` line, without `landed`, in
