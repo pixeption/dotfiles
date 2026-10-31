@@ -173,8 +173,7 @@ filter. This is execution state, not a review/gate fix unit: no `--kind fix`, no
 ## Intake
 
 Agents report gaps; **only you write** the status files and `docs/backlog.md`, since two lanes appending to one table conflict. Route each by
-[`reference/intake.md`](reference/intake.md) at its hand-back and stop, never parked in the status
-file: no plan, no `owner:` line;
+[`reference/intake.md`](reference/intake.md) at its hand-back and stop; never keep an independent gap queue in a status file. Owner questions follow the table's active-plan/no-plan route;
 only the owner starts a plan, bar an item's replan (`plan` skill "Replanning an item mid-run") and a
 standing delegation in the repo's rules (nono4u `PROC-03`: rule-backed Levels rows count as
 confirmed, a plan built from them as owner-started, within its budget).
