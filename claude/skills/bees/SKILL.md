@@ -181,6 +181,7 @@ proposals by the same table. Owner questions follow the table's active-plan/no-p
 only the owner starts a plan, bar an item's replan (`plan` skill "Replanning an item mid-run") and a
 standing delegation in the repo's rules (nono4u `PROC-03`: rule-backed Levels rows count as
 confirmed, a plan built from them as owner-started, within its budget).
+No row is ever added to a plan already past `ready` ([plan-lifecycle "Planning a plan"](reference/plan-lifecycle.md#planning-a-plan)).
 
 ## What you say to the user
 

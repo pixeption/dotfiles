@@ -21,6 +21,10 @@ each step, but a stage move is not a commit: planning commits by path only when 
 owner and at `ready` (SKILL.md "Status and acceptance"). Each review stage is at most two codex rounds, one discovery and one recheck of the
 fixes, never a round 3.
 
+0. `sort feedback`: the designer sorts every `unsorted` backlog row: a rule it breaks → Rules =
+   that rule ID (a fix row); a new wish → a `Q<n>` owner question proposing the rule, Rules = `Q<n>`
+   until answered, plus a journey entry when only play can confirm it. A row is never added to a
+   plan already past `ready`, so the running plan is not disturbed; the next plan picks it up.
 1. `brief draft`: a planner drafts the brief (`--kind plan-brief`, `--work <plan>.work`) for the
    plan the owner named: usage, architecture note, and Outcome, Right, Wrong and Rules per item
    (`plan` skill "Item fields by stage"). Every item but a GATE row is drawn from the backlog: its
