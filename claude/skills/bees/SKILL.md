@@ -166,6 +166,10 @@ the implementor to resolve, rerun the item's filter and recheck the resolution d
 retrying land; no review after landing. Log each recheck `[<item>-fix<n>] review: <sha> recheck
 <APPROVE | ids open> (<file>)`.
 
+An implementation-time blocker of approved acceptance stays in its current unit: record it as
+`Fixes: <blocker and correction>` and return it to that unit's implementor with its existing test
+filter. This is execution state, not a review/gate fix unit: no `--kind fix`, no recheck.
+
 ## Intake
 
 Agents report gaps; **only you write** the status files and `docs/backlog.md`, since two lanes appending to one table conflict. Route each by
