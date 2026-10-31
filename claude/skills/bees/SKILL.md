@@ -17,8 +17,9 @@ skill "Checklist"), then `tools/workspace.sh list`: the whole state, committed a
 machine resumes from it. Open a unit's section (`sed -En '/^### <unit> ·/,/^#{1,3} /p'`) only when
 a decision of yours turns on it. The status file's Rules override the defaults; always, a decision
 with a recommendation takes it. One you cannot take, a change to a frozen artifact included, goes to
-the advisors (briefs "Consults") and, if they cannot decide, is deferred as a `Blocked` `owner:`
-line; the owner is never asked mid-run, since a question stalls the run on them.
+the advisors (briefs "Consults") and, if they cannot decide, is deferred under `## Questions` in the
+Consults question shape, with a `## Blocked` reference when the item blocks; the owner is never asked mid-run, since a
+question stalls the run on them.
 Read [`reference/plan-lifecycle.md`](reference/plan-lifecycle.md) to plan, choose the mode, adopt a
 plan, path-map a unit taking a pipeline no committed consumer has gone, run "Preflight" before the
 session's first codex review, or "Plan close" at the green final gate.
