@@ -1,0 +1,13 @@
+Alignment audit of plan <plan> at its green final gate, read-only, in a worktree of <sha>.
+Review checks one landing at a time; this audit looks for drift across all of them. Read:
+- the rules of the areas the plan's Rules fields name: <docs/rules/<area>.md …>;
+- the plan's landed commits, `git log --grep '<ID>'` for each item ID: <IDs>;
+- the plan log's `Deviation:` and `default:` lines: <log path>.
+Report each drift as one finding, one line, with continuing ids:
+`AL-<n> — <kind> — <commits> — <proposed backlog row naming its rules, or an RA-05 question>`,
+where <kind> is one of:
+- work serving no rule: a landing no rule of the touched areas asks for or allows;
+- repeated prefer deviation: one prefer rule set aside across landings until it is the norm;
+- rule read differently: landings that read one rule's wording another way than it says.
+Edit nothing and fix nothing: findings are routed, not fixed, and there is no recheck. Spawn no
+sub-agent but `scout`, for a source lookup. End with `BEES: reviews=AUDIT:<AL-ids|->`.

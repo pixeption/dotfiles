@@ -99,6 +99,17 @@ logged `review: skipped, codex unavailable` until then.
 Once, at a green final gate, by the orchestrator holding the plan, after the gate runner has
 handed back and exited:
 
+0. Run the alignment audit: drift shows across landings, not in one review. Codex reads, over a
+   read-only worktree of the gate's SHA, `docs/rules/<area>.md` for the areas the plan's Rules
+   fields name, the landed commits (`git log --grep` of each item ID) and the log's
+   `Deviation:`/`default:` lines, by the verbatim prompt
+   `~/.claude/skills/codex-review/templates/alignment-audit-prompt.txt`: `codex-round review -e
+   high -u AUDIT -o <plan>.work/review-AUDIT-r1.txt`, one discovery round, no recheck. When codex
+   is unavailable it is never skipped: a `bee-opus-high` runs it from `bees-brief --work
+   <plan>.work --kind review --units AUDIT`, stdin pointing at that prompt and naming the target
+   SHA, rules, commits and log. Route each `AL-<n>` finding, never fix it: one a rule backs → a
+   backlog row naming its Rules (SKILL.md "Intake"); one no rule covers → an RA-05 question. Log
+   `[AUDIT] review: <n> findings → rows <ids>, Q<ids> (<file>)`.
 1. Compose the report and keep it in the status file until it is sent.
 2. Stop the OpenCode server only when no session is busy and no client is attached (the
    preflight's busy check, then its `pkill` line; `codex-round stop-server` once it exists);
@@ -113,6 +124,7 @@ the close commit is the durable completion record.
 
 The report (about 10 lines) comes from the checklist, the status file and the log: the items
 landed with their SHAs (`git log --grep '<ID>'`); the findings and their fix units (the log's
-`review:` lines, the fix units' recheck `review:` lines); the backlog rows added with state `review`; the
+`review:` lines, the fix units' recheck `review:` lines); the backlog rows added with state `review`; the alignment audit's findings and the rows and
+questions they became; the
 rework count — findings whose fix changed an item that already depended on the faulty one and had
 landed; and whether the server was stopped or why it remains running.

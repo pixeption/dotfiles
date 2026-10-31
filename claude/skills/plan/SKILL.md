@@ -165,6 +165,7 @@ the final gate's closes the plan, so it cannot close on a green suite alone:
 - [ ] Full suites green on the named target SHA, counts logged
 - [ ] Every covered item's review verdict, or `review: skipped, codex unavailable`, in the log
 - [ ] No open Critical or Major Fixes line
+- [ ] Alignment audit's findings routed (bees "Plan close")
 - [ ] Plan close (bees "Plan close"): report sent, `Stage: closed` committed, OpenCode server stopped or the reason it remains running reported
 Done when: the close report is sent.
 ```
