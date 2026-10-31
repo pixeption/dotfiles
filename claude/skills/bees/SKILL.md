@@ -118,7 +118,10 @@ line whose work is done is deleted, never struck or marked ✅, because the chec
 ("Rules", evidence) for its whole filter, every fail-before and its Done when. Then
 `tools/workspace.sh land <lane> --plan <plan> --log <log> --with <plan>.status.md --mark '<ID>=✅
 <count>'` (`workspaces` "Integrate a lane"), log `[<ID>] accept: <sentence> — <count> green, <filter>, landed <new>, rules <IDs>`, write
-`<ID> · landed <new> · review <out-file>` in Now until its `review:` line is logged, and `reuse` the lane at once. A sub-item
+`<ID> · landed <new> · review <out-file>` in Now until its `review:` line is logged, and `reuse` the lane at once.
+A delegated plan (`PROC-03`) also updates its Resources `Budget:` line at each hand-back — the new
+`.usage` totals and report `Cost:` figures, each counted once by name — and starts no new unit once
+the budget is spent (a `stop:` line). A sub-item
 (`plan` skill "Scoring") is accepted without landing: mark its row and log its `accept:` line, without `landed`, in
 integration, and brief the next sub-item into the same lane and branch; after the last, `land` the
 item with `--message` naming it and its sub-items.
@@ -156,8 +159,10 @@ retrying land; no review after landing. Log each recheck `[<item>-fix<n>] review
 
 Agents report gaps; **only you write** the status files and `docs/backlog.md`, since two lanes appending to one table conflict. Route each by
 [`reference/intake.md`](reference/intake.md) at its hand-back and stop, never parked in the status
-file: no plan, no `owner:` line; only the owner
-starts a plan, bar an item's replan (`plan` skill "Replanning an item mid-run").
+file: no plan, no `owner:` line;
+only the owner starts a plan, bar an item's replan (`plan` skill "Replanning an item mid-run") and a
+standing delegation in the repo's rules (nono4u `PROC-03`: rule-backed Levels rows count as
+confirmed, a plan built from them as owner-started, within its budget).
 
 ## What you say to the user
 
