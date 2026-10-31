@@ -161,5 +161,5 @@ starts a plan, bar an item's replan (`plan` skill "Replanning an item mid-run").
 ## What you say to the user
 
 The **delta**, each fact once: a wait in one line; a report in 2–3 (unit · pts · route · who ·
-outcome · commit/suite · kept or retired); a deferred `owner:` line in ≤ 6 (options, cost, a
-recommendation), only in a pause or end report; a pause or end in ≤ 10 (changed rows, `Next`, uncommitted state).
+outcome · commit/suite · kept or retired); a deferred `owner:` line in ≤ 6, in the question
+shape (`reference/briefs.md` "Consults"), only in a pause or end report; a pause or end in ≤ 10 (changed rows, `Next`, uncommitted state).

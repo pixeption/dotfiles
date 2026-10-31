@@ -77,9 +77,25 @@ because a lane must never wait on the owner. Reuse a matching `decision:` line f
 unless new evidence changes the question; otherwise, in order:
 
 1. `bee-opus-high`, read-only, `--kind advise`.
-2. If it cannot decide: a `Blocked` `owner:` line; the lane is released or handed to the next ready
-   item, and other work continues.
+2. If it cannot decide: an `owner:` line under the status file's `## Questions`, and `- <ID> ·
+   waits on Q<n>` under `## Blocked` when the item blocks; the lane is released or handed to the
+   next ready item, and other work continues.
 
 An advisor decides only within the approved brief and the owner's rules; a question needing either
 changed comes back `Cannot decide`. Log each answer `- <date> [<ID>] decision: <answer> (<report>)`, then re-brief per "Continue or spawn" with the STOP report and
-the decision. A unit blocked again after an advised way through gets a `Blocked` `owner:` line.
+the decision. A unit blocked again after an advised way through gets an `owner:` line.
+
+**Question shape**, the one form of every owner question (copied into `templates/status.md`):
+
+`- owner: Q<n> · <decision> — A: <option> (<cost>) · B: <option> (<cost>) — default A — rule <area> <new|ID>: "<exact wording>" — <blocks <ID> | default taken in <ID>>`
+
+`Q<n>` is the status file's next free number. Before asking, search `docs/rules/`, the open `Q`
+lines and the backlog's DESIGN rows: a matching answer is reused, a matching open question is
+referenced, never asked again. Without an active plan the question becomes a backlog DESIGN row,
+state `review`, its Description in this shape (`intake.md`).
+
+**Answering**: the owner replies `Q<n> yes`, `Q<n> B` or edited wording. The orchestrator edits the
+rule in place, merging what it overlaps, commits it by path as `docs(rules): <ID> — <summary>` with
+body `Q<n>: <question>` / `Answer: <answer>`, deletes the `owner:` line and logs
+`- <date> [<ID>] decision: <plain sentence> — owner-answer Q<n>, rule <ID>, <sha>`, so the digest
+still counts the answer. A must rule is only ever written from such an answer.

@@ -12,4 +12,5 @@ through it. A backlog row's columns and ids are defined once, in the `docs/backl
 | Obvious bug, clear fix, inside the unit's own area | fixed in that unit as its own commit |
 | No correctness defect: a missing or misplaced test, a docs or comment nit, a cleanup or refactor idea, or a friction with a workaround | the agent's report only, never a backlog row — an unscheduled nit is noise the owner has to triage |
 | A wrong result, a flaky check, a recurring cost without a cheap workaround, or a missing capability (tooling or player-facing) | a backlog row, state `review`, with the next id of its type |
+| A decision only the owner can make, no active plan | a DESIGN row in the question shape (`briefs.md` "Consults"), state `review` |
 | Same gap again | extend the matching row's Description; never a second row |
