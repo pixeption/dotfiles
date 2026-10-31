@@ -38,6 +38,12 @@ session (codex-review "One session for the whole loop").
   **Critical / Major / Minor / Nit**; only Critical/Major block, and each carries its **fix as
   exact code or text**, so the implementor applies rather than reinterprets. A clean review is
   valid.
+- It checks the change against the rules: it reads `docs/rules/<area>.md` for each area the change
+  touches — the prefixes of the item's Rules IDs plus those of the files changed. A broken must
+  rule is Critical or Major; a prefer deviation without a written `Deviation: <rule ID> — <why>`
+  reason is Minor; an item or plan item that serves no rule is rejected (High at plan review).
+  Where `docs/workflow.md` has a "Designer and playtester" section, it checks the
+  journey-authoring restriction stated there.
 - An Integration test (AssetDatabase, prefabs, scenes, rendering, Play Mode) that a plain test
   could replace is a finding, its fix the plain test, because Integration tests dominate suite time.
 - The report ends with `BEES: reviews=…` directly above the verdict.

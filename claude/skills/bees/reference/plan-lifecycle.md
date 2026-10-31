@@ -22,13 +22,17 @@ owner and at `ready` (SKILL.md "Status and acceptance"). Each review stage is at
 fixes, never a round 3.
 
 1. `brief draft`: a planner drafts the brief (`--kind plan-brief`, `--work <plan>.work`) for the
-   plan the owner named: usage, architecture note, and Outcome, Right, Wrong per item (`plan`
-   skill "Item fields by stage").
-2. `brief review`: codex round 1 over the brief (consistency, dependencies, scores); the planner
-   applies the findings (`plan-brief --round 2`); codex round 2 rechecks only those ids. A High or
-   Med still open after round 2 goes to the owner beside the brief. Then a Blocked
-   `owner: approve the brief` line; the owner's approval writes `**Brief approved:**`, and the
-   brief is frozen.
+   plan the owner named: usage, architecture note, and Outcome, Right, Wrong and Rules per item
+   (`plan` skill "Item fields by stage"). Every item but a GATE row is drawn from the backlog: its
+   Rules names the eligible rows it takes — rows whose Rules cell names a rule, never `none` or
+   `unsorted` — and their rule IDs. An item with no eligible row is invented work: the planner drops
+   it before brief review, or turns the gap behind it into an intake proposal
+   ([`intake.md`](intake.md)).
+2. `brief review`: codex round 1 over the brief (consistency, dependencies, scores, each item's
+   rules and rows); the planner applies the findings (`plan-brief --round 2`); codex round 2
+   rechecks only those ids. A High or Med still open after round 2 goes to the owner beside the
+   brief. Then a Blocked `owner: approve the brief` line; the owner's approval writes
+   `**Brief approved:**`, and the brief is frozen.
 3. `expand`: once per plan, over all its items (`--kind plan-expand`): Today, Approach, Tests,
    Score (an 8 or 13 broken into sub-items ≤ 5), Done when — once the work it builds on has landed, so
    they are read from the tree the items will change.

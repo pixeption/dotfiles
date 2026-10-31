@@ -89,7 +89,7 @@ one commit holds:
   row: a sibling or another item. The item is 🟡 once a sub-item starts and ✅ when it lands.
 - **Body:** a `#### STEP-08.1 · <title>` section under the item's: one line on what it delivers,
   then its own Approach, Tests, Score and Done when, and a Today only where the item's does not
-  cover it. The item's section keeps the brief fields and the Today its sub-items share.
+  cover it. The item's section keeps the brief fields, Rules included, and the Today its sub-items share; a sub-item inherits the item's Rules.
 - Each sub-item is built and accepted on its own, as one commit on its item's branch in the item's
   lane, in order: it compiles and its filter is green there, while the item's own checks (such as
   an unchanged corpus) need hold only when the item lands. The item lands once, squashed, after its
@@ -121,6 +121,7 @@ carries its Outcome, plus a Right or Wrong only where the Outcome leaves a real 
 | brief draft | **Outcome** | what the result looks like and how it is used, shown by one concrete demonstration |
 | | **Right** | optional: a second example, only when the demonstration alone leaves a plausible misreading |
 | | **Wrong** | optional: a tempting result it must not produce, or what the item deliberately doesn't do, only when a reader would otherwise get it wrong |
+| | **Rules** | the rule IDs the item serves or touches (the repo's rules folder, e.g. nono4u `docs/rules/`) and the backlog rows it takes; an item serving no rule is rejected at brief review |
 | brief review | — | adds no field: codex reviews the brief, then the owner approves it (bees "Planning a plan") |
 | expand | **Today** | what the code does now and why it falls short, naming files and symbols (a line only where it will not move); for a bug, the symptom and its evidence |
 | | **Approach** | the decided mechanism and where it goes, the invariants and traps it must not break, and the guidance sections that apply, by heading. A planner that cannot settle it from the code makes the item a diagnosis first |

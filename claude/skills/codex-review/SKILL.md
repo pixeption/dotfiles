@@ -68,13 +68,15 @@ session, or runs `--fresh` with its out-file when that session is past the conti
 high-effort plan discovery round often is ("One session for the whole loop"):
 
 - **Brief review**, for every plan, before the owner approves the brief: it checks consistency,
-  dependencies and scores.
+  dependencies and scores, and that each item names its rules and backlog rows; an item that
+  serves no rule is a High finding, rejected.
 - **Plan review** of the expansion (bees `reference/review.md` "Once per unit"), skipped when the
   plan has three items or fewer (GATE rows not counted). It checks scores first — an item scored 8
   or 13 without sub-items, or a sub-item over 5, is a High finding (`plan` skill "Scoring") — then
   the expansion against the owner-approved brief (`plan` skill "Item fields by stage"): each Outcome
   and Right is proven by a Tests bullet, no bullet falls outside the brief, none contradicts a
-  Wrong, and Today and Approach match the source they name.
+  Wrong, and Today and Approach match the source they name; an item that names no rule or serves
+  no rule is a High finding, rejected.
 
 A **Med** finding closed by pasting the reviewer's exact text is closed by inspection and needs no
 recheck; a **High**, or any fix that departs from the reviewer's text, gets the recheck, whose
@@ -133,6 +135,12 @@ Required correction: put those operations in the documented atomic ordering.
   suite or `unity command` run when the acceptance criteria are behavioural.
 - **Scope it** — one feature/section/diff at a time; "the whole artifact" means the feature and the
   context it composes over, never the entire repository.
+- **Check it against the rules**, for every bees review: read the repo's rule file for each area
+  the change touches (nono4u `docs/rules/<area>.md`), the areas being the prefixes of the item's
+  Rules IDs plus those of the files changed. A broken must rule is Critical or Major (High on a
+  plan); a prefer deviation without a written `Deviation: <rule ID> — <why>` reason is Minor (Low
+  on a plan). Where the repo's workflow doc has a "Designer and playtester" section, check the
+  journey-authoring restriction it states.
 - **Ask for a findings list**: stable id (F1, F2, …, continuing across rounds); **severity** — High
   / Med / Low for a plan, design or document, Critical / Major / Minor / Nit for a diff under
   bees; the claim; **why, citing file:line**; the **fix as exact replacement text or a diff**. Ask
