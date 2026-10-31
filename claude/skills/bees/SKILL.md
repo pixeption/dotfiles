@@ -116,9 +116,9 @@ line whose work is done is deleted, never struck or marked ✅, because the chec
 `<ID> after <IDs>`; a note for a later unit's brief goes into that unit's plan section. **Accepting** takes the hand-back's own count
 ("Rules", evidence) for its whole filter, every fail-before and its Done when. Then
 `tools/workspace.sh land <lane> --plan <plan> --log <log> --with <plan>.status.md --mark '<ID>=✅
-<count>'` (`workspaces` "Integrate a lane"), log `[<ID>] accept: <count> green, <filter>`, write
+<count>'` (`workspaces` "Integrate a lane"), log `[<ID>] accept: <sentence> — <count> green, <filter>, landed <new>, rules <IDs>`, write
 `<ID> · landed <new> · review <out-file>` in Now until its `review:` line is logged, and `reuse` the lane at once. A sub-item
-(`plan` skill "Scoring") is accepted without landing: mark its row and log its `accept:` line in
+(`plan` skill "Scoring") is accepted without landing: mark its row and log its `accept:` line, without `landed`, in
 integration, and brief the next sub-item into the same lane and branch; after the last, `land` the
 item with `--message` naming it and its sub-items.
 
@@ -128,8 +128,9 @@ worktree), `codex-review -C <dir>` over `git show <new>` minus `docs/plans/<plan
 item's section ([`reference/review.md`](reference/review.md) to choose or brief a reviewer). Remove
 the worktree after; log `[<ID>] review: <new> <clean | findings <ids> → Fixes> (<file>)`.
 
-The log has five kinds of line: `accept`, `review`, `gate` (`[GATE-<n>] gate: <sha> <commands>
-<counts> <green|red>`), `decision` and `escape`. **Commit cadence**: one commit per item, plan files
+Log lines, their kinds (`accept`, `review`, `gate`, `decision`, `default`, `stop`, `escape`,
+`handoff`) and the owner-event markers follow the `plan` skill "Log"; `tools/digest.sh` reads them
+for the owner. **Commit cadence**: one commit per item, plan files
 folded into its landing by `land`. A docs-only commit, by path, happens only when the session
 stops: an owner wait, `ready` or the close. A handoff, dispatch, review line, decision, Resources
 or Now/Next edit stays uncommitted in integration and rides the next commit, since a commit per

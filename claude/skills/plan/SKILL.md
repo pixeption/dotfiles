@@ -191,21 +191,43 @@ An unknown fact in the status file is written `unknown`, never reconstructed.
 
 ### Log
 
-`<plan>.log.md`, append-only, one terse line per event — `- <YYYY-MM-DD HH:MM> [<ID>] <kind>:
-<text>` — carrying ids, SHA, counts and verdict only; reasoning lives in the review or report file
-the line points to. Kind one of `accept`, `review`, `gate`, `decision` or `escape` (a bug caught
-one test level later than it should have been):
+`<plan>.log.md`, append-only, one line per event, so `tools/digest.sh` can tell the owner what
+happened without a second journal:
+
+`- <YYYY-MM-DD HH:MM> [<ID>] <kind>: <plain sentence about what changed for the game> — <ids, SHA, counts, file>`
+
+The plain sentence leads, for an owner who reads no logs; reasoning lives in the review or report
+file the line points to. Kinds:
+
+| kind | event | after the ` — ` |
+|---|---|---|
+| `accept` | an item or sub-item passed its filter | count, filter, `rules <IDs>` (the item's Rules); an item's landing adds `landed <sha>` |
+| `review` | a landed commit was reviewed | SHA, `clean` or `findings <ids> → Fixes`, file |
+| `gate` | a gate row ran the full suites | SHA, commands, counts, `green` or `red` |
+| `decision` | a ruling: the owner's, or an agent's the owner already allowed | ids; an owner event adds its marker |
+| `default` | an agent decision taken without the owner, which the owner can veto | `Q<n>` it answers |
+| `stop` | a thread stopped | why, ids |
+| `escape` | a bug caught one test level later than it should have been | test, gate, fix SHA |
+| `handoff` | a session handed its work to a successor | handoff file |
+
+Owner-event markers, after the ` — ` of a `decision` line: `owner-answer Q<n>` (an answered
+question, before it leaves the status file), `owner-veto <Q<n>|plan>`, `owner-feedback <row id>`.
+The digest counts them, so an answered question keeps its history.
 
 ```markdown
-- 2026-09-24 14:20 [STEP-05] accept: 412 green, UIStylePatchTests|UIApplyTests
-- 2026-09-24 14:40 [STEP-05] review: 3b73b3a clean (review-STEP-05-r1.txt)
-- 2026-09-24 15:02 decision: D8 STEP-07 replanned into sub-items STEP-07.1–07.3
-- 2026-09-24 16:40 [STEP-05] escape: UIStylePatchTests caught at GATE-1, fixed 9c1e2d0
-- 2026-09-24 17:10 [GATE-1] gate: 9c1e2d0 unity-suite GameCore 1204 · Game 2281 green
+- 2026-09-24 14:20 [STEP-05] accept: rows with a hint now show its number — 412 green, UIStylePatchTests|UIApplyTests, rules UI-01
+- 2026-09-24 14:40 [STEP-05] review: the hint rows passed review — 3b73b3a clean (review-STEP-05-r1.txt)
+- 2026-09-24 15:02 [STEP-07] decision: the level picker is split into three smaller steps — D8, STEP-07.1–07.3
+- 2026-09-24 15:30 decision: the owner chose a dark board for night mode — owner-answer Q3
+- 2026-09-24 15:40 [STEP-08] default: hints stay free until the shop exists — Q4
+- 2026-09-24 16:40 [STEP-05] escape: a hint-row bug slipped past unit tests — UIStylePatchTests caught at GATE-1, fixed 9c1e2d0
+- 2026-09-24 17:10 [GATE-1] gate: every game and core test passes — 9c1e2d0 unity-suite GameCore 1204 · Game 2281 green
+- 2026-09-24 17:20 [STEP-05] accept: hint numbers ship — STEP-05.1 + STEP-05.2, landed 4d2a7f1, rules UI-01
+- 2026-09-24 18:00 [STEP-09] stop: the shop screen waits on a missing price table — blocked after two attempts
 ```
 
-Take times from `date '+%F %H:%M'`, never from memory. `[<ID>] accept:` is the shape `bees-watch`
-greps to hide superseded rounds.
+Take times from `date '+%F %H:%M'`, never from memory. Old lines are never rewritten.
+`[<ID>] accept:` is the shape `bees-watch` greps to hide superseded rounds.
 
 ## Deleting a plan
 
