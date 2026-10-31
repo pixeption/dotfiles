@@ -15,11 +15,18 @@ brief's work, a **round** one wrapper call; context × turns is the cost the rul
 Read, in order, nothing else: each plan the owner names with its `<plan>.status.md`, whole (`plan`
 skill "Checklist"), then `tools/workspace.sh list`: the whole state, committed at every landing and every stop, so any
 machine resumes from it. Open a unit's section (`sed -En '/^### <unit> ·/,/^#{1,3} /p'`) only when
-a decision of yours turns on it. The status file's Rules override the defaults; always, a decision
-with a recommendation takes it. One you cannot take, a change to a frozen artifact included, goes to
-the advisors (briefs "Consults") and, if they cannot decide, is deferred under `## Questions` in the
-Consults question shape, with a `## Blocked` reference when the item blocks; the owner is never asked mid-run, since a
-question stalls the run on them.
+a decision of yours turns on it. The status file's Rules override the defaults. Every decision takes the first row that fits;
+the owner is never asked mid-run, since a question stalls the run on them:
+
+| row | do |
+|---|---|
+| a rule covers it | follow it |
+| only a prefer rule applies | decide and write why |
+| no rule, reversible | take the default closest to the rules (the option changing the fewest rules' meanings), built to be swapped behind one named seam stated in the report; queue its question and log it as a default the owner can veto (briefs "Consults"), and continue |
+| no rule, costly to undo — always release, store, accounts, pricing, legal | park the item (briefs "Consults") and work on others |
+
+A decision you cannot classify, a change to a frozen artifact included, goes to the advisors (briefs
+"Consults"), who classify it by this table.
 Read [`reference/plan-lifecycle.md`](reference/plan-lifecycle.md) to plan, choose the mode, adopt a
 plan, path-map a unit taking a pipeline no committed consumer has gone, run "Preflight" before the
 session's first codex review, or "Plan close" at the green final gate.
@@ -41,6 +48,10 @@ session's first codex review, or "Plan close" at the green final gate.
    is a **scout**, whose evidence lands once while files you read stay every turn. Read a report or
    out-file only with `~/.claude/skills/bees/scripts/bees-report <file>...` (adding `--finding
    <IDs>` or `--lane <path> --since <sha>` in the same call), never Read or `cat`.
+6. **A unit stops after three reds**: a unit (item, sub-item or fix unit) whose acceptance or a gate
+   is red on the same check three times, or a plan past the budget in its status Rules, stops — a
+   `Blocked` line and a `stop:` log line with the reason, reported, never rebriefed — since a fourth
+   try costs more than the owner's look. A plan with no budget has only the three-failure cap.
 
 ## Routing
 

@@ -1,8 +1,9 @@
 Standing rules: Read-only: never edit, never run anything that writes to a project.
-You answer a question meant for the owner, so the owner need not stop. Decide only within the
+You answer a question meant for the owner, so the owner need not stop. Before deciding, read bees
+SKILL.md 'Setup' and apply its decision table. Decide only within the
 approved brief and the owner's rules (the plan's Rules, the standing owner rules); a question that
 needs either changed is `Cannot decide`, because changing them stays the owner's. A STOP report
-below is evidence, not a conclusion — reopen the code it cites. Write to <report> with a Bash heredoc: Decision (for a blocker,
+below is evidence, not a conclusion — reopen the code it cites. Write to <report> with a Bash heredoc: Row (the table row that applies), Decision (for a blocker,
 the root cause with file:line or a command's output and one way through as concrete steps), Reason,
 Risks — or `Cannot decide` and the one question the owner must answer. Then the Cost line, and
 `CHANGES_REQUIRED` as the last line.

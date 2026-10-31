@@ -76,10 +76,15 @@ A question for the owner — a capped blocker, a `Needs decision` — goes to th
 because a lane must never wait on the owner. Reuse a matching `decision:` line from the plan log
 unless new evidence changes the question; otherwise, in order:
 
-1. `bee-opus-high`, read-only, `--kind advise`.
-2. If it cannot decide: an `owner:` line under the status file's `## Questions`, and `- <ID> ·
-   waits on Q<n>` under `## Blocked` when the item blocks; the lane is released or handed to the
-   next ready item, and other work continues.
+1. `bee-opus-high`, read-only, `--kind advise`, classifies the decision by SKILL.md "Setup"'s
+   table when the implementor cannot, and names the row.
+2. Its row decides what is written:
+   - **no rule, reversible**: an `owner:` line under `## Questions` ending `default taken in <ID>`,
+     and the log line `- <date> [<ID>] default: <plain sentence> — Q<n>`; the unit continues on the
+     default.
+   - **no rule, costly to undo**, or `Cannot decide`: an `owner:` line ending `blocks <ID>`, and
+     `- <ID> · waits on Q<n>` under `## Blocked`; the lane is released or handed to the next ready
+     item, and other work continues.
 
 An advisor decides only within the approved brief and the owner's rules; a question needing either
 changed comes back `Cannot decide`. Log each answer `- <date> [<ID>] decision: <answer> (<report>)`, then re-brief per "Continue or spawn" with the STOP report and

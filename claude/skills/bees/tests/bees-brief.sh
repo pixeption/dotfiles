@@ -99,7 +99,7 @@ while IFS= read -r line; do
   has "gate repair carries [${line%% *}]" "$g" "$line" 1; has "its recheck carries [${line%% *}]" "$r" "$line" 1
 done <<<"$GATE_FIX"
 has "gate repair carries its return contract once" "$g" "$RETURN" 1
-has "gate repair is diagnosed first when its cause is unknown" "$g" "A gate repair whose cause is unknown requires a codex diagnosis first" 1
+has "gate repair is diagnosed first when its cause is unknown" "$g" "A gate repair whose cause is unknown requires a diagnosis first" 1
 
 ESTIMATE="The item's score is an estimate: more files or work than expected is not a reason to stop."
 b=$(brief --plan "$PLAN" --units U-03 --kind impl)
@@ -117,6 +117,10 @@ b=$(brief --plan "$PLAN" --units U-01 --kind advise)
 expect_rules "advise gets the first three" "$b" 1 1 1 0
 has "advise is limited to the approved brief and the owner's rules" "$b" "Decide only within the approved brief and the owner's rules" 1
 has "advise has no BEES line" "$b" "BEES: results" 0
+has "advise points at the decision table" "$b" "read bees SKILL.md 'Setup' and apply its decision table" 1
+has "advise carries no copy of the table" "$b" "costly to undo" 0
+row=$(sed -n 's/^Row: //p' "$here/fixtures/report-advise.md")
+if sed -n '/^## Setup/,/^## Rules/p' "$here/../SKILL.md" | grep -qF "| $row |"; then ok "advisory fixture names a Setup table row"; else bad "advisory fixture row [$row] is not in Setup's table"; fi
 expect_pause advise "$b"
 has "advise pause returns what is established" "$b" "write \`Decision: Paused\`, what you established" 1
 

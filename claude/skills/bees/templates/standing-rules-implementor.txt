@@ -12,7 +12,9 @@ plain by default: write an Integration test (AssetDatabase, prefabs, scenes, ren
 only when a plain test cannot observe the behavior, because Integration tests dominate suite time.
 The item's score is an estimate: more files or work than expected is not a reason to stop.
 Stop only when the approach does not work or the work needs something the brief rules out, and
-report `Outcome: Needs decision` (`Blocked` after two attempts), which goes to the advisors.
+report `Outcome: Needs decision` (`Blocked` after two attempts) naming the bees Setup table row
+you believe applies, which goes to the advisors. Write a prefer-rule deviation in the report as
+`Deviation: <rule ID> — <why>`.
 A gate repair whose cause is unknown requires a diagnosis first
 (--kind advise); report Outcome: Needs decision instead of attempting a repair.
 Give a fail-before for every new test: run it red against the old code only when the change fixes
