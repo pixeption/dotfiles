@@ -18,7 +18,7 @@ FILTER="Filter long command output to the actionable lines"
 PAUSE="When the context hook tells you to pause"
 BUDGET="budgets.md"
 PLAN="$TMP/plan.md"
-printf '# Plan\n\n### U-01 · first\n\nSECTION-BODY Tests: --filter SectionTests\n\n### U-02 · second\n\ny\n\n### U-03 · unrelated\n\nz\n\n### U-04 · item\n\nshared\n\n#### U-04.1 · sub\n\nw\n' > "$PLAN"
+printf '# Plan\n\n### U-01 · first\n\nSECTION-BODY Tests: --filter SectionTests\n\n### U-02 · second\n\ny\n\n### U-03 · unrelated\n\nz\n\n### U-04 · item\n\nshared\n\n#### U-04.1 · sub\n\nw\n\n##### U-04.1.1 · nested\n\nv\n' > "$PLAN"
 round=0
 IN="Objective: test."
 brief() { # brief <args…>: builds a fresh round from $IN and prints the brief's path
@@ -71,6 +71,10 @@ if [ "$got" == "U-02 U-01 " ]; then ok "plan mode points at each named unit only
 b=$(brief --plan "$PLAN" --units U-04.1 --kind impl)
 has "a sub-item points at its item's shared context" "$b" "sed -En '/^### U-04 ·" 1
 has "a sub-item points at its own section" "$b" "sed -En '/^#### U-04.1 ·" 1
+
+b=$(brief --plan "$PLAN" --units U-04.1.1 --kind impl)
+has "a nested sub-item points at every ancestor's context" "$b" "sed -En '/^#### U-04.1 ·/,/^#{1,5} /p'" 1
+has "a nested sub-item points at its own section" "$b" "sed -En '/^##### U-04.1.1 ·/,/^#{1,5} /p'" 1
 
 b=$(brief --plan "$PLAN" --units U-01 --kind impl)
 expect_rules "impl gets the four hygiene rules" "$b" 1 1 1 1

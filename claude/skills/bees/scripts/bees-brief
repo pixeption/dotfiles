@@ -69,12 +69,11 @@ def spec_lines(plan, units, role, kind):
 
 
 def section_lines(unit, plan):
-    """A sub-item `X.n` reads its item's shared context, then its own `####` section."""
-    if "." not in unit:
-        return [f"  sed -En '/^### {unit} ·/,/^#{{1,3}} /p' {plan}"]
-    item = unit.rsplit(".", 1)[0]
-    return [f"  sed -En '/^### {item} ·/,/^#{{1,4}} /p' {plan}",
-            f"  sed -En '/^#### {unit} ·/,/^#{{1,4}} /p' {plan}"]
+    """A sub-item reads each ancestor's own context, down to its first child, then its whole section."""
+    parts = unit.split(".")
+    ids = [".".join(parts[:i]) for i in range(1, len(parts) + 1)]
+    return [f"  sed -En '/^{'#' * (2 + d)} {u} ·/,/^#{{1,{2 + d + (u != unit)}}} /p' {plan}"
+            for d, u in enumerate(ids, 1)]
 
 
 def has_label(text, label):
@@ -123,9 +122,9 @@ if a.plan and a.kind in WORK_ONLY:
     fail(f"--kind {a.kind} takes --work <plan>.work, not --plan: a fix unit has no plan section")
 if a.plan and a.kind != "run":
     plan_text = read(a.plan)
-    missing = [u for u in units if not re.search(rf"^#{{3,4}} {re.escape(u)} · ", plan_text, re.M)]
+    missing = [u for u in units if not re.search(rf"^{'#' * (3 + u.count('.'))} {re.escape(u)} · ", plan_text, re.M)]
     if missing:
-        fail(f"{a.plan}: no '### <ID> · ' or '#### <ID> · ' section for {', '.join(missing)}")
+        fail(f"{a.plan}: no '### <ID> · ' section for {', '.join(missing)} (one more '#' per sub-item level)")
 role = ROLE[a.kind]
 work = (a.work or a.plan.with_suffix(".work")).resolve()
 name = f"{'_'.join(units)}-{a.kind}-r{a.round}"
