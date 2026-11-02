@@ -33,7 +33,7 @@ session's first codex review, or "Plan close" at the green final gate.
 
 ## Rules
 
-1. **Ten concurrent agents and five lanes, hard caps, both vendors**, since each agent is one more
+1. **Ten concurrent agents and eight lanes, hard caps, both vendors**, since each agent is one more
    event stream you absorb; only the user changes them. A scout runs before the units it informs.
 2. **One driver per Unity resource, named in the brief by its slot** (a lane, `integration` or a
    claim the plan names), claimed and released by its holder (`workspaces` skill); others work
