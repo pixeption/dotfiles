@@ -1,115 +1,152 @@
 {
-    "global": { "show_in_menu_bar": false },
+    "global": {
+        "show_in_menu_bar": false
+    },
     "profiles": [
         {
             "complex_modifications": {
                 "rules": [
                     {
-                        "conditions": [
-                            {
-                                "identifiers": [
-                                    {
-                                        "vendor_id": 1149,
-                                        "product_id": 33129
-                                    },
-                                    {
-                                        "vendor_id": 1149,
-                                        "product_id": 33128
-                                    }
-                                ],
-                                "type": "device_if"
-                            }
-                        ],
+                        "description": "Trackball: keypad + → mouse button 10",
                         "manipulators": [
                             {
                                 "from": {
                                     "key_code": "keypad_plus",
-                                    "modifiers": { "optional": ["any"] }
+                                    "modifiers": {
+                                        "optional": [
+                                            "any"
+                                        ]
+                                    }
                                 },
-                                "to": [{ "pointing_button": "button10" }],
-                                "type": "basic"
+                                "to": [
+                                    {
+                                        "pointing_button": "button10"
+                                    }
+                                ],
+                                "type": "basic",
+                                "conditions": [
+                                    {
+                                        "identifiers": [
+                                            {
+                                                "product_id": 33129,
+                                                "vendor_id": 1149
+                                            },
+                                            {
+                                                "product_id": 33128,
+                                                "vendor_id": 1149
+                                            }
+                                        ],
+                                        "type": "device_if"
+                                    }
+                                ]
                             }
                         ]
                     },
                     {
-                        "conditions": [
-                            {
-                                "identifiers": [
-                                    {
-                                        "vendor_id": 1149,
-                                        "product_id": 33129
-                                    },
-                                    {
-                                        "vendor_id": 1149,
-                                        "product_id": 33128
-                                    }
-                                ],
-                                "type": "device_if"
-                            }
-                        ],
+                        "description": "Trackball: keypad - → mouse button 9",
                         "manipulators": [
                             {
                                 "from": {
                                     "key_code": "keypad_hyphen",
-                                    "modifiers": { "optional": ["any"] }
+                                    "modifiers": {
+                                        "optional": [
+                                            "any"
+                                        ]
+                                    }
                                 },
-                                "to": [{ "pointing_button": "button9" }],
-                                "type": "basic"
+                                "to": [
+                                    {
+                                        "pointing_button": "button9"
+                                    }
+                                ],
+                                "type": "basic",
+                                "conditions": [
+                                    {
+                                        "identifiers": [
+                                            {
+                                                "product_id": 33129,
+                                                "vendor_id": 1149
+                                            },
+                                            {
+                                                "product_id": 33128,
+                                                "vendor_id": 1149
+                                            }
+                                        ],
+                                        "type": "device_if"
+                                    }
+                                ]
                             }
                         ]
                     },
                     {
-                        "conditions": [
-                            {
-                                "identifiers": [
-                                    {
-                                        "vendor_id": 1149,
-                                        "product_id": 33129
-                                    },
-                                    {
-                                        "vendor_id": 1149,
-                                        "product_id": 33128
-                                    }
-                                ],
-                                "type": "device_if"
-                            }
-                        ],
+                        "description": "Trackball: [ → mouse button 4",
                         "manipulators": [
                             {
                                 "from": {
                                     "key_code": "open_bracket",
-                                    "modifiers": { "optional": ["any"] }
+                                    "modifiers": {
+                                        "optional": [
+                                            "any"
+                                        ]
+                                    }
                                 },
-                                "to": [{ "pointing_button": "button4" }],
-                                "type": "basic"
+                                "to": [
+                                    {
+                                        "pointing_button": "button4"
+                                    }
+                                ],
+                                "type": "basic",
+                                "conditions": [
+                                    {
+                                        "identifiers": [
+                                            {
+                                                "product_id": 33129,
+                                                "vendor_id": 1149
+                                            },
+                                            {
+                                                "product_id": 33128,
+                                                "vendor_id": 1149
+                                            }
+                                        ],
+                                        "type": "device_if"
+                                    }
+                                ]
                             }
                         ]
                     },
                     {
-                        "conditions": [
-                            {
-                                "identifiers": [
-                                    {
-                                        "vendor_id": 1149,
-                                        "product_id": 33129
-                                    },
-                                    {
-                                        "vendor_id": 1149,
-                                        "product_id": 33128
-                                    }
-                                ],
-                                "type": "device_if"
-                            }
-                        ],
-                        "description": "Button function 1",
+                        "description": "Trackball: ] → mouse button 5",
                         "manipulators": [
                             {
                                 "from": {
                                     "key_code": "close_bracket",
-                                    "modifiers": { "optional": ["any"] }
+                                    "modifiers": {
+                                        "optional": [
+                                            "any"
+                                        ]
+                                    }
                                 },
-                                "to": [{ "pointing_button": "button5" }],
-                                "type": "basic"
+                                "to": [
+                                    {
+                                        "pointing_button": "button5"
+                                    }
+                                ],
+                                "type": "basic",
+                                "conditions": [
+                                    {
+                                        "identifiers": [
+                                            {
+                                                "product_id": 33129,
+                                                "vendor_id": 1149
+                                            },
+                                            {
+                                                "product_id": 33128,
+                                                "vendor_id": 1149
+                                            }
+                                        ],
+                                        "type": "device_if"
+                                    }
+                                ]
                             }
                         ]
                     }
@@ -124,20 +161,44 @@
                     },
                     "simple_modifications": [
                         {
-                            "from": { "consumer_key_code": "play_or_pause" },
-                            "to": [{ "pointing_button": "button6" }]
+                            "from": {
+                                "consumer_key_code": "play_or_pause"
+                            },
+                            "to": [
+                                {
+                                    "pointing_button": "button6"
+                                }
+                            ]
                         },
                         {
-                            "from": { "consumer_key_code": "volume_decrement" },
-                            "to": [{ "pointing_button": "button7" }]
+                            "from": {
+                                "consumer_key_code": "volume_decrement"
+                            },
+                            "to": [
+                                {
+                                    "pointing_button": "button7"
+                                }
+                            ]
                         },
                         {
-                            "from": { "consumer_key_code": "volume_increment" },
-                            "to": [{ "pointing_button": "button8" }]
+                            "from": {
+                                "consumer_key_code": "volume_increment"
+                            },
+                            "to": [
+                                {
+                                    "pointing_button": "button8"
+                                }
+                            ]
                         },
                         {
-                            "from": { "key_code": "left_command" },
-                            "to": [{ "key_code": "vk_none" }]
+                            "from": {
+                                "key_code": "left_command"
+                            },
+                            "to": [
+                                {
+                                    "key_code": "vk_none"
+                                }
+                            ]
                         }
                     ]
                 },
@@ -149,36 +210,70 @@
                     },
                     "simple_modifications": [
                         {
-                            "from": { "consumer_key_code": "play_or_pause" },
-                            "to": [{ "pointing_button": "button6" }]
+                            "from": {
+                                "consumer_key_code": "play_or_pause"
+                            },
+                            "to": [
+                                {
+                                    "pointing_button": "button6"
+                                }
+                            ]
                         },
                         {
-                            "from": { "consumer_key_code": "volume_decrement" },
-                            "to": [{ "pointing_button": "button7" }]
+                            "from": {
+                                "consumer_key_code": "volume_decrement"
+                            },
+                            "to": [
+                                {
+                                    "pointing_button": "button7"
+                                }
+                            ]
                         },
                         {
-                            "from": { "consumer_key_code": "volume_increment" },
-                            "to": [{ "pointing_button": "button8" }]
+                            "from": {
+                                "consumer_key_code": "volume_increment"
+                            },
+                            "to": [
+                                {
+                                    "pointing_button": "button8"
+                                }
+                            ]
                         },
                         {
-                            "from": { "key_code": "left_command" },
-                            "to": [{ "key_code": "vk_none" }]
+                            "from": {
+                                "key_code": "left_command"
+                            },
+                            "to": [
+                                {
+                                    "key_code": "vk_none"
+                                }
+                            ]
                         }
                     ]
                 },
                 {
-                    "identifiers": { "is_keyboard": true },
+                    "identifiers": {
+                        "is_keyboard": true
+                    },
                     "simple_modifications": [
                         {
-                            "from": { "key_code": "caps_lock" },
-                            "to": [{ "key_code": "left_control" }]
+                            "from": {
+                                "key_code": "caps_lock"
+                            },
+                            "to": [
+                                {
+                                    "key_code": "left_control"
+                                }
+                            ]
                         }
                     ]
                 }
             ],
             "name": "Default profile",
             "selected": true,
-            "virtual_hid_keyboard": { "keyboard_type_v2": "ansi" }
+            "virtual_hid_keyboard": {
+                "keyboard_type_v2": "ansi"
+            }
         }
     ]
 }
