@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # unity-editor up [project] [--scene <path.unity>] [--windowed]   open (or reuse) a live editor
-# unity-editor down [project] [--force]                           close it
+# unity-editor down [project] [--force] [--deadline 30]     close it
 # unity-editor restart [project] [--scene <s>] [--windowed]       force-close, then up
 # unity-editor ensure [project] [--deadline 30]                   restart only if `editor status` stays silent
 #
@@ -24,7 +24,8 @@
 # bind a port ("Failed to start Pipeline Server") is closed and relaunched once: with an
 # auto-assigned port (m_Port 0) that is a lost probe-then-bind race against an editor starting at
 # the same moment, and the relaunch probes again. A second failure closes it and exits 1.
-# down: `unity close` exits 0 for a project with no editor.
+# down: decides from the editor process, not the CLI's text: reports no editor running, closed <pid>,
+# or <pid> still running (exit 1) after --deadline (30 s).
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 source "$HERE/_common.sh"
@@ -44,8 +45,12 @@ esac; done
 PROJECT=$(resolve_project "$ARG") || exit 1
 
 if [[ "$MODE" == down ]]; then
-  unity close "$PROJECT" $FORCE
-  exit $?
+  PID=$(editor_process | awk '{print $1; exit}')
+  [[ -z "$PID" ]] && { echo "down: no editor running for $PROJECT"; exit 0; }
+  unity close "$PROJECT" $FORCE >/dev/null 2>&1
+  wait_for "$DEADLINE" not_running 2>/dev/null || not_running || die "down: $PID still running"
+  echo "down: closed $PID"
+  exit 0
 fi
 
 answers() { [[ "$(result_json "$PROJECT" editor.status)" != unreachable ]]; }
@@ -59,7 +64,7 @@ fi
 
 force_close() {
   unity close "$PROJECT" --force >/dev/null 2>&1
-  wait_for 30 not_running || die "unity close --force left the editor running - check: pgrep -fl 'Unity -projectpath'"
+  wait_for "$DEADLINE" not_running || die "unity close --force left the editor running - check: pgrep -fl 'Unity -projectpath'"
 }
 
 if [[ "$MODE" == restart ]]; then
