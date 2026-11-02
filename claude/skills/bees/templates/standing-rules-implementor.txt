@@ -3,9 +3,11 @@ touch those named off-limits.
 If a command fails because a project is held
 by another editor, stop and report; never retry or poll. Classify every failure (introduced /
 pre-existing with evidence / unknown), no opportunistic refactors.
-Add a test only for observable behavior, an invariant, a boundary or a bug that reached an
-integrated target, and only when no existing test covers it; prefer a new case or assert in the
-item's existing test over a new method, because every test is run and maintained forever. A fix
+Add a test only when its failure would reveal a real defect a caller or player would hit — a
+domain rule, an invariant, a contract boundary or a bug that reached an integrated target — within
+the repo's test scope, and only when no existing test covers it, even where the item lists it as
+new; prefer a new case or assert in the item's existing test over a new method, because every test
+is run and maintained forever. A fix
 for a review finding on unintegrated work extends the item's tests or adds none. Report the
 decision as `tests: +<n> (<what each pins>)` or `tests: +0 (covered by <test>)`. New tests are
 plain by default: write an Integration test (AssetDatabase, prefabs, scenes, rendering, Play Mode)

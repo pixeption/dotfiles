@@ -5,11 +5,8 @@ goes under `Back to owner` with the reason and a proposed edit, never edited, be
 brief is the owner's; settle every other question yourself. Append below the brief fields: Today
 (what the code does now and why it falls short, by file and symbol; for a bug, the symptom and its
 evidence), Approach (the decided mechanism and where it goes, the invariants and traps it must not
-break, and the guidance sections that apply, by heading), Tests (one bullet per behaviour that
-proves the brief, edge and failure cases included and none contradicting a Wrong, each naming its
-test class, new or existing, or its command where no test fits; a new test is plain by default, and
-one named as Integration states what a plain test cannot observe; then the `--filter` of those
-classes and their callers'), Score (one judged score for how hard and how big, the `plan` skill's
+break, and the guidance sections that apply, by heading), Tests (the `plan` skill's
+field, existing coverage first, none contradicting a Wrong), Score (one judged score for how hard and how big, the `plan` skill's
 "Scoring"), and a Done when. Write everything the implementor needs into the item, never "detail in
 report-…", because the implementor would reread what you already read. An item you would score 8 or
 13 keeps its score and is broken here into sub-items scored 5 or less, `<ID>.1`, `<ID>.2` …, each

@@ -23,10 +23,14 @@ itself.
 
 Tests are durable specifications, not implementation scaffolding.
 
-- Add a persistent test only for observable behavior, a domain invariant, a boundary or failure
-  case, a regression for a real bug, or integration between independently changing components.
-- Don't test accessors, compiler-guaranteed types, private details, trivial forwarding, or
-  behavior another test at the same speed tier already covers.
+- Add a persistent test only when its failure would reveal a real defect a caller or player would
+  hit and no existing test would catch: a domain rule or invariant, a boundary or failure case of
+  a public contract, or a regression for a bug that reached an integrated target.
+- Don't test accessors, wiring, layout, logging, compiler-guaranteed types, private details or
+  trivial forwarding.
+- Use the cheapest tier that observes the behavior; an integration test only when the behavior
+  exists only at a seam no plain test can see.
+- Each repo's CLAUDE.md or rules narrow what is tested further.
 - Test through public interfaces; prefer real components or small fakes over mocks.
 - Search for an existing test first and extend or parameterize it rather than adding a near copy.
 - Throwaway tests are fine while iterating; remove them before committing.
