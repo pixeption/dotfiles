@@ -25,7 +25,7 @@ check review-flagged-after-accept 1 '^review-X-r1\.txt: failed' '- [X] accept: 3
 check review-hidden-after-review-line 0 'hidden' '- [X] accept: 3 green' '- [X] review: abc123 clean (review-X-r1.txt)'
 
 rm "$W"/review-X-r1.txt*; failed_round impl-X-r1.txt
-check impl-hidden-after-accept 0 'hidden' '- 2026-10-31 10:00 [X] accept: hint numbers ship — 3 green, landed abc1234, rules UI-01'
+check impl-hidden-after-accept 0 'hidden' '- 2026-10-31 10:00 [X] accept: hint numbers ship — 3 green, landed abc1234, rules DEMO-01'
 check impl-flagged-without-accept 1 '^impl-X-r1\.txt: failed' '- [X] decision: none'
 
 # A wedged server accepts connections and never answers: the watch still prints the round and exits.

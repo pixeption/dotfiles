@@ -133,7 +133,7 @@ line whose work is done is deleted, never struck or marked ✅, because the chec
 `tools/workspace.sh land <lane> --plan <plan> --log <log> --with <plan>.status.md --mark '<ID>=✅
 <count>'` (`workspaces` "Integrate a lane"), log `[<ID>] accept: <sentence> — <count> green, <filter>, landed <new>, rules <IDs>`, write
 `<ID> · landed <new> · review <out-file>` in Now until its `review:` line is logged, and `reuse` the lane at once.
-A plan holding the PROC-03 ledger, including the pilot's owner-started plan before the milestone exists, updates its Resources `Budget:` line at each hand-back — the new
+A plan holding the Levels delegation's ledger, including the pilot's owner-started plan before the milestone exists, updates its Resources `Budget:` line at each hand-back — the new
 `.usage` totals and report `Cost:` figures, each counted once by name — and starts no new unit once
 the budget is spent (a `stop:` line). A sub-item
 (`plan` skill "Scoring") is accepted without landing: mark its row and log its `accept:` line, without `landed`, in
@@ -179,7 +179,7 @@ Agents report gaps; **only you write** the status files and `docs/backlog.md`, s
 [`reference/intake.md`](reference/intake.md) at its hand-back and stop; never keep an independent gap queue in a status file. A rule failure enters the backlog through `tools/rules-status.sh <area>` (nono4u): file each of its
 proposals by the same table. Owner questions follow the table's active-plan/no-plan route;
 only the owner starts a plan, bar an item's replan (`plan` skill "Replanning an item mid-run") and a
-standing delegation in the repo's rules (nono4u `PROC-03`: rule-backed Levels rows count as
+standing delegation in the repo's rules (nono4u's Levels delegation: rule-backed Levels rows count as
 confirmed, a plan built from them as owner-started, within its budget).
 No row is ever added to a plan already past `ready` ([plan-lifecycle "Planning a plan"](reference/plan-lifecycle.md#planning-a-plan)).
 

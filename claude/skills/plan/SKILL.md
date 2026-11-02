@@ -217,14 +217,14 @@ question, before it leaves the status file), `owner-veto <Q<n>|plan>`, `owner-fe
 The digest counts them, so an answered question keeps its history.
 
 ```markdown
-- 2026-09-24 14:20 [STEP-05] accept: rows with a hint now show its number — 412 green, UIStylePatchTests|UIApplyTests, rules UI-01
+- 2026-09-24 14:20 [STEP-05] accept: rows with a hint now show its number — 412 green, UIStylePatchTests|UIApplyTests, rules DEMO-01
 - 2026-09-24 14:40 [STEP-05] review: the hint rows passed review — 3b73b3a clean (review-STEP-05-r1.txt)
 - 2026-09-24 15:02 [STEP-07] decision: the level picker is split into three smaller steps — D8, STEP-07.1–07.3
 - 2026-09-24 15:30 decision: the owner chose a dark board for night mode — owner-answer Q3
 - 2026-09-24 15:40 [STEP-08] default: hints stay free until the shop exists — Q4
 - 2026-09-24 16:40 [STEP-05] escape: a hint-row bug slipped past unit tests — UIStylePatchTests caught at GATE-1, fixed 9c1e2d0
 - 2026-09-24 17:10 [GATE-1] gate: every game and core test passes — 9c1e2d0 unity-suite GameCore 1204 · Game 2281 green
-- 2026-09-24 17:20 [STEP-05] accept: hint numbers ship — STEP-05.1 + STEP-05.2, landed 4d2a7f1, rules UI-01
+- 2026-09-24 17:20 [STEP-05] accept: hint numbers ship — STEP-05.1 + STEP-05.2, landed 4d2a7f1, rules DEMO-01
 - 2026-09-24 18:00 [STEP-09] stop: the shop screen waits on a missing price table — blocked after two attempts
 ```
 
