@@ -263,7 +263,7 @@ install_runner() {                   # install_runner <project>
   mkdir -p "$1/$RUNNER_DIR" && rsync -a --delete --exclude '*.meta' "$HERE/shard-runner/" "$1/$RUNNER_DIR/"
 }
 
-dirty() { git -C "$1" status --porcelain --untracked-files=all; }
+dirty() { git -C "$1" status --porcelain --untracked-files=all -- .; }
 
 # Every check runs on every checkout before any is written to: idle, the first one's commit and
 # project folder, clean, and the runner's paths ignored, untracked and no symlink.
