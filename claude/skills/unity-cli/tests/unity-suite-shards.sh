@@ -205,9 +205,10 @@ echo "ok   an unsharded run prints the total timing line"
 
 # --checkout: three worktrees of one commit, each a GameCore project whose runner paths are ignored.
 REPO="$TMP/repo"; G="git -c user.name=t -c user.email=t@t -c commit.gpgsign=false -C $REPO"
-mkdir -p "$REPO/GameCore/ProjectSettings" "$REPO/GameCore/Assets/Editor" "$REPO/GameCore/Packages" "$REPO/Other/ProjectSettings"
+mkdir -p "$REPO/GameCore/ProjectSettings" "$REPO/GameCore/Assets/Editor" "$REPO/GameCore/Packages" "$REPO/Other/ProjectSettings" "$REPO/Packages/foo"
 cp "$SRC/ProjectSettings/ProjectVersion.txt" "$REPO/GameCore/ProjectSettings/"; cp "$SRC/ProjectSettings/ProjectVersion.txt" "$REPO/Other/ProjectSettings/"
-echo tool >"$REPO/GameCore/Assets/Editor/Tool.cs"; echo '{"dependencies":{}}' >"$REPO/GameCore/Packages/manifest.json"
+echo tool >"$REPO/GameCore/Assets/Editor/Tool.cs"; echo foo >"$REPO/Packages/foo/package.json"
+echo '{"dependencies":{"foo":"file:../../Packages/foo"}}' >"$REPO/GameCore/Packages/manifest.json"
 printf '%s\n' /GameCore/Library/ /GameCore/Logs/ /GameCore/Assets/UnitySuiteShardRunner/ /GameCore/Assets/UnitySuiteShardRunner.meta >"$REPO/.gitignore"
 $G init -q && $G add -A && $G commit -q --no-verify -m one || exit 1
 for k in 1 2 3; do $G worktree add -q --detach "$TMP/lane-$k" || exit 1; done
@@ -229,7 +230,9 @@ refused "is not at" ok "${ALL[@]}" --checkout "$REPO/GameCore" || fail "checkout
 refused "is not the project GameCore/" ok "${ALL[@]}" --checkout "$TMP/lane-3/Other" || fail "checkout of another project"
 touch "$L3/Assets/new.cs"
 refused "has uncommitted or untracked files" ok "${ALL[@]}" || fail "dirty checkout"
-rm "$L3/Assets/new.cs"; printf '%s\n' .gitignore '!/UnitySuiteShardRunner.meta' >"$L3/Assets/.gitignore"; touch "$TMP/lane-3/sibling.txt"
+rm "$L3/Assets/new.cs"; echo changed >"$TMP/lane-3/Packages/foo/package.json"
+refused "has uncommitted or untracked files" ok "${ALL[@]}" || fail "dirty file: package of a checkout"
+git -C "$TMP/lane-3" checkout -q -- Packages/foo/package.json; printf '%s\n' .gitignore '!/UnitySuiteShardRunner.meta' >"$L3/Assets/.gitignore"; touch "$TMP/lane-3/sibling.txt"
 refused "add an ignore rule for Assets/UnitySuiteShardRunner/ and Assets/UnitySuiteShardRunner.meta" ok "${ALL[@]}" || fail "runner path not ignored, or a dirty sibling folder refused"
 rm "$L3/Assets/.gitignore" "$TMP/lane-3/sibling.txt"
 ln -s /nonexistent "$L3/Assets/UnitySuiteShardRunner.meta"

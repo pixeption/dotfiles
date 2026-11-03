@@ -263,7 +263,13 @@ install_runner() {                   # install_runner <project>
   mkdir -p "$1/$RUNNER_DIR" && rsync -a --delete --exclude '*.meta' "$HERE/shard-runner/" "$1/$RUNNER_DIR/"
 }
 
-dirty() { git -C "$1" status --porcelain --untracked-files=all -- .; }
+# <checkout>'s project folder and its local file: packages outside it; siblings stay out of scope.
+dirty() {
+  local rels pkgs=()
+  rels=$(PROJECT=$1 mirror_paths) || { echo "cannot resolve $1's file: packages"; return; }
+  [[ -z $rels ]] || readarray -t pkgs <<<"$rels"
+  git -C "$1" status --porcelain --untracked-files=all -- . "${pkgs[@]/#/../}"
+}
 
 # Every check runs on every checkout before any is written to: idle, the first one's commit and
 # project folder, clean, and the runner's paths ignored, untracked and no symlink.
