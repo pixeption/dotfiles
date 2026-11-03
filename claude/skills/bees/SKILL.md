@@ -1,7 +1,7 @@
 ---
 name: bees
 description: >-
-  Orchestrates multi-agent development: scores units, routes review to codex and everything else — implementation, tests, planning, advice, runs, diagnosis — to Claude bees, and keeps state in committed plan files. Use when the user asks to delegate or orchestrate coding work across agents, run a plan with bees, or says "bees".
+  Orchestrates multi-agent development: scores units, routes review to codex and everything else — implementation, tests, planning, advice, runs, diagnosis — to Claude bees, and keeps state in committed plan files. Use when the user asks to delegate or orchestrate coding work across agents, run a plan with bees, says "bees", or says "run a round".
 ---
 
 # Bees — orchestrated development
@@ -85,7 +85,7 @@ its item's filter, the full suites only a GATE row; a bug caught a level later i
 
 ```text
 - [ ] 1–4. Plan it (plan-lifecycle "Planning a plan"): brief draft → brief review → owner
-         approves → expand → plan review → `ready`.
+         approves (a delegated plan skips it) → expand → plan review → `ready`.
 - [ ] 5. Run: score and route ("Routing"); roster resources → slots → order; delegate, continue
          or spawn (reference/briefs.md "Continue or spawn").
 - [ ] 6. Each hand-back: evaluate, land, reuse its lane, start its review ("Status and
@@ -98,6 +98,23 @@ its item's filter, the full suites only a GATE row; a bug caught a level later i
          `GATE-<n>-fix<m>`, rerun on the repaired tip. Final gate green → "Plan close".
 - [ ] 8. Context hook fired → reference/handoff.md, at the first safe point.
 ```
+
+## Round
+
+`run a round` plans and runs the repo's delegated work with no owner step, until usage runs out:
+
+1. **Sort**: brief the repo's designer `sort feedback` over every `unsorted` backlog row; write
+   each verdict as the row's Rules — the rule it breaks, `feedback`, or `Q<n>` with a `review`
+   DESIGN row in the question shape.
+2. **Select** the delegated rows (the repo's standing delegation) whose Rules names a rule or
+   `feedback`, held by no open plan, highest Severity first. None → step 5.
+3. **Plan** them as one plan (plan-lifecycle "Planning a plan"), a delegated plan, then run it
+   through "Lifecycle" 5–8 to its green final gate and "Plan close".
+4. Back to 1.
+5. **Stop** when nothing is eligible, at the Claude usage limit (no new unit; in-flight units land),
+   or when a plan stops on three reds; then print `tools/digest.sh --since <round start date>`.
+
+A round never schedules or polls itself; anything costly to undo parks as in "Setup".
 
 ## Briefing an agent
 
@@ -133,7 +150,7 @@ line whose work is done is deleted, never struck or marked ✅, because the chec
 `tools/workspace.sh land <lane> --plan <plan> --log <log> --with <plan>.status.md --mark '<ID>=✅
 <count>'` (`workspaces` "Integrate a lane"), log `[<ID>] accept: <sentence> — <count> green, <filter>, landed <new>, rules <IDs>`, write
 `<ID> · landed <new> · review <out-file>` in Now until its `review:` line is logged, and `reuse` the lane at once.
-A plan holding the Levels delegation's ledger, including the pilot's owner-started plan before the milestone exists, updates its Resources `Budget:` line at each hand-back — the new
+A plan whose status Rules set a token or point budget updates its Resources `Budget:` line at each hand-back — the new
 `.usage` totals and report `Cost:` figures, each counted once by name — and starts no new unit once
 the budget is spent (a `stop:` line). A sub-item
 (`plan` skill "Scoring") is accepted without landing: mark its row and log its `accept:` line, without `landed`, in
@@ -179,8 +196,8 @@ Agents report gaps; **only you write** the status files and `docs/backlog.md`, s
 [`reference/intake.md`](reference/intake.md) at its hand-back and stop; never keep an independent gap queue in a status file. A rule failure enters the backlog through `tools/rules-status.sh <area>` (nono4u): file each of its
 proposals by the same table. Owner questions follow the table's active-plan/no-plan route;
 only the owner starts a plan, bar an item's replan (`plan` skill "Replanning an item mid-run") and a
-standing delegation in the repo's rules (nono4u's Levels delegation: rule-backed Levels rows count as
-confirmed, a plan built from them as owner-started, within its budget).
+standing delegation in the repo's rules (nono4u's PROC-09: delegated rows count as confirmed, a plan
+built from them as owner-started), which "Round" runs.
 No row is ever added to a plan already past `ready` ([plan-lifecycle "Planning a plan"](reference/plan-lifecycle.md#planning-a-plan)).
 
 ## What you say to the user

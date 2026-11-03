@@ -22,21 +22,24 @@ owner and at `ready` (SKILL.md "Status and acceptance"). Each review stage is at
 fixes, never a round 3.
 
 0. `sort feedback`: the designer sorts every `unsorted` backlog row: a rule it breaks → Rules =
-   that rule ID (a fix row); a new wish → a `Q<n>` owner question proposing the rule, Rules = `Q<n>`
-   until answered, plus a journey entry when only play can confirm it. A row is never added to a
+   that rule ID (a fix row); clear in its own words → Rules = `feedback`; a conflict or unclear
+   words → a `Q<n>` owner question, Rules = `Q<n>` until answered, plus a journey entry when only
+   play can confirm it. A row is never added to a
    plan already past `ready`, so the running plan is not disturbed; the next plan picks it up.
 1. `brief draft`: a planner drafts the brief (`--kind plan-brief`, `--work <plan>.work`) for the
-   plan the owner named: usage, architecture note, and Outcome, Right, Wrong and Rules per item
+   plan the owner named or a round selected: usage, architecture note, and Outcome, Right, Wrong and Rules per item
    (`plan` skill "Item fields by stage"). Every item but a GATE row is drawn from the backlog: its
-   Rules names the eligible rows it takes — rows whose Rules cell names a rule, never `none` or
-   `unsorted` — and their rule IDs. An item with no eligible row is invented work: the planner drops
+   Rules names the eligible rows it takes — rows whose Rules cell names a rule or `feedback`, never `none`,
+   `unsorted` or `Q<n>` — and their rule IDs. An item with no eligible row is invented work: the planner drops
    it before brief review, or turns the gap behind it into an intake proposal
    ([`intake.md`](intake.md)).
 2. `brief review`: codex round 1 over the brief (consistency, dependencies, scores, each item's
    rules and rows); the planner applies the findings (`plan-brief --round 2`); codex round 2
    rechecks only those ids. A High or Med still open after round 2 goes to the owner beside the
    brief. Then a Blocked `owner: approve the brief` line; the owner's approval writes
-   `**Brief approved:**`, and the brief is frozen.
+   `**Brief approved:**`, and the brief is frozen. A delegated plan (SKILL.md "Round") skips the
+   owner: `**Brief approved:** delegated` once round 2 leaves no High or Med open, else the
+   orchestrator rules them and logs `decision:`.
 3. `expand`: once per plan, over all its items (`--kind plan-expand`): Today, Approach, Tests,
    Score (an 8 or 13 broken into sub-items ≤ 5), Done when — once the work it builds on has landed, so
    they are read from the tree the items will change.
