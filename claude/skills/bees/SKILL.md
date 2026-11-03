@@ -1,7 +1,7 @@
 ---
 name: bees
 description: >-
-  Orchestrates multi-agent development: scores units, routes review to codex and everything else — implementation, tests, planning, advice, runs, diagnosis — to Claude bees, and keeps state in committed plan files. Use when the user asks to delegate or orchestrate coding work across agents, run a plan with bees, says "bees", or says "run a round".
+  Orchestrates multi-agent development: scores units, routes review to codex and everything else — implementation, tests, planning, advice, runs, diagnosis — to Claude bees, and keeps state in committed plan files. Use when the user asks to delegate or orchestrate coding work across agents, run a plan with bees, or says "bees"; a repo's `/round` runs its "Round".
 ---
 
 # Bees — orchestrated development
@@ -101,7 +101,7 @@ its item's filter, the full suites only a GATE row; a bug caught a level later i
 
 ## Round
 
-`run a round` plans and runs the repo's delegated work with no owner step, until usage runs out:
+A round (a repo's `/round`) plans and runs the repo's delegated work with no owner step, until usage runs out:
 
 1. **Sort**: brief the repo's designer `sort feedback` over every `unsorted` backlog row; write
    each verdict as the row's Rules — the rule it breaks, `feedback`, or `Q<n>` with a `review`
