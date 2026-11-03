@@ -263,12 +263,26 @@ install_runner() {                   # install_runner <project>
   mkdir -p "$1/$RUNNER_DIR" && rsync -a --delete --exclude '*.meta' "$HERE/shard-runner/" "$1/$RUNNER_DIR/"
 }
 
-# <checkout>'s project folder and its local file: packages outside it; siblings stay out of scope.
+# Prints the real path of each local file: package <project>'s manifest names, relative or absolute.
+local_packages() {
+  python3 - "$1" <<'PY'
+import json, os, sys
+manifest = f"{sys.argv[1]}/Packages/manifest.json"
+try: deps = json.load(open(manifest)).get("dependencies", {})
+except (OSError, ValueError) as e: sys.exit(f"cannot read {manifest}: {e}")
+for ref in deps.values():
+    if ref.startswith("file:"): print(os.path.realpath(os.path.join(sys.argv[1], "Packages", ref[5:])))
+PY
+}
+
+# <checkout>'s project folder and its local file: packages inside its worktree; siblings stay out of scope.
 dirty() {
-  local rels pkgs=()
-  rels=$(PROJECT=$1 mirror_paths) || { echo "cannot resolve $1's file: packages"; return; }
-  [[ -z $rels ]] || readarray -t pkgs <<<"$rels"
-  git -C "$1" status --porcelain --untracked-files=all -- . "${pkgs[@]/#/../}"
+  local top pkgs path specs=()
+  top=$(git -C "$1" rev-parse --show-toplevel) && pkgs=$(local_packages "$1") || { echo "cannot resolve $1's file: packages"; return; }
+  while IFS= read -r path; do
+    [[ $path == "$top"/* ]] && specs+=(":(top,literal)${path#"$top"/}")
+  done <<<"$pkgs"
+  git -C "$1" status --porcelain --untracked-files=all -- . "${specs[@]}"
 }
 
 # Every check runs on every checkout before any is written to: idle, the first one's commit and

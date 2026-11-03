@@ -205,11 +205,14 @@ echo "ok   an unsharded run prints the total timing line"
 
 # --checkout: three worktrees of one commit, each a GameCore project whose runner paths are ignored.
 REPO="$TMP/repo"; G="git -c user.name=t -c user.email=t@t -c commit.gpgsign=false -C $REPO"
-mkdir -p "$REPO/GameCore/ProjectSettings" "$REPO/GameCore/Assets/Editor" "$REPO/GameCore/Packages" "$REPO/Other/ProjectSettings" "$REPO/Packages/foo"
-cp "$SRC/ProjectSettings/ProjectVersion.txt" "$REPO/GameCore/ProjectSettings/"; cp "$SRC/ProjectSettings/ProjectVersion.txt" "$REPO/Other/ProjectSettings/"
-echo tool >"$REPO/GameCore/Assets/Editor/Tool.cs"; echo foo >"$REPO/Packages/foo/package.json"
-echo '{"dependencies":{"foo":"file:../../Packages/foo"}}' >"$REPO/GameCore/Packages/manifest.json"
-printf '%s\n' /GameCore/Library/ /GameCore/Logs/ /GameCore/Assets/UnitySuiteShardRunner/ /GameCore/Assets/UnitySuiteShardRunner.meta >"$REPO/.gitignore"
+for p in GameCore Unity/Game; do
+  mkdir -p "$REPO/$p/ProjectSettings" "$REPO/$p/Assets/Editor" "$REPO/$p/Packages" && cp "$SRC/ProjectSettings/ProjectVersion.txt" "$REPO/$p/ProjectSettings/"
+  echo tool >"$REPO/$p/Assets/Editor/Tool.cs"; printf '%s\n' "/$p/Library/" "/$p/Logs/" "/$p/Assets/UnitySuiteShardRunner/" "/$p/Assets/UnitySuiteShardRunner.meta" >>"$REPO/.gitignore"
+done
+mkdir -p "$REPO/Other/ProjectSettings" "$REPO/Packages/foo" "$REPO/Packages/bar" && cp "$SRC/ProjectSettings/ProjectVersion.txt" "$REPO/Other/ProjectSettings/"
+echo foo >"$REPO/Packages/foo/package.json"; echo bar >"$REPO/Packages/bar/package.json"
+echo "{\"dependencies\":{\"foo\":\"file:../../Packages/foo\",\"bar\":\"file:$TMP/lane-1/Packages/bar\"}}" >"$REPO/GameCore/Packages/manifest.json"
+echo '{"dependencies":{"foo":"file:../../../Packages/foo"}}' >"$REPO/Unity/Game/Packages/manifest.json"
 $G init -q && $G add -A && $G commit -q --no-verify -m one || exit 1
 for k in 1 2 3; do $G worktree add -q --detach "$TMP/lane-$k" || exit 1; done
 L1="$TMP/lane-1/GameCore" L2="$TMP/lane-2/GameCore" L3="$TMP/lane-3/GameCore"; ALL=(--checkout "$L1" --checkout "$L2" --checkout "$L3")
@@ -232,7 +235,13 @@ touch "$L3/Assets/new.cs"
 refused "has uncommitted or untracked files" ok "${ALL[@]}" || fail "dirty checkout"
 rm "$L3/Assets/new.cs"; echo changed >"$TMP/lane-3/Packages/foo/package.json"
 refused "has uncommitted or untracked files" ok "${ALL[@]}" || fail "dirty file: package of a checkout"
-git -C "$TMP/lane-3" checkout -q -- Packages/foo/package.json; printf '%s\n' .gitignore '!/UnitySuiteShardRunner.meta' >"$L3/Assets/.gitignore"; touch "$TMP/lane-3/sibling.txt"
+git -C "$TMP/lane-3" checkout -q -- Packages/foo/package.json; echo changed >"$TMP/lane-1/Packages/bar/package.json"
+refused "has uncommitted or untracked files" ok "${ALL[@]}" || fail "dirty absolute file: package of the first checkout"
+git -C "$TMP/lane-1" checkout -q -- Packages/bar/package.json; NESTED=(--checkout "$TMP/lane-1/Unity/Game" --checkout "$TMP/lane-2/Unity/Game")
+out=$(runc ok "${NESTED[@]}") || fail "clean nested checkout with a package above its parent"
+echo changed >"$TMP/lane-2/Packages/foo/package.json"
+refused "has uncommitted or untracked files" ok "${NESTED[@]}" || fail "dirty package above a nested checkout's parent"
+git -C "$TMP/lane-2" checkout -q -- Packages/foo/package.json; printf '%s\n' .gitignore '!/UnitySuiteShardRunner.meta' >"$L3/Assets/.gitignore"; touch "$TMP/lane-3/sibling.txt"
 refused "add an ignore rule for Assets/UnitySuiteShardRunner/ and Assets/UnitySuiteShardRunner.meta" ok "${ALL[@]}" || fail "runner path not ignored, or a dirty sibling folder refused"
 rm "$L3/Assets/.gitignore" "$TMP/lane-3/sibling.txt"
 ln -s /nonexistent "$L3/Assets/UnitySuiteShardRunner.meta"
