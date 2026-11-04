@@ -32,7 +32,9 @@ fixes, never a round 3.
    Rules names the eligible rows it takes — rows whose Rules cell names a rule or `feedback`, never `none`,
    `unsorted` or `Q<n>` — and their rule IDs. An item with no eligible row is invented work: the planner drops
    it before brief review, or turns the gap behind it into an intake proposal
-   ([`intake.md`](intake.md)).
+   ([`intake.md`](intake.md)). The plan's header lists every row its items take on one `Rows:` line,
+   which alone marks them held while the plan is open — no backlog state does — and each item's
+   landing deletes the rows its Rules takes (nono4u: `tools/workspace.sh land --mark`).
 2. `brief review`: codex round 1 over the brief (consistency, dependencies, scores, each item's
    rules and rows); the planner applies the findings (`plan-brief --round 2`); codex round 2
    rechecks only those ids. A High or Med still open after round 2 goes to the owner beside the

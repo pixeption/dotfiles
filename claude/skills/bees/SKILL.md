@@ -107,7 +107,7 @@ A round (a repo's `/autopilot`) plans and runs the repo's delegated work with no
    each verdict as the row's Rules — the rule it breaks, `feedback`, or `Q<n>` with a `review`
    DESIGN row in the question shape.
 2. **Select** the delegated rows (the repo's standing delegation) whose Rules names a rule or
-   `feedback`, held by no open plan, highest Severity first. None → step 5.
+   `feedback`, on no open plan's `Rows:` line, highest Severity first. None → step 5.
 3. **Plan** them as one plan (plan-lifecycle "Planning a plan"), a delegated plan, then run it
    through "Lifecycle" 5–8 to its green final gate and "Plan close".
 4. Back to 1.
