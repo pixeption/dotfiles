@@ -65,21 +65,20 @@ concurrent reviews never share a file.
 Two stages, each **one discovery round at `-e high`** and **at most one targeted recheck**
 (`--no-subagents`, scoped to the ids) — never a third round. The recheck resumes the discovery
 session, or runs `--fresh` with its out-file when that session is past the continue line, as a
-high-effort plan discovery round often is ("One session for the whole loop"):
+high-effort plan discovery round often is ("One session for the whole loop"). When either stage
+runs or is skipped is bees `reference/plan-lifecycle.md` "Planning a plan":
 
-- **Brief review** of the requirements, before the owner approves them (skipped when every
-  requirement is an owner-confirmed row in the owner's words, bees "Planning a plan"): the spec
-  only, never code, in four kinds — a requirement that is ambiguous, one that conflicts with
-  another or with a repo rule, a Check that cannot be proven, or something the owner stated left
-  uncovered.
-- **Plan review** of the expansion (bees `reference/review.md` "Once per unit"), skipped when the
-  plan has three items or fewer (GATE rows not counted). It checks coverage both ways — every
-  requirement has an item, every non-GATE item serves a requirement, else High — against the
-  coverage table and each item's Covers (`plan` skill "Expand: items from the requirements and the
-  code"); then each item's Tests proving its requirements' Checks, a duplicate or inadmissible test
-  flagged as hard as a missing one; Approach against the source and the repo rules; and scores and
-  splits — an item scored 8 or 13 without sub-items, or a sub-item over 5, is High (`plan` skill
-  "Scoring"). A legacy plan's expansion is checked against its approved brief fields instead.
+- **Brief review** of the requirements, before the owner approves them: the spec only, never code,
+  in four kinds — a requirement that is ambiguous, one that conflicts with another or with a repo
+  rule, a Check that cannot be proven, or something the owner stated left uncovered.
+- **Plan review** of the expansion (bees `reference/review.md` "Once per unit"). It checks coverage
+  both ways — every requirement has an item, every non-GATE item serves a requirement, else High —
+  against the coverage table and each item's Covers (`plan` skill "Expand: items from the
+  requirements and the code"); then each item's Tests proving its requirements' Checks, a duplicate
+  or inadmissible test flagged as hard as a missing one; Approach against the source and the repo
+  rules; and scores and splits — an item scored 8 or 13 without sub-items, or a sub-item over 5, is
+  High (`plan` skill "Scoring"). A legacy plan's expansion is checked against its approved brief
+  fields instead.
 
 A **Med** finding closed by pasting the reviewer's exact text is closed by inspection and needs no
 recheck; a **High**, or any fix that departs from the reviewer's text, gets the recheck, whose

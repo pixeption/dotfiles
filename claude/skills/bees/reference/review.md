@@ -17,7 +17,7 @@ When codex is unavailable (both channels down or a usage limit), the review is s
 
 | What | Review |
 |---|---|
-| Every expanded plan | one discovery round in plan-review mode, over all its items |
+| Every expanded plan, bar the skip in [`plan-lifecycle.md`](plan-lifecycle.md) "Planning a plan" | one discovery round in plan-review mode, over all its items |
 | Every item, a production diff of five lines or fewer included | one codex review of its landed commit, in the background (SKILL.md "Status and acceptance"); its findings become Fixes lines |
 | Every fix unit | fix → recheck before it lands (SKILL.md "Fixes"), skipped and logged only when codex is unavailable |
 
