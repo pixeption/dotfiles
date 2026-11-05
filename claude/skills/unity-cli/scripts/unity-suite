@@ -360,7 +360,7 @@ editor_binary() {
   version=$(sed -n 's/^m_EditorVersion: //p' "$PROJECT/ProjectSettings/ProjectVersion.txt")
   unity editors --installed --format json 2>/dev/null | python3 -c '
 import sys, json
-print(next((e["location"] + "/Contents/MacOS/Unity" for e in json.load(sys.stdin)["data"]
+print(next((e["location"] + "/Contents/MacOS/Unity" for e in json.load(sys.stdin)["data"]["items"]
             if e["version"] == sys.argv[1] and e.get("location")), ""))' "$version"
 }
 
