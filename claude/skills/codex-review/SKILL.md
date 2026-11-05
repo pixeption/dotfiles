@@ -67,23 +67,26 @@ Two stages, each **one discovery round at `-e high`** and **at most one targeted
 session, or runs `--fresh` with its out-file when that session is past the continue line, as a
 high-effort plan discovery round often is ("One session for the whole loop"):
 
-- **Brief review**, for every plan, before the owner approves the brief: it checks consistency,
-  dependencies and scores, and that each item names its rules and backlog rows; an item that
-  serves no rule is a High finding, rejected.
+- **Brief review** of the requirements, before the owner approves them (skipped when every
+  requirement is an owner-confirmed row in the owner's words, bees "Planning a plan"): the spec
+  only, never code, in four kinds — a requirement that is ambiguous, one that conflicts with
+  another or with a repo rule, a Check that cannot be proven, or something the owner stated left
+  uncovered.
 - **Plan review** of the expansion (bees `reference/review.md` "Once per unit"), skipped when the
-  plan has three items or fewer (GATE rows not counted). It checks scores first — an item scored 8
-  or 13 without sub-items, or a sub-item over 5, is a High finding (`plan` skill "Scoring") — then
-  the expansion against the owner-approved brief (`plan` skill "Item fields by stage"): each Outcome
-  and Right is proven by a Tests bullet, no bullet falls outside the brief, none contradicts a
-  Wrong, and Today and Approach match the source they name; an item that names no rule or serves
-  no rule is a High finding, rejected.
+  plan has three items or fewer (GATE rows not counted). It checks coverage both ways — every
+  requirement has an item, every non-GATE item serves a requirement, else High — against the
+  coverage table and each item's Covers (`plan` skill "Expand: items from the requirements and the
+  code"); then each item's Tests proving its requirements' Checks, a duplicate or inadmissible test
+  flagged as hard as a missing one; Approach against the source and the repo rules; and scores and
+  splits — an item scored 8 or 13 without sub-items, or a sub-item over 5, is High (`plan` skill
+  "Scoring"). A legacy plan's expansion is checked against its approved brief fields instead.
 
 A **Med** finding closed by pasting the reviewer's exact text is closed by inspection and needs no
 recheck; a **High**, or any fix that departs from the reviewer's text, gets the recheck, whose
 `Fixed` closes it. A High or Med still open after round 2: a brief's goes to the owner beside the
 brief; a plan's is ruled by the orchestrator and logged.
 
-The brief is frozen once approved: a plan-review finding against an Outcome, a Right or a Wrong is
+The requirements are frozen once approved: a plan-review finding that would change one is
 dispositioned "back to owner", never applied. A finding against the expansion alone is applied or
 dispositioned like any other.
 
@@ -136,8 +139,9 @@ Required correction: put those operations in the documented atomic ordering.
 - **Scope it** — one feature/section/diff at a time; "the whole artifact" means the feature and the
   context it composes over, never the entire repository.
 - **Check it against the rules**, for every bees review: read the repo's rule file for each area
-  the change touches (nono4u `docs/rules/<area>.md`), the areas being the prefixes of the item's
-  Rules IDs plus those of the files changed. A broken must rule is Critical or Major (High on a
+  the change touches (nono4u `docs/rules/<area>.md`), the areas being the prefixes of the repo rule
+  IDs the item's Covers cites (a legacy item's Rules; never an `R` or backlog ID) plus those of the
+  files changed. A broken must rule is Critical or Major (High on a
   plan); a prefer deviation without a written `Deviation: <rule ID> — <why>` reason is Minor (Low
   on a plan). Where the repo's workflow doc has a "Designer and playtester" section, check the
   journey-authoring restriction it states.

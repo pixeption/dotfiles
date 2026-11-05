@@ -3,7 +3,7 @@
 ## Specification
 <under bees, keep this block and drop the ad-hoc one:>
 Read your unit's section of <plan path> and follow it as written: start from the files and symbols
-its Today and Approach name, and run the `--filter` its Tests field names, narrowed to your piece
+its Approach names, and run the `--filter` its Tests field names, narrowed to your piece
 when this brief names one:
   sed -En '/^### <unit> ·/,/^#{1,3} /p' <plan path>
 <only when they apply, one line each:>
