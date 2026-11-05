@@ -149,6 +149,17 @@ or fewer, since the implementor reads the decision, not a second diagnosis:
 | **Score** | the item's points ("Scoring") |
 | **Done when** | the item's last line: its Tests pass and every named non-test acceptance check holds; an ordinary item's landed review is tracked separately in the status file and final gate, while a fix unit requires its clean recheck before landing (bees "Fixes") |
 
+**Test budget**, the one statement of it, since agents added too many tests: new persistent
+coverage meets the global CLAUDE.md "Tests" and the repo's test scope; at most one new test or case
+per requirement, each Tests bullet naming how it is proven, cheapest first — `existing <Class>`,
+`case in <Class>` (preferred), `new <Class>` with a one-line justification (an Integration one
+stating what a plain test cannot observe), or a command where no test fits. A requirement's Check
+combines kinds only when they observe different behaviour. The Tests field lists every planned
+addition: an implementor proposes an unlisted one in its report instead of adding it, and only the
+orchestrator amends the list or the one-test budget, logging the reason as `decision:`, for a
+concrete uncovered behaviour defect or a repo-required check — fix units included. Plan review
+flags a duplicate or inadmissible test as hard as a missing one.
+
 No field restates a requirement. Plan review (codex-review "Planning reviews under bees") checks
 coverage both ways, each item's Tests against its requirements' Checks, Approach against the source
 and the repo rules, and scores and splits.

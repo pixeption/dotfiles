@@ -46,9 +46,11 @@ session (codex-review "One session for the whole loop").
   otherwise missing coverage alone does not block. Anything else is Minor or Nit, a backlog row at
   most.
 - It checks the change against the rules: it reads `docs/rules/<area>.md` for each area the change
-  touches — the prefixes of the item's Rules IDs plus those of the files changed. A broken must
-  rule is Critical or Major; a prefer deviation without a written `Deviation: <rule ID> — <why>`
-  reason is Minor; an item or plan item that serves no rule is rejected (High at plan review).
+  touches — the prefixes of the repo rule IDs the item's Covers cites (a legacy item's Rules; never
+  an `R` or backlog ID) plus those of the files changed. A non-GATE item serving no requirement is
+  rejected (High at plan review; a legacy item: no rule; a batch item: no confirmed row), never one
+  only for lacking a repo rule. Tests follow the `plan` skill's "Test budget": an unlisted test is
+  a finding.
   Where `docs/workflow.md` has a "Designer and playtester" section, it checks the
   journey-authoring restriction stated there.
 - An Integration test (AssetDatabase, prefabs, scenes, rendering, Play Mode) that a plain test

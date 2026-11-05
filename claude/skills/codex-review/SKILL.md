@@ -141,8 +141,9 @@ Required correction: put those operations in the documented atomic ordering.
 - **Check it against the rules**, for every bees review: read the repo's rule file for each area
   the change touches (nono4u `docs/rules/<area>.md`), the areas being the prefixes of the repo rule
   IDs the item's Covers cites (a legacy item's Rules; never an `R` or backlog ID) plus those of the
-  files changed. A broken must rule is Critical or Major (High on a
-  plan); a prefer deviation without a written `Deviation: <rule ID> — <why>` reason is Minor (Low
+  files changed. A broken must rule or must requirement is Critical or Major (High on a
+  plan), and on a diff only these and a concrete defect block (bees `reference/review.md` "The
+  review"); a prefer deviation without a written `Deviation: <rule ID> — <why>` reason is Minor (Low
   on a plan). Where the repo's workflow doc has a "Designer and playtester" section, check the
   journey-authoring restriction it states.
 - **Ask for a findings list**: stable id (F1, F2, …, continuing across rounds); **severity** — High
