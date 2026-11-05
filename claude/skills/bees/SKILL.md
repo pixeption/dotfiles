@@ -108,9 +108,11 @@ A round (a repo's `/autopilot`) plans and runs the repo's delegated work with no
 1. **Sort**: brief the repo's designer `sort feedback` over every `unsorted` backlog row; write
    each verdict as the row's Rules — the rule it breaks, `feedback`, or `Q<n>` with a `review`
    DESIGN row in the question shape.
-2. **Select** the delegated rows (the repo's standing delegation) whose Rules names a rule or
-   `feedback`, on no open plan's `Rows:` line, from the delegation's highest priority tier that has one, in the delegation's order within
-   that tier, then highest Severity first. None → step 5.
+2. **Select** 15–20 delegated rows (the repo's standing delegation), or every one when fewer are
+   eligible, since a plan's fixed cost — planning, gate, close — pays off only across many items:
+   rows whose Rules names a rule or `feedback`, on no open plan's `Rows:` line, in the
+   delegation's priority order, then highest Severity first, filling from the next group or area
+   once one runs out. None → step 5.
 3. **Plan** them as one plan (plan-lifecycle "Planning a plan"), a delegated plan, then run it
    through "Lifecycle" 5–8 to its green final gate and "Plan close". A unit red three times
    **defers** instead of stopping the plan: write its progress (what landed, the red check and its
