@@ -179,11 +179,12 @@ the budget is spent (a `stop:` line). A sub-item
 integration, and brief the next sub-item into the same lane and branch; after the last, `land` the
 item with `--message` naming it and its sub-items.
 
-**The review**, once per item, by codex in the background, needs no lane: `git -C <repo> worktree
-add --detach <dir> <new>` (nono4u `~/code/workspaces/review-<ID>`, a skill a `~/.config`
-worktree), `codex-review -C <dir>` over `git show <new>` minus `docs/plans/<plan>.*` against the
-item's section ([`reference/review.md`](reference/review.md) to choose or brief a reviewer). Remove
-the worktree after; log `[<ID>] review: <new> <clean | findings <ids> → Fixes> (<file>)`.
+**The review**, once per item, by codex in the background, needs no lane: run
+`~/.claude/skills/bees/scripts/bees-review-worktree <repo> <new> codex-review -C {} …` (a skill's
+repo is its `~/.config`), which reviews `git show <new>` minus `docs/plans/<plan>.*` against the
+item's section over a detached worktree it removes however the review ends
+([`reference/review.md`](reference/review.md) to choose or brief a reviewer); log `[<ID>] review:
+<new> <clean | findings <ids> → Fixes> (<file>)`.
 
 Log lines, their kinds (`accept`, `review`, `gate`, `decision`, `default`, `stop`, `escape`,
 `handoff`) and the owner-event markers follow the `plan` skill "Log"; `tools/digest.sh` reads them

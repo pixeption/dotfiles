@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Run a command over a detached worktree of <repo> at <rev>, then remove the worktree however the
+# command ends, so an interrupted review leaves nothing behind.
+#
+#   bees-review-worktree <repo> <rev> <command> [args...]
+#
+# Each argument that is exactly {} is replaced by the worktree's path. The worktree lives in a fresh
+# mktemp -d dir, never under a lanes root, where a lane tool would list it as a broken lane.
+# Exits with the command's exit code.
+set -euo pipefail
+[ $# -ge 3 ] || { echo "usage: bees-review-worktree <repo> <rev> <command> [args...]" >&2; exit 2; }
+command -v git >/dev/null || { echo "bees-review-worktree: git not found; install git" >&2; exit 2; }
+repo=$1 rev=$2; shift 2
+dir=$(mktemp -d)
+cleanup() { git -C "$repo" worktree remove --force "$dir" 2>/dev/null || true; rm -rf "$dir"; git -C "$repo" worktree prune; }
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+git -C "$repo" worktree add --quiet --detach "$dir" "$rev"
+args=()
+for a in "$@"; do
+  if [ "$a" = "{}" ]; then args+=("$dir"); else args+=("$a"); fi
+done
+set +e
+"${args[@]}"
