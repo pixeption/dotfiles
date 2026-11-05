@@ -63,8 +63,11 @@ get kitty's env, not yours), and launches `claude --name <name> --settings
 '{"crossSessionInbound":"accept"}' "<message>"` with the message as one argv element, so newlines,
 quotes, `$` and backticks are safe. It prints `NAME=<name>` and `WINDOW=<id>`; capture both.
 
-If it fails a precondition (kitty remote control off, no `claude` binary), read
-[reference/manual-fallback.md](reference/manual-fallback.md) and follow it.
+The script retries kitty's remote-control probe itself, so exit 3 with `kitty @ ls failed` means
+kitty did not answer after four tries: run the script once more, and if it fails again give the user
+kitty's error and the message file — the manual fallback needs remote control too. Only when the
+`claude` binary is missing, read [reference/manual-fallback.md](reference/manual-fallback.md) and
+follow it.
 
 ## Report
 

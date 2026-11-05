@@ -1,6 +1,6 @@
 # Manual handoff (fallback)
 
-What `spawn-handoff.sh` automates, step by step — use it only when the script fails a precondition.
+What `spawn-handoff.sh` automates, step by step — use it only when the script cannot find the `claude` binary. It needs kitty remote control as much as the script does, so it cannot help when `kitty @` fails.
 
 1. **Compose the handoff message first**, before spawning anything, with the structure in SKILL.md's "Compose the message".
 

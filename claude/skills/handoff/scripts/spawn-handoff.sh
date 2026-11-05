@@ -66,8 +66,8 @@ case "$effort" in
 esac
 
 # Handoff text: from the file arg, else stdin.
-msgfile="$(mktemp -t handoff-msg.XXXXXX)"
-trap 'rm -f "$msgfile"' EXIT
+msgfile="$(mktemp -t handoff-msg.XXXXXX)"; errfile="$(mktemp -t handoff-err.XXXXXX)"
+trap 'rm -f "$msgfile" "$errfile"' EXIT
 if [ "$#" -ge 1 ] && [ -n "${1:-}" ]; then cat -- "$1" > "$msgfile"; else cat > "$msgfile"; fi
 [ -s "$msgfile" ] || { echo "handoff message is empty" >&2; exit 2; }
 
@@ -98,8 +98,16 @@ if [ "$dry" -eq 1 ]; then
   exit 0
 fi
 
-# kitty remote control must be live (allow_remote_control + a listen socket).
-kitty @ ls >/dev/null 2>&1 || { echo "kitty remote control is off; enable allow_remote_control + a listen socket in kitty.conf" >&2; exit 3; }
+# kitty remote control must answer. A failed probe is often transient (a slow reply), so retry it with
+# backoff and report kitty's own error. Only the idempotent probe retries: a launch whose reply is lost
+# may still have opened the tab, and a retry would spawn a second session.
+tries=0
+until kitty @ ls >/dev/null 2>"$errfile"; do
+  tries=$((tries + 1))
+  [ "$tries" -lt 4 ] || { echo "kitty @ ls failed $tries times: $(cat "$errfile")" >&2
+    echo "if this persists, check allow_remote_control + listen_on in kitty.conf" >&2; exit 3; }
+  sleep $((2 ** tries))
+done
 
 # The message is expanded here by THIS shell into a single argv element, so kitty
 # never tokenizes it — newlines/quotes/$/backticks in the handoff are all safe. The
