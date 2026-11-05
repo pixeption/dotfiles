@@ -51,7 +51,8 @@ session's first codex review, or "Plan close" at the green final gate.
 6. **A unit stops after three reds**: a unit (item, sub-item or fix unit) whose acceptance or a gate
    is red on the same check three times, or a plan past the budget in its status Rules, stops — a
    `Blocked` line and a `stop:` log line with the reason, reported, never rebriefed — since a fourth
-   try costs more than the owner's look. A plan with no budget has only the three-failure cap.
+   try costs more than the owner's look; in a round it defers instead ("Round"). A plan with no
+   budget has only the three-failure cap.
 
 ## Routing
 
@@ -108,12 +109,17 @@ A round (a repo's `/autopilot`) plans and runs the repo's delegated work with no
    each verdict as the row's Rules — the rule it breaks, `feedback`, or `Q<n>` with a `review`
    DESIGN row in the question shape.
 2. **Select** the delegated rows (the repo's standing delegation) whose Rules names a rule or
-   `feedback`, on no open plan's `Rows:` line, highest Severity first. None → step 5.
+   `feedback`, on no open plan's `Rows:` line, from the delegation's highest priority tier that has one, in the delegation's order within
+   that tier, then highest Severity first. None → step 5.
 3. **Plan** them as one plan (plan-lifecycle "Planning a plan"), a delegated plan, then run it
-   through "Lifecycle" 5–8 to its green final gate and "Plan close".
+   through "Lifecycle" 5–8 to its green final gate and "Plan close". A unit red three times
+   **defers** instead of stopping the plan: write its progress (what landed, the red check and its
+   last output, its lane branch) into its backlog row's Description, set the row's State
+   `deferred`, revert its landed commits, drop it and every item depending on it from the plan's
+   `Rows:` and gates, log `defer: <item> — <reason>`, and carry on.
 4. Back to 1.
 5. **Stop** when nothing is eligible, at the Claude usage limit (no new unit; in-flight units land),
-   or when a plan stops on three reds; then print `tools/digest.sh --since <round start date>`.
+   or when a plan stops past its budget; then print `tools/digest.sh --since <round start date>`.
 
 A round never schedules or polls itself; anything costly to undo parks as in "Setup".
 
