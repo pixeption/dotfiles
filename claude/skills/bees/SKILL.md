@@ -114,9 +114,12 @@ A round (a repo's `/autopilot`) plans and runs the repo's delegated work with no
 3. **Plan** them as one plan (plan-lifecycle "Planning a plan"), a delegated plan, then run it
    through "Lifecycle" 5–8 to its green final gate and "Plan close". A unit red three times
    **defers** instead of stopping the plan: write its progress (what landed, the red check and its
-   last output, its lane branch) into its backlog row's Description, set the row's State
-   `deferred`, revert its landed commits, drop it and every item depending on it from the plan's
-   `Rows:` and gates, log `defer: <item> — <reason>`, and carry on.
+   last output) into its backlog row's Description, set the row's State `deferred`, revert its
+   landed commits, drop it and every item depending on it from the plan's `Rows:` and gates, log
+   `defer: <item> — <reason>`, and carry on. A dropped unit with unlanded work **shelves** its
+   lane: save the lane branch as `keep/<item>`, name that branch in the row, and park the lane
+   (nono4u `workspaces` skill "Park a lane"), since an unparked lane holds its task branch and
+   cannot be reused.
 4. Back to 1.
 5. **Stop** when nothing is eligible, at the Claude usage limit (no new unit; in-flight units land),
    or when a plan stops past its budget; then print `tools/digest.sh --since <round start date>`.

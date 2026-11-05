@@ -86,8 +86,8 @@ unless new evidence changes the question; otherwise, in order:
      and the log line `- <date> [<ID>] default: <plain sentence> — Q<n>`; the unit continues on the
      default.
    - **no rule, costly to undo**, or `Cannot decide`: an `owner:` line ending `blocks <ID>`, and
-     `- <ID> · waits on Q<n>` under `## Blocked`; the lane is released or handed to the next ready
-     item, and other work continues.
+     `- <ID> · waits on Q<n>` under `## Blocked`; the lane is shelved (SKILL.md "Round"), the
+     Blocked line naming its keep branch, and other work continues.
 
 An advisor decides only within the approved brief and the owner's rules; a question needing either
 changed comes back `Cannot decide`. Log each answer `- <date> [<ID>] decision: <answer> (<report>)`, then re-brief per "Continue or spawn" with the STOP report and
