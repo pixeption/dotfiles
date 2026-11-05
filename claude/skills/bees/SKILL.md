@@ -84,8 +84,9 @@ its item's filter, the full suites only a GATE row; a bug caught a level later i
 ## Lifecycle
 
 ```text
-- [ ] 1–4. Plan it (plan-lifecycle "Planning a plan"): brief draft → brief review → owner
-         approves (a delegated plan skips it) → expand → plan review → `ready`.
+- [ ] 1–4. Plan it (plan-lifecycle "Planning a plan"): requirements brief → brief review
+         (skipped when every requirement is a confirmed row in the owner's words) → owner
+         approves (a delegated plan skips it) → expand into items → plan review → `ready`.
 - [ ] 5. Run: score and route ("Routing"); roster resources → slots → order; delegate, continue
          or spawn (reference/briefs.md "Continue or spawn").
 - [ ] 6. Each hand-back: evaluate, land, reuse its lane, start its review ("Status and
@@ -148,7 +149,7 @@ line whose work is done is deleted, never struck or marked ✅, because the chec
 `<ID> after <IDs>`; a note for a later unit's brief goes into that unit's plan section. **Accepting** takes the hand-back's own count
 ("Rules", evidence) for its whole filter, every fail-before and its Done when. Then
 `tools/workspace.sh land <lane> --plan <plan> --log <log> --with <plan>.status.md --mark '<ID>=✅
-<count>'` (`workspaces` "Integrate a lane"), log `[<ID>] accept: <sentence> — <count> green, <filter>, landed <new>, rules <IDs>`, write
+<count>'` (`workspaces` "Integrate a lane"), log `[<ID>] accept: <sentence> — <count> green, <filter>, landed <new>, covers <IDs>`, write
 `<ID> · landed <new> · review <out-file>` in Now until its `review:` line is logged, and `reuse` the lane at once.
 A plan whose status Rules set a token or point budget updates its Resources `Budget:` line at each hand-back — the new
 `.usage` totals and report `Cost:` figures, each counted once by name — and starts no new unit once
@@ -184,7 +185,9 @@ hands back, codex `--kind recheck` on `git diff <base>..HEAD` until every id is 
 … --message 'fix(<scope>): <item> <ids> — <summary>'`, no `--mark`; a rebase conflict returns to
 the implementor to resolve, rerun the item's filter and recheck the resolution diff before
 retrying land; no review after landing. Log each recheck `[<item>-fix<n>] review: <sha> recheck
-<APPROVE | ids open> (<file>)`.
+<APPROVE | ids open> (<file>)`. A finding closed by evidence or a reasoned disposition, changing
+nothing in the reviewed artifact, is no fix unit and gets no recheck, since there is no delta to
+check: delete its line and log `[<item>] decision: <id> closed — <the evidence or reason>`.
 
 An implementation-time blocker of approved acceptance stays in its current unit: record it as
 `Fixes: <blocker and correction>` and return it to that unit's implementor with its existing test

@@ -26,32 +26,41 @@ fixes, never a round 3.
    words → a `Q<n>` owner question, Rules = `Q<n>` until answered, plus a journey entry when only
    play can confirm it. A row is never added to a
    plan already past `ready`, so the running plan is not disturbed; the next plan picks it up.
-1. `brief draft`: a planner drafts the brief (`--kind plan-brief`, `--work <plan>.work`) for the
-   plan the owner named or a round selected: usage, architecture note, and Outcome, Right, Wrong and Rules per item
-   (`plan` skill "Item fields by stage"). Every item but a GATE row is drawn from the backlog: its
-   Rules names the eligible rows it takes — rows whose Rules cell names a rule or `feedback`, never `none`,
-   `unsorted` or `Q<n>` — and their rule IDs. An item with no eligible row is invented work: the planner drops
-   it before brief review, or turns the gap behind it into an intake proposal
-   ([`intake.md`](intake.md)). The plan's header lists every row its items take on one `Rows:` line,
-   which alone marks them held while the plan is open — no backlog state does — and each item's
-   landing deletes the rows its Rules takes (nono4u: `tools/workspace.sh land --mark`).
-2. `brief review`: codex round 1 over the brief (consistency, dependencies, scores, each item's
-   rules and rows); the planner applies the findings (`plan-brief --round 2`); codex round 2
-   rechecks only those ids. A High or Med still open after round 2 goes to the owner beside the
+1. `brief draft`: a planner drafts the requirements (`--kind plan-brief`, `--work <plan>.work`)
+   for the plan the owner named or a round selected (`plan` skill "The brief: requirements"). Each
+   requirement states an owner want: the owner's words, or an eligible backlog row's — one whose
+   Rules cell names a rule or `feedback`, never `none`, `unsorted` or `Q<n>`. A want no owner word
+   or eligible row backs is invented work: the planner drops it, or turns the gap behind it into an
+   intake proposal ([`intake.md`](intake.md)). The plan's header lists every row it takes on one
+   `Rows:` line, which alone marks them held while the plan is open — no backlog state does — and
+   each item's landing deletes the rows its Covers takes (nono4u: `tools/workspace.sh land --mark`).
+2. `brief review`: codex round 1 over the requirements, for the spec only (codex-review "Planning
+   reviews under bees"); the planner applies the findings (`plan-brief --round 2`); codex round 2
+   rechecks only those ids. **Skipped** when every requirement is a backlog row the owner already
+   confirmed, in the owner's own words — not an agent's row confirmed by delegation — logged
+   `decision: brief review skipped, every requirement is an owner-confirmed row`, since such a spec
+   was already the owner's. A High or Med still open after round 2 goes to the owner beside the
    brief. Then a Blocked `owner: approve the brief` line; the owner's approval writes
-   `**Brief approved:**`, and the brief is frozen. A delegated plan (SKILL.md "Round") skips the
-   owner: `**Brief approved:** delegated` once round 2 leaves no High or Med open, else the
-   orchestrator rules them and logs `decision:`.
-3. `expand`: once per plan, over all its items (`--kind plan-expand`): Today, Approach, Tests,
-   Score (an 8 or 13 broken into sub-items ≤ 5), Done when — once the work it builds on has landed, so
-   they are read from the tree the items will change.
+   `**Brief approved:**`, and the requirements are frozen. A delegated plan (SKILL.md "Round")
+   skips the owner: `**Brief approved:** delegated` once round 2, if any, leaves no High or Med
+   open, else the orchestrator rules them and logs `decision:`.
+3. `expand`: once per plan (`--kind plan-expand`), once the work it builds on has landed: the
+   planner creates the items from the requirements and the tree they will change — Covers,
+   Approach, Tests, Score (an 8 or 13 broken into sub-items ≤ 5), Done when — and the coverage
+   table (`plan` skill "Expand: items from the requirements and the code"). A legacy plan (`plan`
+   skill "Other plan formats") expands its approved items in place instead.
 4. `plan review`: skipped when the plan has three items or fewer (GATE rows not counted).
-   Otherwise codex round 1 (`codex-review` "Planning reviews under bees"), checking the Tests against
-   the brief; the orchestrator applies findings to the expansion or dispositions them; round 2
+   Otherwise codex round 1 (`codex-review` "Planning reviews under bees"): coverage both ways,
+   Tests against the requirements' Checks, Approach against the source and the repo rules, scores
+   and splits; the orchestrator applies findings to the expansion or dispositions them; round 2
    rechecks those ids; a High or Med still open after it is ruled by the orchestrator and logged
    `decision:`. Then `ready`.
 
-An approved brief is never edited: a finding against it is an `owner:` line with a proposed edit.
+**The owner shapes the what, never the how**: for a non-delegated plan the brief is the only
+planning artifact the owner approves, and a delegated plan keeps delegated approval; expansion and
+its routine decisions need no owner. Approved requirements are never edited: a change forced by
+infeasibility or a repo-rule conflict goes to the owner as an `owner:` line with a proposed edit.
+Owner-reserved decisions (SKILL.md "Setup", the repo's rules) stay the owner's.
 
 ## Choose the mode
 
@@ -109,8 +118,9 @@ Once, at a green final gate, by the orchestrator holding the plan, after the gat
 handed back and exited:
 
 0. Run the alignment audit: drift shows across landings, not in one review. Codex reads, over a
-   read-only worktree of the gate's SHA, `docs/rules/<area>.md` for the areas the plan's Rules
-   fields name, the landed commits (`git log --grep` of each item ID) and the log's
+   read-only worktree of the gate's SHA, the plan's Requirements and `docs/rules/<area>.md` for
+   the areas its items' Covers cite (a legacy plan: its Rules fields), the landed commits
+   (`git log --grep` of each item ID) and the log's
    `Deviation:`/`default:` lines, by the verbatim prompt
    `~/.claude/skills/codex-review/templates/alignment-audit-prompt.txt`: `codex-round review -e
    high -u AUDIT -o <plan>.work/review-AUDIT-r1.txt`, one discovery round, no recheck. When codex

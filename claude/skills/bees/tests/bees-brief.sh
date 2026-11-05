@@ -112,7 +112,7 @@ expect_pause impl "$b"
 has "impl rules stop only to the advisors" "$b" "report \`Outcome: Needs decision\` (\`Blocked\` after two attempts)" 1
 has "impl return vocabulary has no replan" "$b" "<done|blocked|handoff|needs-decision>" 2
 has "impl brief has no Sizing field" "$b" "Sizing" 0
-has "impl brief derives start and filter from the section" "$b" "start from the files and symbols its Today and Approach name" 1
+has "impl brief derives start and filter from the section" "$b" "start from the files and symbols its Approach names" 1
 has "impl brief carries no Start at" "$b" "Start at" 0
 has "impl brief carries no Test filter" "$b" "Test filter" 0
 if printf 'Piece: U-01 — this piece only\nConflicts: X belongs to another unit\n' | "$SCRIPT" --plan "$PLAN" --units U-01 --kind impl --round 96 >/dev/null; then ok "piece and conflicts alone build a brief"; else bad "piece and conflicts brief failed"; fi
@@ -133,10 +133,10 @@ EXPAND_BLOCK="Expand (\`plan\` skill"
 b=$(brief --plan "$PLAN" --units U-01 --kind plan-expand)
 expect_rules "plan-expand gets the four hygiene rules" "$b" 1 1 1 1
 has "plan-expand carries the expand block" "$b" "$EXPAND_BLOCK" 1
-has "plan-expand keeps the brief read-only" "$b" "The brief is read-only" 1
+has "plan-expand keeps the requirements read-only" "$b" "The requirements are read-only" 1
 expect_pause plan-expand "$b"
 has "plan-expand pause returns the rest as to expand" "$b" "then return the items done and the rest under \`To expand\`" 1
-has "plan-expand asks for Today, Approach and Tests" "$b" "Append below the brief fields: Today" 1
+has "plan-expand asks for Covers, Approach and Tests" "$b" "has Covers (its R IDs" 1
 has "plan-expand bans report pointers" "$b" "never \"detail in report-…\"" 1
 has "plan-expand gives one judged score" "$b" "one judged score for how" 1
 has "plan-expand breaks an 8 or 13 into sub-items" "$b" "13 keeps its score and is broken here into sub-items scored 5 or less" 1
@@ -149,8 +149,7 @@ has "plan-expand brief carries no brief block" "$b" "$BRIEF_BLOCK" 0
 b=$(brief --plan "$PLAN" --units U-02 --kind plan-brief)
 expect_rules "plan-brief gets the four hygiene rules" "$b" 1 1 1 1
 has "plan-brief carries the brief block" "$b" "$BRIEF_BLOCK" 1
-has "plan-brief names the brief fields" "$b" "with Outcome (what the result looks like" 1
-has "plan-brief asks for usage and architecture" "$b" "architecture note of a few lines" 1
+has "plan-brief asks for the requirements table" "$b" "write the plan's \`## Requirements\`" 1
 has "plan-brief carries no expand block" "$b" "$EXPAND_BLOCK" 0
 has "plan-brief brief points at the unit section" "$b" "sed -En '/^### U-02 ·" 1
 expect_pause plan-brief "$b"
@@ -179,6 +178,29 @@ for kind in plan-brief plan-expand impl; do
   else
     bad "$kind missing section: [$out]"
   fi
+done
+REQ_PLAN="$TMP/req-plan.md"
+printf '# Plan\n\n## Requirements\n\n| ID | | Requirement | Why | Check |\n|---|---|---|---|---|\n| R1 | must | REQ-BODY | why | test |\n\n## Items\n\n### S-01 · item\n\n**Covers:** R1\n' > "$REQ_PLAN"
+REQ_POINTER="sed -En '/^## Requirements/,/^## /p'"
+b=$(brief --plan "$REQ_PLAN" --units EXPAND --kind plan-expand)
+has "expansion from a requirements-only plan points at the Requirements" "$b" "$REQ_POINTER" 1
+has "expansion from a requirements-only plan creates the items" "$b" "create the items of" 1
+has "expansion copies no requirement" "$b" "REQ-BODY" 0
+for kind in impl review; do
+  b=$(brief --plan "$REQ_PLAN" --units S-01 --kind $kind)
+  has "$kind on a requirements plan points at the Requirements" "$b" "$REQ_POINTER" 1
+  has "$kind on a requirements plan takes its Covers as acceptance" "$b" "the requirements its Covers names" 1
+done
+if out=$(echo x | "$SCRIPT" --plan "$REQ_PLAN" --units S-09 --kind impl --round 99 2>&1); then bad "impl on a requirements plan accepted a missing item"
+elif [[ "$out" == *"section for S-09"* ]]; then ok "impl on a requirements plan rejects a missing item"; else bad "requirements plan missing item: [$out]"; fi
+BATCH_PLAN="$TMP/batch-plan.md"
+printf '# Batch\n\n### B-01 · fix\n\n**Covers:** GAME-01 · BUG-001\n> BUG-001 · quoted row\n' > "$BATCH_PLAN"
+for fixture in "$PLAN:U-04" "$BATCH_PLAN:B-01"; do
+  for kind in impl review; do
+    b=$(brief --plan "${fixture%:*}" --units "${fixture#*:}" --kind $kind)
+    has "$kind on $(basename "${fixture%:*}") needs no Requirements section" "$b" "$REQ_POINTER" 0
+    has "$kind on $(basename "${fixture%:*}") reads its section's own acceptance" "$b" "the section's own fields" 1
+  done
 done
 AUDIT_IN=$'Audit: ~/.claude/skills/codex-review/templates/alignment-audit-prompt.txt\nTarget: 0123abcd, rules docs/rules/process.md, commits U-01 U-02, log /r/plan.log.md'
 b=$(IN="$AUDIT_IN" brief --work "$W" --units AUDIT --kind review)

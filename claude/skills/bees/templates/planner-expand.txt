@@ -1,14 +1,18 @@
-Expand (`plan` skill "Item fields by stage"; copy `cat ~/.claude/skills/plan/templates/item-expand.md`):
-once per plan, over all the plan's items (named above), from their approved brief. The brief is
-read-only: a finding that would change an Outcome or an exclusion (a Wrong, or what is out of scope)
-goes under `Back to owner` with the reason and a proposed edit, never edited, because the approved
-brief is the owner's; settle every other question yourself. Append below the brief fields: Today
-(what the code does now and why it falls short, by file and symbol; for a bug, the symptom and its
-evidence), Approach (the decided mechanism and where it goes, the invariants and traps it must not
-break, and the guidance sections that apply, by heading), Tests (the `plan` skill's
-field, existing coverage first, none contradicting a Wrong), Score (one judged score for how hard and how big, the `plan` skill's
-"Scoring"), and a Done when. Write everything the implementor needs into the item, never "detail in
-report-…", because the implementor would reread what you already read. An item you would score 8 or
-13 keeps its score and is broken here into sub-items scored 5 or less, `<ID>.1`, `<ID>.2` …, each
-with its own indented row and `####` section, because no 8 or 13 reaches execution as one unit. An item whose Approach cannot be settled from the
-code becomes a diagnosis.
+Expand (`plan` skill "Expand: items from the requirements and the code"; copy `cat ~/.claude/skills/plan/templates/item-expand.md`):
+once per plan, from its approved Requirements and the code they change, create the items: one item
+may cover several requirements and one requirement may span several items, as the code decides. Each
+item, in about 150 words or fewer, has Covers (its R IDs, the repo rules it touches, ` · ` and the
+backlog rows it takes), Approach (when you found the cause, the fix: "change X at Y, keep Z"; a
+bug's symptom in one line; the invariants it must not break; the guidance sections that apply, by
+heading), Tests (the `plan` skill's field, within its "Test budget"), Score (one judged score for how hard and how big, the `plan`
+skill's "Scoring") and a Done when; restate no requirement. Then the coverage table, R → items,
+every R covered and every non-GATE item serving one. The requirements are read-only: a finding
+forced by infeasibility or a repo-rule conflict goes under `Back to owner` with the reason and a
+proposed edit, because the approved requirements are the owner's; settle every other question
+yourself. Write everything the implementor needs into the item, never "detail in report-…",
+because the implementor would reread what you already read. An item you would score 8 or 13 keeps
+its score and is broken here into sub-items scored 5 or less, `<ID>.1`, `<ID>.2` …, each with its
+own indented row and `####` section, because no 8 or 13 reaches execution as one unit. An item
+whose Approach cannot be settled from the code becomes a diagnosis. A legacy plan (`plan` skill
+"Other plan formats") keeps its approved brief fields: expand only the named items, appending Today,
+Approach, Tests, Score and Done when below them.

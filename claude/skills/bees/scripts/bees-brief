@@ -21,9 +21,12 @@ filter) or Gate: (the gate evidence, tested SHA and failing checks; the repair's
 filter). A gate repair of unknown cause is a codex diagnosis first
 (--kind advise); its recheck names the same gate evidence.
 --kind advise asks an advisor a question meant for the owner: advisor rules, no return contract.
---kind plan-brief drafts the plan's brief (usage, architecture, and Outcome, Right, Wrong per item)
-(plan-brief needs no plan file); --kind plan-expand expands all of one plan's items under the P-03 budget. Both are the read-only
-planner: its standing rules plus the stage's block from templates/planner-<stage>.txt.
+--kind plan-brief drafts the plan's requirements (plan-brief needs no plan file); --kind plan-expand
+creates a plan's items from its Requirements section, needing no item section for --units, or expands
+a legacy plan's named items. Both are the read-only planner: its standing rules plus the stage's
+block from templates/planner-<stage>.txt.
+A plan with a Requirements section points every unit at it beside the unit's section, never copying
+it; a legacy or batch plan's section carries its own acceptance.
 Exit 1 on a missing template, an existing brief or report (rounds are never overwritten, and two
 concurrent reviews never share a report), an unfilled placeholder in an include, a --set that
 fills nothing, --plan for fix or recheck, or a fix brief missing a label.
@@ -53,7 +56,7 @@ def read(path):
 
 SPEC = {
     "implementor": "Spec: read each unit's section in {plan} and follow it as written: start "
-                   "from the files and symbols its Today and Approach name, and run the `--filter` its "
+                   "from the files and symbols its Approach names, and run the `--filter` its "
                    "Tests field names, narrowed to your piece's classes when this brief names a piece; "
                    "its acceptance holds unless this brief overrides it:",
     "reviewer": "Spec: each unit's section in {plan} is the acceptance the diff is reviewed against:",
@@ -61,11 +64,29 @@ SPEC = {
     "plan-brief": "Draft: each unit's section in {plan} is the row or item you draft the brief for, read-only:",
     "plan-expand": "Expand: each unit's section in {plan} is an item you expand, read-only:",
 }
+REQUIREMENTS = re.compile(r"^## Requirements\s*$", re.M)
+ACCEPTANCE = {
+    True: "Acceptance: the requirements its Covers names, in the plan's Requirements section, read-only:",
+    False: "Acceptance: the section's own fields — a legacy item's Outcome, Right, Wrong and Rules, "
+           "a batch item's quoted backlog row.",
+}
+CREATE = "Expand: create the items of {plan} from its Requirements section and the code, read-only:"
 
 
-def spec_lines(plan, units, role, kind):
-    return [SPEC.get(kind, SPEC.get(role)).format(plan=plan)] + \
-           [line for u in units for line in section_lines(u, shlex.quote(str(plan)))]
+def requirements_pointer(plan):
+    return f"  sed -En '/^## Requirements/,/^## /p' {plan}"
+
+
+def spec_lines(plan, units, role, kind, has_requirements):
+    quoted = shlex.quote(str(plan))
+    if kind == "plan-expand" and has_requirements:
+        return [CREATE.format(plan=plan), requirements_pointer(quoted)]
+    lines = [SPEC.get(kind, SPEC.get(role)).format(plan=plan)] + \
+            [line for u in units for line in section_lines(u, quoted)]
+    if role in ("implementor", "reviewer"):
+        lines.append(ACCEPTANCE[has_requirements])
+        lines += [requirements_pointer(quoted)] if has_requirements else []
+    return lines
 
 
 def section_lines(unit, plan):
@@ -120,9 +141,12 @@ if a.round < 1:
     fail("--round starts at 1")
 if a.plan and a.kind in WORK_ONLY:
     fail(f"--kind {a.kind} takes --work <plan>.work, not --plan: a fix unit has no plan section")
+has_requirements = False
 if a.plan and a.kind != "run":
     plan_text = read(a.plan)
-    missing = [u for u in units if not re.search(rf"^{'#' * (3 + u.count('.'))} {re.escape(u)} · ", plan_text, re.M)]
+    has_requirements = bool(REQUIREMENTS.search(plan_text))
+    creates = a.kind == "plan-expand" and has_requirements
+    missing = [] if creates else [u for u in units if not re.search(rf"^{'#' * (3 + u.count('.'))} {re.escape(u)} · ", plan_text, re.M)]
     if missing:
         fail(f"{a.plan}: no '### <ID> · ' section for {', '.join(missing)} (one more '#' per sub-item level)")
 role = ROLE[a.kind]
@@ -147,7 +171,7 @@ used = set()
 bees = "" if role == "advisor" else " — your BEES line has one entry per unit, in this order"
 parts = [body, f"Units: {', '.join(units)}{bees}."]
 if a.plan and a.kind != "run":
-    parts.append("\n".join(spec_lines(a.plan.resolve(), units, role, a.kind)))
+    parts.append("\n".join(spec_lines(a.plan.resolve(), units, role, a.kind, has_requirements)))
 for inc in a.include:
     text = fill(read(inc), values, used)
     left = sorted(set(PLACEHOLDER.findall(text)))

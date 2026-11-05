@@ -21,7 +21,8 @@ When codex is unavailable (both channels down or a usage limit), the review is s
 | Every item, a production diff of five lines or fewer included | one codex review of its landed commit, in the background (SKILL.md "Status and acceptance"); its findings become Fixes lines |
 | Every fix unit | fix → recheck before it lands (SKILL.md "Fixes"), skipped and logged only when codex is unavailable |
 
-Code reviews check the change against the item's brief and Tests. The reviewed SHA is the landed
+Code reviews check the change against the item's section, the requirements its Covers names and
+its Tests (a legacy item: its brief fields; a batch item: its quoted row). The reviewed SHA is the landed
 SHA, and its verdict is the item's `review:` log line. Recheck 1 of a fix unit starts a fresh
 session pointed at the review file; every later recheck of that fix unit resumes the previous round's
 session (codex-review "One session for the whole loop").
@@ -35,9 +36,15 @@ session (codex-review "One session for the whole loop").
   states the commit reviewed; never while another agent edits the same domain. Input: changed files, surrounding code, acceptance criteria,
   related tests.
 - Findings are one line each with a stable id (`MAJ-02 — sentence — file:line`), severity
-  **Critical / Major / Minor / Nit**; only Critical/Major block, and each carries its **fix as
-  exact code or text**, so the implementor applies rather than reinterprets. A clean review is
-  valid.
+  **Critical / Major / Minor / Nit**; each Critical/Major carries its **fix as exact code or
+  text**, so the implementor applies rather than reinterprets. A clean review is valid.
+- **Only three things block** (Critical or Major): a violated must requirement, a violated must
+  repo rule, or a concrete defect, since review cycles spent on findings that change nothing a
+  player sees are the cost this bounds. A prefer deviation is allowed with a written
+  `Deviation: <ID> — <why>`; a missing reason is Minor. A missing test is Major only when a must
+  requirement's Check would go unproven or a must repo rule's required test coverage is absent;
+  otherwise missing coverage alone does not block. Anything else is Minor or Nit, a backlog row at
+  most.
 - It checks the change against the rules: it reads `docs/rules/<area>.md` for each area the change
   touches — the prefixes of the item's Rules IDs plus those of the files changed. A broken must
   rule is Critical or Major; a prefer deviation without a written `Deviation: <rule ID> — <why>`
@@ -55,7 +62,9 @@ session (codex-review "One session for the whole loop").
 A recheck is **targeted**: the brief carries the fix commit range; the reviewer verifies the listed
 findings from that diff and its stored rationale, reviews the delta and its dependencies for what
 the fix introduced or exposed, and re-reads nothing else. It returns `Fixed / Partial / Open /
-Regressed` id lists plus new findings continuing the id sequence. No sub-agent but a scout in a
+Regressed` id lists plus new findings continuing the id sequence. A finding closed by evidence or
+a reasoned disposition, with no change to the reviewed artifact, gets no recheck (SKILL.md "Fixes");
+a changed artifact — code, prose, prompts or configuration — gets this targeted recheck. No sub-agent but a scout in a
 recheck; a codex recheck runs `codex-round review --no-subagents`.
 
 Under bees, an ordinary item gets one landed-commit discovery review; its findings become Fixes. A

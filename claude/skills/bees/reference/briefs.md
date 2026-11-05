@@ -23,7 +23,10 @@ The lane is `reuse`d before dispatch because the bee only claims it.
 - `--kind plan-brief` and `--kind plan-expand` are the read-only planner at the `plan` skill's
   `brief draft` and `expand` stages ("Item fields by stage"), each adding its stage block
   (`templates/planner-brief.txt`, `templates/planner-expand.txt`), so one block owns each stage.
-- A `--plan` unit without a `### <ID> · ` section fails the run, so every pointer resolves.
+- A `--plan` unit without a `### <ID> · ` section fails the run, so every pointer resolves —
+  except `--kind plan-expand` on a plan with a `## Requirements` section, which creates the items.
+  A plan with Requirements also points implementation and review at that section beside the item's,
+  never copying it.
 - A run (a gate's suites, a baseline) is `--kind run --units GATE-<n>`, stdin naming the slot, target SHA
   and commands, carrying codex-implementor's `templates/run-contract.md` and no plan section.
 - `--kind fix` and `--kind recheck` take `--work <plan>.work`, since a fix unit has no section. A
