@@ -6,7 +6,7 @@ UNITY_LAUNCH_LOCK=${UNITY_LAUNCH_LOCK:-$HOME/.unity/launch.lock}
 
 # Times out after 10 min by default: a holder keeps it only through a launch.
 _launch_flock() {
-  python3 -c 'import fcntl, signal, sys; signal.alarm(int(sys.argv[2])); fcntl.flock(8, getattr(fcntl, sys.argv[1]))' \
+  python3 -c 'import fcntl, signal, sys; signal.signal(signal.SIGALRM, signal.SIG_DFL); signal.alarm(int(sys.argv[2])); fcntl.flock(8, getattr(fcntl, sys.argv[1]))' \
     "$1" "${UNITY_LAUNCH_LOCK_WAIT:-600}" 2>/dev/null
 }
 
