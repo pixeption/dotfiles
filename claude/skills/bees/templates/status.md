@@ -9,7 +9,7 @@ Stage: <brief draft | brief review | expand | plan review | ready | run | close>
 - <ID> after <IDs>
 
 ## Questions
-- owner: Q<n> · <decision> — A: <option> (<cost>) · B: <option> (<cost>) — default A — rule <area> <new|ID>: "<exact wording>" — <blocks <ID> | default taken in <ID>>
+- owner: Q<n> · <decision> — A: <option> (<cost>) · B: <option> (<cost>) — default A[ — rule <area> <new|ID>: "<exact wording>"] — <blocks <ID> | default taken in <ID>>
 
 ## Blocked
 - <ID> · waits on Q<n>

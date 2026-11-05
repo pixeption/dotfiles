@@ -95,9 +95,9 @@ the decision. A unit blocked again after an advised way through gets an `owner:`
 
 **Question shape**, the one form of every owner question (copied into `templates/status.md`):
 
-`- owner: Q<n> · <decision> — A: <option> (<cost>) · B: <option> (<cost>) — default A — rule <area> <new|ID>: "<exact wording>" — <blocks <ID> | default taken in <ID>>`
+`- owner: Q<n> · <decision> — A: <option> (<cost>) · B: <option> (<cost>) — default A[ — rule <area> <new|ID>: "<exact wording>"] — <blocks <ID> | default taken in <ID>>`
 
-With an active plan, `Q<n>` is the status file's next free number. Before asking, search `docs/rules/`, the open `Q`
+The rule part appears only when the answer should bind later work; a do-it-or-drop-it question has none, since a row needs no rule to run. With an active plan, `Q<n>` is the status file's next free number. Before asking, search `docs/rules/`, the open `Q`
 lines and the backlog's DESIGN rows: a matching answer is reused, a matching open question is
 referenced, never asked again. Without an active plan the question becomes a backlog DESIGN row,
 state `review`, its Description in this shape (`intake.md`).
