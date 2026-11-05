@@ -30,13 +30,14 @@ Right under the title:
 `Method` only when something was actually verified. Stage lives only in `<plan>.status.md` (bees
 "Status and acceptance"). `Brief approved` appears once the owner approves the brief and never
 changes after: the brief is the only owner-approved part of a plan and is frozen from then on. A
-plan the owner shaped in conversation says so in its header instead of a brief review.
+plan the owner shaped in conversation records that provenance in its header; this alone does not
+waive brief review, whose exemption is defined by bees "Planning a plan".
 
 ## Checklist
 
 The checklist table, right after the header — **never at the end**, even if a project's own
 `CLAUDE.md` says to end with a checklist. It is the plan's only table of items: no summary table
-repeats it, and what an item fixes is its Today, not a column.
+repeats it, and what an item serves is its Covers, not a column.
 
 Checklist columns for a plan:
 
@@ -88,8 +89,8 @@ one commit holds:
   its own `Pts`, `Depends` and `Status`. Its `Depends` names only what it waits on beyond its item's
   row: a sibling or another item. The item is 🟡 once a sub-item starts and ✅ when it lands.
 - **Body:** a `#### STEP-08.1 · <title>` section under the item's: one line on what it delivers,
-  then its own Approach, Tests, Score and Done when, and a Today only where the item's does not
-  cover it. The item's section keeps the brief fields, Rules included, and the Today its sub-items share; a sub-item inherits the item's Rules.
+  then its own Approach, Tests, Score and Done when. A sub-item inherits its item's Covers; the
+  item's section keeps its Covers and the context its sub-items share.
 - Each sub-item is built and accepted on its own, as one commit on its item's branch in the item's
   lane, in order: it compiles and its filter is green there, while the item's own checks (such as
   an unchanged corpus) need hold only when the item lands. The item lands once, squashed, after its
@@ -105,48 +106,73 @@ with a read-only diagnosis sub-item (3) that returns the rest.
 
 A plan goes through `brief draft` (planner), `brief review` (codex, then the owner approves),
 `expand` (planner), `plan review` (codex, skipped at three items or fewer), `ready`, and `closed`
-at its green final gate; bees "Lifecycle" holds the round caps. Each stage adds fields to its items
-and none rewrites an earlier stage's. Fields are bold labels after the item's shared context, so an
-implementor reads its scope and its filter from the item alone. Each stage has a template to copy:
-`cat ~/.claude/skills/plan/templates/item-brief.md`,
-`cat ~/.claude/skills/plan/templates/item-expand.md`, or
-`cat ~/.claude/skills/plan/templates/item-review.md`.
+at its green final gate; bees "Lifecycle" holds the round caps, and bees "Planning a plan" when a
+review is skipped. Each stage has a template to copy:
+`cat ~/.claude/skills/plan/templates/requirements.md` for the brief,
+`cat ~/.claude/skills/plan/templates/item-expand.md` for each item.
 
-The **brief** is one page per plan, in plain words with no code references: a `## Brief` section
-after the tables holds how the result is used and an architecture note of a few lines, and each item
-carries its Outcome, plus a Right or Wrong only where the Outcome leaves a real doubt.
+### The brief: requirements
 
-| Stage | Field | Holds |
-|---|---|---|
-| brief draft | **Outcome** | what the result looks like and how it is used, shown by one concrete demonstration |
-| | **Right** | optional: a second example, only when the demonstration alone leaves a plausible misreading |
-| | **Wrong** | optional: a tempting result it must not produce, or what the item deliberately doesn't do, only when a reader would otherwise get it wrong |
-| | **Rules** | the rule IDs the item serves or touches (the repo's rules folder, e.g. nono4u `docs/rules/`) and the backlog rows it takes; an item serving no rule is rejected at brief review |
-| brief review | — | adds no field: codex reviews the brief, then the owner approves it (bees "Planning a plan") |
-| expand | **Today** | what the code does now and why it falls short, naming files and symbols (a line only where it will not move); for a bug, the symptom and its evidence |
-| | **Approach** | the decided mechanism and where it goes, the invariants and traps it must not break, and the guidance sections that apply, by heading. A planner that cannot settle it from the code makes the item a diagnosis first |
-| | **Tests** | one bullet per behaviour that proves the brief, an edge or failure case only where this change introduces or could break it, each naming how it is proven, cheapest first: `existing <Class>` that already covers it, `case in <Class>` extending one, `new <Class>` only for what the global CLAUDE.md "Tests" and the repo's test scope admit (an Integration one stating what a plain test cannot observe), or a command where no test fits; then the `--filter` of those classes and their callers' (`--filter` matches classes, never a file name) |
-| | **Score** | the item's points ("Scoring") |
-| | **Done when** | the item's last line: its Tests pass and every named non-test acceptance check holds; an ordinary item's landed review is tracked separately in the status file and final gate, while a fix unit requires its clean recheck before landing (bees "Fixes") |
-| plan review | — | adds no field: codex, skipped for three items or fewer (bees "Planning a plan"), over all its items (scores, where an 8 or 13 without sub-items, or a sub-item over 5, is a High finding, then Tests against the brief, both ways — a behaviour left unproven, and a `new` or `case in` that existing coverage already proves or the test rules do not admit — then Today and Approach against the source) |
+The brief is the owner's requirements and nothing else: a `## Requirements` section after the
+tables, one row per requirement, and no items, scores or code, because the owner says what and the
+planner works out how.
 
-- **The brief is the owner's one gate per plan**, frozen once approved. Expansion never edits it: a
-  finding that would change an Outcome or an exclusion (a Wrong, or what is out of scope) goes to
-  the plan's status file as an `owner:` line with the reason and a proposed edit; every other question is settled by
-  planner, codex and orchestrator without the owner.
-- **Expansion runs once per plan**, over all its items, once the work it builds on has landed, so
-  Today and Approach are read from the tree the items will actually change. An incomplete expansion
-  cannot become `ready`.
+| column | holds |
+|---|---|
+| `ID` | `R<n>`, local to the plan |
+| strength | `must` or `prefer` |
+| `Requirement` | what the owner wants, in plain words; it may cite the repo rules it must respect |
+| `Why` | one line |
+| `Check` | its evidence: existing coverage, `test`, `command` (the invocation and its passing result) or `review: owner` |
+
+- **Requirements stay in the plan** and end with it; they are never copied into the repo's rules
+  folder (nono4u `docs/rules/`), because a plan's wants are temporary and the rules are the
+  lasting constraints.
+- **Frozen once approved.** Nothing edits an approved requirement: a change forced by
+  infeasibility or a repo-rule conflict goes to the plan's status file as an `owner:` line with the
+  reason and a proposed edit; every other question is settled by planner, codex and orchestrator.
+
+### Expand: items from the requirements and the code
+
+Expansion runs once per plan, once the work it builds on has landed, and creates the items from the
+requirements and the tree they will change: one item may cover several requirements, one
+requirement may span several items. It writes the checklist, each item's section, and a coverage
+table after the Requirements, `| Requirement | Items |`, one row per R. GATE rows keep their
+checklist-only format. An incomplete expansion cannot become `ready`. Each item, in about 150 words
+or fewer, since the implementor reads the decision, not a second diagnosis:
+
+| Field | Holds |
+|---|---|
+| **Covers** | the R IDs it serves, the repo rule IDs it touches, then ` · ` and the backlog rows it takes (`R1, R3, DEMO-01 · TASK-199`; a parenthesised id is named, not taken); a non-GATE item serving no requirement is rejected |
+| **Approach** | the decided change and where it goes — when expand found the cause, the fix ("change X at Y, keep Z"), a bug's symptom in one line — the invariants it must not break, and the guidance sections that apply, by heading. A planner that cannot settle it from the code makes the item a diagnosis first |
+| **Tests** | each planned addition under "Test budget", or the existing coverage or command that proves its requirements' Checks; then the `--filter` of those classes and their callers' (`--filter` matches classes, never a file name) |
+| **Score** | the item's points ("Scoring") |
+| **Done when** | the item's last line: its Tests pass and every named non-test acceptance check holds; an ordinary item's landed review is tracked separately in the status file and final gate, while a fix unit requires its clean recheck before landing (bees "Fixes") |
+
+No field restates a requirement. Plan review (codex-review "Planning reviews under bees") checks
+coverage both ways, each item's Tests against its requirements' Checks, Approach against the source
+and the repo rules, and scores and splits.
+
 - **An item holds everything its implementor needs**, never "detail in report-…", because a pointer
   makes every implementor reread what the planner already read.
 - **Named files are a starting point, not a limit**: the implementor changes what the work needs and
-  names any file outside Today and Approach in its report.
+  names any file outside the Approach in its report.
 - For convergence tasks, freeze the metric, threshold, reference set and known floor in Tests
   before the loop, so acceptance cannot move; collect open owner questions in one decision packet
   with costs.
 
-Two items may run in parallel when the files their Today and Approach name are disjoint and neither's
-Tests read output the other changes.
+Two items may run in parallel when the files their Approach names are disjoint and neither's Tests
+read output the other changes.
+
+### Other plan formats
+
+- **A legacy plan**, one whose `## Brief` with per-item Outcome was approved before requirements
+  briefs, finishes in that format, never migrated half-way: its items keep Outcome, Right, Wrong,
+  `**Rules:** <rule IDs> · <rows>`, Today, Approach and Tests as acceptance, and the rule-backed
+  scope check (an item serving no rule is rejected); it has no R IDs, Requirements or coverage
+  table.
+- **A batch plan** of small rows (bees "Round") has no Requirements or coverage table: each item
+  quotes its backlog row and names it in Covers.
 
 ## Review, landing and the gate
 
@@ -165,6 +191,7 @@ the final gate's closes the plan, so it cannot close on a green suite alone:
 - [ ] Full suites green on the named target SHA, counts logged
 - [ ] Every covered item's review verdict, or `review: skipped, codex unavailable`, in the log
 - [ ] No open Critical or Major Fixes line
+- [ ] Every must requirement's Check holds; each prefer is met or its deviation recorded
 - [ ] Alignment audit's findings routed (bees "Plan close")
 - [ ] Plan close (bees "Plan close"): report sent, `Stage: closed` committed, OpenCode server stopped or the reason it remains running reported
 Done when: the close report is sent.
@@ -203,7 +230,7 @@ file the line points to. Kinds:
 
 | kind | event | after the ` — ` |
 |---|---|---|
-| `accept` | an item or sub-item passed its filter | count, filter, `rules <IDs>` (the item's Rules); an item's landing adds `landed <sha>` |
+| `accept` | an item or sub-item passed its filter | count, filter, `covers <IDs>` (the item's Covers; a legacy item's `rules <IDs>`); an item's landing adds `landed <sha>` |
 | `review` | a landed commit was reviewed | SHA, `clean` or `findings <ids> → Fixes`, file |
 | `gate` | a gate row ran the full suites | SHA, commands, counts, `green` or `red` |
 | `decision` | a ruling: the owner's, or an agent's the owner already allowed | ids; an owner event adds its marker |
@@ -217,14 +244,14 @@ question, before it leaves the status file), `owner-veto <Q<n>|plan>`, `owner-fe
 The digest counts them, so an answered question keeps its history.
 
 ```markdown
-- 2026-09-24 14:20 [STEP-05] accept: rows with a hint now show its number — 412 green, UIStylePatchTests|UIApplyTests, rules DEMO-01
+- 2026-09-24 14:20 [STEP-05] accept: rows with a hint now show its number — 412 green, UIStylePatchTests|UIApplyTests, covers R2, DEMO-01
 - 2026-09-24 14:40 [STEP-05] review: the hint rows passed review — 3b73b3a clean (review-STEP-05-r1.txt)
 - 2026-09-24 15:02 [STEP-07] decision: the level picker is split into three smaller steps — D8, STEP-07.1–07.3
 - 2026-09-24 15:30 decision: the owner chose a dark board for night mode — owner-answer Q3
 - 2026-09-24 15:40 [STEP-08] default: hints stay free until the shop exists — Q4
 - 2026-09-24 16:40 [STEP-05] escape: a hint-row bug slipped past unit tests — UIStylePatchTests caught at GATE-1, fixed 9c1e2d0
 - 2026-09-24 17:10 [GATE-1] gate: every game and core test passes — 9c1e2d0 unity-suite GameCore 1204 · Game 2281 green
-- 2026-09-24 17:20 [STEP-05] accept: hint numbers ship — STEP-05.1 + STEP-05.2, landed 4d2a7f1, rules DEMO-01
+- 2026-09-24 17:20 [STEP-05] accept: hint numbers ship — STEP-05.1 + STEP-05.2, landed 4d2a7f1, covers R2, DEMO-01
 - 2026-09-24 18:00 [STEP-09] stop: the shop screen waits on a missing price table — blocked after two attempts
 ```
 
