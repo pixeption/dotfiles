@@ -117,6 +117,18 @@ A round (a repo's `/autopilot`) plans and runs the repo's delegated work with no
 
 A round never schedules or polls itself; anything costly to undo parks as in "Setup".
 
+**Small rows skip planning**, since the full lifecycle on a few-line fix costs more than the fix.
+Step 3 first splits the selected rows: a **small row** — one area, 2 points or less, its rule or
+`feedback` already confirmed — goes into one minimal **batch plan**; the rest are planned as step 3
+says. The batch plan holds a `Rows:` line, committed before any dispatch so it reserves them; a
+checklist; one `### <ID> · <title>` item per row, quoting the row's Item and Description verbatim
+when created, since landing deletes the row before its review, with `**Covers:** <its rule IDs> ·
+<row>`; `Stage: ready`; a log; and one `GATE-1` depending on every item. It has no brief,
+expansion or plan review: the implementor diagnoses, fixes and reports its verification list,
+which you accept under the `plan` skill's "Test budget" before landing; each item lands and is
+reviewed as usual, against its quoted row and the rules its Covers cites, and the gate, Fixes and
+"Plan close" rules hold unchanged.
+
 ## Briefing an agent
 
 `~/.claude/skills/bees/scripts/bees-brief --plan <plan>.md --units <ids> --kind impl --round <N>`

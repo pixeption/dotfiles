@@ -73,7 +73,8 @@ many sessions they need:
 | a handful of units, one session | **Light.** One implementor, continued across units until its budget is spent; review per `reference/review.md` "Once per unit", so the smaller bookkeeping mode preserves the review boundary; status in your final message, no checklist. |
 | multi-session, or two exclusive resources | **Full.** A plan in the `plan` skill's format with its status file and log, rounds in its `.work/`, review per `reference/review.md`. |
 
-Choosing "full" for a small plan is the error, not the safe default.
+Choosing "full" for a small plan is the error, not the safe default. A round's small rows run as a
+batch plan (SKILL.md "Round"): full mode without the planning stages.
 
 ## Adopting a plan
 
