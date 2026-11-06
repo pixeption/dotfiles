@@ -9,8 +9,8 @@
 # Usage:
 #   spawn-handoff.sh --model ID [--effort E] [--task PHRASE|--name NAME] [--cwd DIR] [--os-window] [--dry-run] [MSG_FILE]
 #     MSG_FILE   handoff text; omit to read it from stdin
-#     --task     short phrase describing the work; slugified into a mentionable name plus a time
-#                suffix for uniqueness, e.g. --task "fix pipeline-ui frictions" -> fix-pipeline-ui-frictions-165852
+#     --task     short phrase describing the work; slugified into a mentionable name, numbered past
+#                live sessions using it, e.g. --task "fix ui" -> fix-ui, then fix-ui-2, fix-ui-3
 #     --name     exact session name to use verbatim (still sanitized to letters/digits/hyphens);
 #                overrides --task and adds no suffix
 #     --cwd      working dir for the new session (default: $PWD)
@@ -19,8 +19,8 @@
 #     --effort   reasoning effort: low|medium|high|xhigh|max; defaults to $CLAUDE_EFFORT, the
 #                spawning session's own effort
 #     --os-window  open a separate OS window instead of a tab
-#     --dry-run  print what would run, spawn nothing
-#   Name precedence: --name (verbatim) > --task (slug + -HHMMSS) > handoff-HHMMSS.
+#     --dry-run  print what would run, spawn nothing (still needs kitty, to pick the name)
+#   Name precedence: --name (verbatim) > --task (slug, numbered) > handoff (numbered).
 #
 # Prints NAME=<name> and WINDOW=<id> on success so the caller can address the tab.
 set -euo pipefail
@@ -32,6 +32,22 @@ slugify() {
     | tr '[:upper:]' '[:lower:]' \
     | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//' \
     | cut -c1-40 | sed -E 's/-+$//'
+}
+
+# Names of the live handoff sessions, read from the kitty user var each launch sets (claude rewrites
+# its own argv, so --name cannot be read back from the process).
+live_session_names() {
+  kitty @ ls | jq -r '.[].tabs[].windows[].user_vars.handoff_name // empty'
+}
+
+# BASE if no live session uses it, else BASE-N with N one past the highest live BASE or BASE-<n>.
+next_free_name() {
+  local top
+  top="$(live_session_names | awk -v b="$1" '
+    $0 == b { m = m < 1 ? 1 : m }
+    index($0, b "-") == 1 && substr($0, length(b) + 2) ~ /^[0-9]+$/ { n = substr($0, length(b) + 2) + 0; if (n > m) m = n }
+    END { print m + 0 }')"
+  if [ "$top" -eq 0 ]; then echo "$1"; else echo "$1-$((top + 1))"; fi
 }
 
 cwd="$PWD"; name=""; task=""; wtype="tab"; dry=0
@@ -71,32 +87,11 @@ trap 'rm -f "$msgfile" "$errfile"' EXIT
 if [ "$#" -ge 1 ] && [ -n "${1:-}" ]; then cat -- "$1" > "$msgfile"; else cat > "$msgfile"; fi
 [ -s "$msgfile" ] || { echo "handoff message is empty" >&2; exit 2; }
 
-# Name: an explicit --name wins verbatim (sanitized); else a --task slug with a time suffix for
-# uniqueness; else the plain timestamped default. A sanitized name that comes out empty falls back.
-if [ -n "$name" ]; then
-  name="$(slugify "$name")"; [ -n "$name" ] || name="handoff"
-elif [ -n "$task" ]; then
-  slug="$(slugify "$task")"; name="${slug:-handoff}-$(date +%H%M%S)"
-else
-  name="handoff-$(date +%H%M%S)"
-fi
 
 # claude is often not on a non-login PATH; fall back to a login shell's resolution.
 claude_bin="$(command -v claude 2>/dev/null || zsh -lic 'command -v claude' 2>/dev/null || true)"
 [ -n "$claude_bin" ] || { echo "claude binary not found on PATH or in a login shell" >&2; exit 3; }
-
-if [ "$dry" -eq 1 ]; then
-  echo "claude:  $claude_bin"
-  echo "name:    $name"
-  echo "model:   $model"
-  echo "effort:  $effort"
-  echo "config:  ${CLAUDE_CONFIG_DIR:-<default ~/.claude>}"
-  echo "cwd:     $cwd"
-  echo "wtype:   $wtype"
-  echo "message: $(wc -c < "$msgfile") bytes, $(wc -l < "$msgfile") lines"
-  echo "would run: kitty @ launch --type=$wtype ${CLAUDE_CONFIG_DIR:+--env CLAUDE_CONFIG_DIR=$CLAUDE_CONFIG_DIR} --cwd=$cwd --title=$name -- $claude_bin --name $name --model $model --effort $effort --settings {\"crossSessionInbound\":\"accept\"} <message>"
-  exit 0
-fi
+command -v jq >/dev/null || { echo "jq not found; it reads live session names from kitty: brew install jq" >&2; exit 3; }
 
 # kitty remote control must answer. A failed probe is often transient (a slow reply), so retry it with
 # backoff and report kitty's own error. Only the idempotent probe retries: a launch whose reply is lost
@@ -109,10 +104,32 @@ until kitty @ ls >/dev/null 2>"$errfile"; do
   sleep $((2 ** tries))
 done
 
+# Name: an explicit --name wins verbatim (sanitized); else the --task slug, else "handoff", numbered
+# past the live sessions already using it (fix-ui, fix-ui-2, fix-ui-3, ...) so each stays mentionable.
+if [ -n "$name" ]; then
+  name="$(slugify "$name")"; [ -n "$name" ] || name="handoff"
+else
+  base="$(slugify "$task")"; name="$(next_free_name "${base:-handoff}")"
+fi
+
+if [ "$dry" -eq 1 ]; then
+  echo "claude:  $claude_bin"
+  echo "name:    $name"
+  echo "model:   $model"
+  echo "effort:  $effort"
+  echo "config:  ${CLAUDE_CONFIG_DIR:-<default ~/.claude>}"
+  echo "cwd:     $cwd"
+  echo "wtype:   $wtype"
+  echo "message: $(wc -c < "$msgfile") bytes, $(wc -l < "$msgfile") lines"
+  echo "would run: kitty @ launch --type=$wtype ${CLAUDE_CONFIG_DIR:+--env CLAUDE_CONFIG_DIR=$CLAUDE_CONFIG_DIR} --cwd=$cwd --title=$name --var handoff_name=$name -- $claude_bin --name $name --model $model --effort $effort --settings {\"crossSessionInbound\":\"accept\"} <message>"
+  exit 0
+fi
+
 # The message is expanded here by THIS shell into a single argv element, so kitty
 # never tokenizes it — newlines/quotes/$/backticks in the handoff are all safe. The
 # new session accepts inbound messages unattended so a follow-up needs no approval.
-wid="$(kitty @ launch --type="$wtype" ${env_args[@]+"${env_args[@]}"} --cwd="$cwd" --title="$name" -- \
+wid="$(kitty @ launch --type="$wtype" ${env_args[@]+"${env_args[@]}"} --cwd="$cwd" --title="$name" \
+  --var "handoff_name=$name" -- \
   "$claude_bin" --name "$name" --model "$model" --effort "$effort" \
   --settings '{"crossSessionInbound":"accept"}' "$(cat "$msgfile")")"
 

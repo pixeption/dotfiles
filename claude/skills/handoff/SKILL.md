@@ -53,9 +53,9 @@ Write the message to a file (or pipe it on stdin) and run:
   `[...]`). The model is not in the environment, and without it the handoff would land on the CLI
   default; the script exits 2. Effort is inherited from `$CLAUDE_EFFORT`. Override either only when
   the user asks for a different model or effort.
-- **`--task`** names the tab after the work: slugified plus an `-HHMMSS` suffix
-  (`fix-pipeline-ui-frictions-170939`). `--name` sets an exact name with no suffix; with neither,
-  `handoff-HHMMSS`.
+- **`--task`** names the tab after the work, slugified and numbered past the live handoffs already
+  using it: `fix-ui`, then `fix-ui-2`, `fix-ui-3`. With no `--task` the base is `handoff`. `--name`
+  sets an exact name with no number.
 - `--os-window` opens a separate window; `--dry-run` previews without spawning.
 
 The script resolves `claude` even off a non-login PATH, forwards `CLAUDE_CONFIG_DIR` (kitty children
@@ -79,6 +79,6 @@ Done when the new tab is running on the handed-off model and the user has its na
 ## Notes / failure modes
 
 - **Approval hold instead of delivery:** if the send is held for approval, the `--settings '{"crossSessionInbound":"accept"}'` was dropped (e.g. bad JSON quoting) — the user can approve the dialog in the new tab once, or re-spawn with the setting fixed.
-- **Name collision:** if a live session already uses `$name`, Claude Code renames the new one to a variant, so the name you `@`-mention may not match. The timestamp suffix makes this rare; if `ListAgents` shows a variant, message the variant.
+- **Name collision:** if a live session already uses `$name`, Claude Code renames the new one to a variant, so the name you `@`-mention may not match. Numbering makes this rare (it counts only the windows this script opened); if `ListAgents` shows a variant, message the variant.
 - **Don't hand off denied work:** never ask the new session to do something that was denied or blocked in this session — route that back to the user instead. Permission boundaries are per-session; the fresh session will hit its own prompts.
 - **This is not context transfer.** Only the message text crosses. If the user actually wants the *same conversation* (full context/files) in another terminal, that's `claude --resume` / session resume, not this skill — say so.
