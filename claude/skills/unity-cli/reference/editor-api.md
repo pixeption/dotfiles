@@ -59,8 +59,8 @@ in SKILL.md ("Compiles"); it is deferred during Play.
 `capture.game_view` defaults to `--source screen`: the composited backbuffer including Screen
 Space Overlay canvases, in Edit Mode and Play Mode alike. `--source camera` captures a camera
 target only and misses overlays; passing `--camera` without `--source` also selects camera capture. `--save_path <path>` for a path-only result;
-`--include_inline_image true` also returns image data. A plain `capture.screenshot` is not a substitute for
-composited screen capture.
+`--include_inline_image true` also returns image data. Never use `capture.screenshot` (`unity command capture screenshot`) for a Play Mode shot: it renders
+the camera offscreen and drops Screen Space Overlay UI, so take `capture.game_view --output-path`.
 
 For `Core.View` UI, use `unity-ui` (`ui_render`/`ui_validate`) or `unity-ui-live` in Play Mode,
 including their rule to export again before applying after direct prefab edits.
