@@ -1,6 +1,8 @@
 R1 (Major) — `PlayScreen.cs:88` — **the toast never hides** — **Exact fix:** call `Hide()` in `OnClose`.
 
-R2 (Minor) — `PlayScreen.cs:120` — **stale label** — **Exact fix:** refresh it in `OnShow`.
+__R2__ (Minor) — `PlayScreen.cs:120` — **stale label** — **Exact fix:** refresh it in `OnShow`.
 
-BEES: reviews=TASK-315:R1,R2
+_R3_ (Minor) — `PlayScreen.cs:150` — **dead field** — **Exact fix:** delete `_unused`.
+
+BEES: reviews=TASK-315:R1,R2,R3
 CHANGES_REQUIRED
