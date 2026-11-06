@@ -587,8 +587,8 @@ else
 fi
 # A report left at --output by an earlier run would read as this run's result.
 [[ -z "$RERUN" ]] && rm -f "$REPORT"
-# Shard artefacts are named after the report, so a later run on a checkout keeps an earlier run's.
-SHARD_OUT="Logs/unity-suite-shard-$(basename "$REPORT" .xml).xml"
+# Shard artefacts are named by a hash of the whole report path, so a run to another --output keeps an earlier run's.
+SHARD_OUT="Logs/unity-suite-shard-$(printf %s "$REPORT" | shasum -a 256 | cut -c1-64).xml"
 
 RUN_START=$EPOCHREALTIME SHARD_PREP=()
 if [[ -n "$SHARDS" ]]; then
