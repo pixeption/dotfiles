@@ -169,7 +169,7 @@ shard_timing 2 n/a && [[ $out == *"timing: total test 1.5 s"* ]] || fail "timing
 echo "ok   a hung shard editor is killed at the timeout and fails the run, and still prints its timing and the total"
 out=$(suite slow --timeout 2); code=$?
 [[ $code == 2 && $out == *"shard 2 did not finish 1 of its planned tests; stopped in B.c"* ]] \
-  && grep -qx B.c "$ROOT/shard-2/GameCore/Logs/unity-suite-shard.xml.unfinished" || fail "timed-out shard names its unfinished tests (exit $code)"
+  && grep -qx B.c "$ROOT/shard-2/GameCore/Logs/unity-suite-shard-report.xml.unfinished" || fail "timed-out shard names its unfinished tests (exit $code)"
 echo "ok   a shard killed at its timeout names the test it stopped in and the tests it did not finish"
 out=$(suite suitefail); code=$?
 [[ $code == 1 && $out == *"FAIL S1"* && $out == *"teardown threw"* ]] || fail "suite-only failure (exit $code)"
@@ -283,6 +283,10 @@ echo "ok   the next checkout run times its split from a snapshot of the store in
 out=$(runc ok --checkout "$L1"); code=$?
 [[ $code == 0 && $out == *"2/3 passed, 0 failed, 1 skipped"* && $out == *"shard 1: 2 tests"* ]] || fail "one checkout (exit $code)"
 echo "ok   one checkout runs as a one-shard run"
+out=$(HOME="$TMP/home" STUB_ARGS="$TMP/args" STUB=ok "$SCRIPT" --output "$TMP/other.xml" "${ALL[@]}" 2>&1) \
+  && [[ $(ls "$TMP"/lane-{1,2,3}/GameCore/Logs/unity-suite-shard-{creport,other}.xml 2>/dev/null | wc -l) -eq 6 ]] \
+  || fail "a checkout run with another --output removed an earlier run's shard reports"
+echo "ok   checkout runs with different --output keep each other's shard reports"
 
 sed -i '' 's|<test-case fullname="A.a"|<test-case fullname="Z.z" duration="7"/>&|' "$STORE"
 out=$(DUR=0.9 runc ok "${ALL[@]}" --filter 'A|B|C') || fail "filtered checkout run"

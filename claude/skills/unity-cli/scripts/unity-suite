@@ -369,7 +369,7 @@ print(next((e["location"] + "/Contents/MacOS/Unity" for e in json.load(sys.stdin
 # `unity run` adds -quit and would exit before the runner's asynchronous run starts. Run it only
 # with `&`: it exits, and a ( ) body would fork a second process the stop signal never reaches.
 run_shard() {
-  local out="$2/Logs/unity-suite-shard.xml" deadline=$((SECONDS + TIMEOUT)) pid="" rc launched=""
+  local out="$2/$SHARD_OUT" deadline=$((SECONDS + TIMEOUT)) pid="" rc launched=""
   # <report>.editor: the editor's launch and exit times, written however the worker ends, for print_timing.
   trap '[[ -z "$pid" ]] || { kill -KILL "$pid"; wait "$pid"; } 2>/dev/null
         [[ -z "$launched" ]] || echo "$launched $EPOCHREALTIME" >"$out.editor"' EXIT
@@ -419,7 +419,7 @@ run_shards() {
       sync_shard "$shard"
       sync_mirrors "$root/shard-$k"
       ensure_head "$root/shard-$k"
-      SHARD_PROJECTS+=("$shard") SHARD_PREP+=("$shard/Logs/unity-suite-shard.xml" "$prepared" "$EPOCHREALTIME")
+      SHARD_PROJECTS+=("$shard") SHARD_PREP+=("$shard/$SHARD_OUT" "$prepared" "$EPOCHREALTIME")
     done
   else
     head=$(git -C "$PROJECT" rev-parse HEAD)
@@ -428,7 +428,7 @@ run_shards() {
       prepared=$EPOCHREALTIME
       install_runner "$c" || die "could not install the runner in $c"
       [[ -z $(dirty "$c") ]] || die "$c is not clean after installing the runner: $(dirty "$c")"
-      SHARD_PROJECTS+=("$c") SHARD_PREP+=("$c/Logs/unity-suite-shard.xml" "$prepared" "$EPOCHREALTIME")
+      SHARD_PROJECTS+=("$c") SHARD_PREP+=("$c/$SHARD_OUT" "$prepared" "$EPOCHREALTIME")
     done
   fi
   trap stop_shards EXIT; trap 'exit 130' INT; trap 'exit 143' TERM
@@ -459,10 +459,10 @@ run_shards() {
     echo "warning: $c changed tracked files during the run:" >&2; dirty "$c" >&2
   done
 
-  python3 - "$REPORT" "${SHARD_PROJECTS[@]}" <<'MERGE' || { print_timing; exit 2; }
+  python3 - "$REPORT" "$SHARD_OUT" "${SHARD_PROJECTS[@]}" <<'MERGE' || { print_timing; exit 2; }
 import json, os, re, sys, xml.etree.ElementTree as ET
 from collections import Counter
-report, projects = sys.argv[1], sys.argv[2:]
+report, shard_out, projects = sys.argv[1], sys.argv[2], sys.argv[3:]
 
 # Cases whose arguments print alike (e.g. two string[]) are listed as "(…, x GeneratedTestCase2)"
 # but reported under one shared name, so a run is checked as a multiset of reported names.
@@ -481,7 +481,7 @@ def unfinished(k, part):
             + "".join("\n    " + t for t in left[:10]))
 run, seen, problems, totals, inventory, explicit = ET.Element("test-run"), Counter(), [], set(), None, []
 for k, project in enumerate(projects, 1):
-    part = f"{project}/Logs/unity-suite-shard.xml"
+    part = f"{project}/{shard_out}"
     if os.path.isfile(part + ".plan.json") and not os.path.isfile(part):
         problems.append(unfinished(k, part))
         continue
@@ -587,6 +587,8 @@ else
 fi
 # A report left at --output by an earlier run would read as this run's result.
 [[ -z "$RERUN" ]] && rm -f "$REPORT"
+# Shard artefacts are named after the report, so a later run on a checkout keeps an earlier run's.
+SHARD_OUT="Logs/unity-suite-shard-$(basename "$REPORT" .xml).xml"
 
 RUN_START=$EPOCHREALTIME SHARD_PREP=()
 if [[ -n "$SHARDS" ]]; then

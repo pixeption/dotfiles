@@ -369,7 +369,7 @@ What each run does, and why (the first three bullets only with `--shard-root`):
 - The editors are launched directly, not through `unity run`, which adds `-quit`; each is killed
   (SIGKILL) after `--timeout`, and stopping `unity-suite` kills them all. `--timeout` is per shard,
   so the timings split keeps each shard near 1/N of the suite. Each shard logs every test's start and
-  end to `Logs/unity-suite-shard.xml.progress`; one killed before its report names the test it
+  end to `Logs/unity-suite-shard-<report>.xml.progress`, named after `--output` so one run never removes another's; one killed before its report names the test it
   stopped in and the first of its unfinished tests, all of them listed in `….xml.unfinished`.
 - **The merge** checks names as a multiset: cases whose arguments print alike are listed as
   `…(x GeneratedTestCase2)` but reported under one name, so each must run once per listing.
