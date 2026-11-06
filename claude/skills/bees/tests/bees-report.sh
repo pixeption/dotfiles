@@ -29,6 +29,7 @@ check codex-bold-finding-fix 0 'capture\(cell\);' 'F2|Drop the hint' -- --findin
 check codex-bulleted-finding 0 'Drop the hint for stretch profiles\.' 'BEES|capture\(cell' -- --finding F2 "$FIX/review-codex-bold.txt"
 check several-ids 0 'F3 — Low' - -- --finding F1,F3 "$FIX/review-codex.txt"
 check missing-id-named 1 'MISSING: F2 not in' - -- --finding F1,F2 "$FIX/review-codex.txt"
+check codex-r-ids-with-emphasis 0 'call `Hide\(\)` in' 'stale label|BEES' -- --finding R1 "$FIX/review-codex-r-ids.txt"
 check digest-unchanged-without-flags 0 '^### MAJ-02 — Major' 'var key' -- "$FIX/report-claude-review.md"
 check digest-need-in-combined-heading 0 'keep the 30 s timeout' - -- "$FIX/impl-codex.txt"
 check digest-usage-context 0 '^Context: 74,291 tokens' - -- "$FIX/impl-codex.txt"

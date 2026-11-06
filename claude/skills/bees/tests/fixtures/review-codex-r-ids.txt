@@ -1,0 +1,6 @@
+R1 (Major) — `PlayScreen.cs:88` — **the toast never hides** — **Exact fix:** call `Hide()` in `OnClose`.
+
+R2 (Minor) — `PlayScreen.cs:120` — **stale label** — **Exact fix:** refresh it in `OnShow`.
+
+BEES: reviews=TASK-315:R1,R2
+CHANGES_REQUIRED
