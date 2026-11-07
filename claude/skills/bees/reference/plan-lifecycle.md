@@ -62,6 +62,11 @@ its routine decisions need no owner. Approved requirements are never edited: a c
 infeasibility or a repo-rule conflict goes to the owner as an `owner:` line with a proposed edit.
 Owner-reserved decisions (SKILL.md "Setup", the repo's rules) stay the owner's.
 
+**Deliverables are authored in a work slot**: a plan's substantive documents — audit write-ups,
+answer keys, selection or results documents — are authored by a bee holding the repo's work slot
+and land like any item, because the merge checkout only merges and supplies gate commits. The
+repo's slot rules own the details (nono4u: the `workspaces` skill "Who works where").
+
 ## Choose the mode
 
 Score every item (`plan` skill "Scoring"); the mode is picked by how many units there are and how
