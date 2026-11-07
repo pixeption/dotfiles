@@ -31,10 +31,10 @@ Exit 0 finished · 1 failed or refused · 2 usage · 3 codex unavailable; then r
 | sol **(default)** | `openai/gpt-6.1-sol` / `gpt-6.1-sol` | **medium** |
 | luna | `openai/gpt-6-luna` / `gpt-6-luna` | max |
 
-Fast mode (the priority tier) is one switch, `fast=` in `scripts/codex-round`, on by default; `CODEX_ROUND_FAST=0`
-runs a round on the standard tier. `-m` always names the plain id.
+Fast mode (the priority tier) is one switch, `fast=` in `scripts/codex-round`, off by default; `CODEX_ROUND_FAST=1`
+runs a round on the priority tier. `-m` always names the plain id.
 
-A round may spawn only the `scout` sub-agent (luna-fast medium, read-only, 30 steps, OpenCode only — the CLI channel has
+A round may spawn only the `scout` sub-agent (luna medium, read-only, 30 steps, OpenCode only — the CLI channel has
 none). Raise `-e` only when capability changes the outcome: `low|medium|high|xhigh|max` (codex also `ultra`).
 
 ## Resume or fresh

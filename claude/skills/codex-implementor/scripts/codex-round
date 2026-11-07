@@ -106,7 +106,7 @@ case "$job" in
 esac
 
 model="openai/gpt-6.1-sol"
-fast="${CODEX_ROUND_FAST:-1}"   # the fast-mode switch: 1 = priority tier, 0 = standard
+fast="${CODEX_ROUND_FAST:-0}"   # the fast-mode switch: 1 = priority tier, 0 = standard
 effort="medium"
 workdir=""; promptfile=""; outfile=""; session=""; fresh=""; port="4096"; url=""; title=""; subagents=1
 units=(); repos=()
