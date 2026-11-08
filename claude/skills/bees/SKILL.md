@@ -70,9 +70,10 @@ returns the split and real scores, or a scout if you can write its report's head
    they pin the spec rather than the implementor's reading; spec-first, red before the code, where
    the plan states a law, else after the code. **A fact**: `bee-scout`.
    **A procedure** — every step written down, nothing left to decide: a run you order (a
-   baseline, a gate's suites, a command sequence, never an implementor's own filter) or a
-   reviewer's exact fixes applied then tested — by `bee-sonnet-high`, since following steps needs
-   no judgment; a step that fails or does not match stops it with a report, never an improvised fix.
+   baseline, a command sequence, never an implementor's own filter) or a reviewer's exact fixes
+   applied then tested — by `bee-sonnet-high`, since following steps needs no judgment; a gate's
+   suites by `bee-haiku`, since running one script and reporting it is cheaper still; a step that
+   fails or does not match stops it with a report, never an improvised fix.
 3. **Codex unavailable**: log `review: skipped, codex unavailable`.
    **A Claude usage limit**: start no new unit; report the pause, since codex does not implement.
 
@@ -91,9 +92,9 @@ its item's filter, the full suites only a GATE row; a bug caught a level later i
 - [ ] 5. Run: score and route ("Routing"); roster resources → slots → order; delegate, continue
          or spawn (reference/briefs.md "Continue or spawn").
 - [ ] 6. Each hand-back: evaluate, land, reuse its lane, start its review ("Status and
-         acceptance"); route every gap ("Intake"); schedule; report. Nothing `ready` → report
-         starvation and stop.
-- [ ] 7. A GATE row whose items landed: a `bee-sonnet-high` run of the full suites on its target
+         acceptance"); route every gap ("Intake"); schedule; report. Nothing `ready` after rechecking
+         blocks as in "Round" step 2 → report starvation and stop.
+- [ ] 7. A GATE row whose items landed: a `bee-haiku` run of the full suites on its target
          SHA, even with reviews out. Check it off only when green on a SHA after which no covered fix landed,
          every covered item and fix unit has a `review:` line, and no open Critical or Major
          Fixes line names one. Red → Fixes line `GATE-<n> · red at <sha> · <failing tests>`, fix unit
@@ -108,14 +109,21 @@ A round (a repo's `/autopilot`) plans and runs the repo's delegated work with no
 1. **Sort**: brief the repo's designer `sort feedback` over every `unsorted` backlog row; write
    each verdict as the row's Rules — the rule it breaks, `feedback`, or `Q<n>` with a `review`
    DESIGN row in the question shape.
-2. **Select** 15–20 delegated rows (the repo's standing delegation), or every one when fewer are
+2. **Unblock, then select.** First recheck every block in each open plan's status (`## Next`,
+   `## Blocked`) and each row's Description: a blocker that is a row gone from the backlog (its
+   finishing commit names it: `git log --grep <id>`) or a checked-off plan item is done — clear the
+   block, log `unblock: <item> — <blocker> landed <sha>`, and the item or row is startable again.
+   Then select 15–20 delegated rows (the repo's standing delegation), or every one when fewer are
    eligible, since a plan's fixed cost — planning, gate, close — pays off only across many items:
    rows the delegation leaves eligible — a row needs no rule of its own, only none it would break —
    on no open plan's `Rows:` line, in the
    delegation's priority order, then highest Severity first, filling from the next group or area
-   once one runs out. None → step 5.
+   once one runs out. A selected row whose Description holds `Plan: <plan>.md`, naming a `ready`
+   plan, brings that plan into the round (step 3). None → step 5.
 3. **Plan** them as one plan (plan-lifecycle "Planning a plan"), a delegated plan, then run it
-   through "Lifecycle" 5–8 to its green final gate and "Plan close". A unit red three times
+   through "Lifecycle" 5–8 to its green final gate and "Plan close". A plan a row brought skips
+   planning: commit its `Stage: running` before its first dispatch, so no other round takes it, and
+   run it through "Lifecycle" 5–8 beside the new one. A unit red three times
    **defers** instead of stopping the plan: write its progress (what landed, the red check and its
    last output) into its backlog row's Description, set the row's State `deferred`, revert its
    landed commits, drop it and every item depending on it from the plan's `Rows:` and gates, log
@@ -162,7 +170,9 @@ A background task is inspected, never waited on. Launch each codex round as its 
 `run_in_background: true`, out-file `docs/plans/<plan>.work/<impl|review>-<unit>-r<N>.txt`, N
 counting up per unit and role; check it with `~/.claude/skills/bees/scripts/bees-watch <out-file>`
 or `--dir <plan>.work`. Read [`reference/watching.md`](reference/watching.md) on a flag or a
-termination; a stuck round goes to the owner in one line.
+termination; a stuck round goes to the owner in one line. A bee's hand-back with a BEES line is
+final even when the harness says it still waits on its own background work: in the same turn,
+`TaskStop` it and act on the result, since no later notification is due.
 
 ## Status and acceptance
 

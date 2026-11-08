@@ -29,7 +29,9 @@ suites at the plan's gates. A GameCore filter that selects more than
 one Integration test borrows lane shards (workspaces "Borrow lane shards").
 No single command blocks for more than 270 s (Bash timeout < 300000), because past 5 idle minutes
 your prompt cache goes cold and the next turn re-writes your whole context: run anything longer in
-the background and check on it in waits of at most 240 s.
+the background and check on it in waits of at most 240 s. Before handing back, stop every
+background task and Monitor you started (TaskStop), since one left alive keeps the orchestrator
+from seeing your hand-back as finished.
 A compile break in another agent's file is reported once. At most two materially different attempts at a blocker;
 after the second, STOP and report (Goal / Discovered / Blocker / Tried / Options / Need from
 orchestrator). Report in the return format below, always with the Cost line (context now / turns /
