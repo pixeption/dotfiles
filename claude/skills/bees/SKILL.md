@@ -181,9 +181,9 @@ and `<plan>.log.md`, committed, nothing derived. The status file holds only unfi
 line whose work is done is deleted, never struck or marked ✅, because the checklist, the log and
 `git log --grep` already record it and a growing file is reread every session. `Next` lists only
 `<ID> after <IDs>`; a note for a later unit's brief goes into that unit's plan section. **Accepting** takes the hand-back's own count
-("Rules", evidence) for its whole filter, every fail-before and its Done when. Then
-`tools/workspace.sh land <lane> --plan <plan> --log <log> --with <plan>.status.md --mark '<ID>=✅
-<count>'` (`workspaces` "Integrate a lane"), log `[<ID>] accept: <sentence> — <count> green, <filter>, landed <new>, covers <IDs>`, write
+("Rules", evidence) for its whole filter, every fail-before and its Done when. Then land it
+by the repository's landing procedure (nono4u: `workspaces` "Integrate a lane", marking
+`<ID>=✅ <count>` and folding `<plan>.status.md`), log `[<ID>] accept: <sentence> — <count> green, <filter>, landed <new>, covers <IDs>`, write
 `<ID> · landed <new> · review <out-file>` in Now until its `review:` line is logged, and `reuse` the lane at once.
 A plan whose status Rules set a token or point budget updates its Resources `Budget:` line at each hand-back — the new
 `.usage` totals and report `Cost:` figures, each counted once by name — and starts no new unit once
@@ -216,10 +216,11 @@ like any gap ("Intake"); a Nit rides with a fix unit. No exact fix: a diagnosis 
 One review's lines are one fix unit `<item>-fix<n>`: `reuse <lane> --unit <item>-fix<n> --base
 <target tip> --target <target>`, `bees-brief --kind fix` (briefs "Composing a brief"); once it
 hands back, codex `--kind recheck` on `git diff <base>..HEAD` until every id is Fixed
-([review.md "Once per unit"](reference/review.md#once-per-unit)); then `land
-… --message 'fix(<scope>): <item> <ids> — <summary>'`, no `--mark`; a rebase conflict returns to
-the implementor to resolve, rerun the item's filter and recheck the resolution diff before
-retrying land; no review after landing. Log each recheck `[<item>-fix<n>] review: <sha> recheck
+([review.md "Once per unit"](reference/review.md#once-per-unit)); then land it
+(nono4u: `workspaces` "Integrate a lane") with the subject `fix(<scope>): <item> <ids> — <summary>`
+and no mark; a rebase conflict returns to the implementor, and its resolution diff is rechecked
+before landing again. No review after landing, unless the repository reviews every landed commit
+(nono4u PROC-10): then the fix's landed commit gets the item review ("Status and acceptance"). Log each recheck `[<item>-fix<n>] review: <sha> recheck
 <APPROVE | ids open> (<file>)`. A finding closed by evidence or a reasoned disposition, changing
 nothing in the reviewed artifact, is no fix unit and gets no recheck, since there is no delta to
 check: delete its line and log `[<item>] decision: <id> closed — <the evidence or reason>`.

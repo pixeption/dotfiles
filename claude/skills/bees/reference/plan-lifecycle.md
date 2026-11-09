@@ -33,7 +33,7 @@ fixes, never a round 3.
    or eligible row backs is invented work: the planner drops it, or turns the gap behind it into an
    intake proposal ([`intake.md`](intake.md)). The plan's header lists every row it takes on one
    `Rows:` line, which alone marks them held while the plan is open — no backlog state does — and
-   each item's landing deletes the rows its Covers takes (nono4u: `tools/workspace.sh land --mark`).
+   each item's landing deletes the rows its Covers takes (nono4u: `workspaces` "Integrate a lane").
 2. `brief review`: codex round 1 over the requirements, for the spec only (codex-review "Planning
    reviews under bees"); the planner applies the findings (`plan-brief --round 2`); codex round 2
    rechecks only those ids. **Skipped** when every requirement is a backlog row the owner already

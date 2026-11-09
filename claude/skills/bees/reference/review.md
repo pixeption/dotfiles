@@ -19,7 +19,7 @@ When codex is unavailable (both channels down or a usage limit), the review is s
 |---|---|
 | Every expanded plan, bar the skip in [`plan-lifecycle.md`](plan-lifecycle.md) "Planning a plan" | one discovery round in plan-review mode, over all its items |
 | Every item, a production diff of five lines or fewer included | one codex review of its landed commit, in the background (SKILL.md "Status and acceptance"); its findings become Fixes lines |
-| Every fix unit | fix → recheck before it lands (SKILL.md "Fixes"), skipped and logged only when codex is unavailable |
+| Every fix unit | fix → recheck before it lands (SKILL.md "Fixes"), skipped and logged only when codex is unavailable; plus the landed-commit review where the repository requires one of every landing |
 
 Code reviews check the change against the item's section, the requirements its Covers names and
 its Tests (a legacy item: its brief fields; a batch item: its quoted row). The reviewed SHA is the landed
@@ -70,6 +70,7 @@ a changed artifact — code, prose, prompts or configuration — gets this targe
 recheck; a codex recheck runs `codex-round review --no-subagents`.
 
 Under bees, an ordinary item gets one landed-commit discovery review; its findings become Fixes. A
-fix unit gets targeted rechecks until clean, with no holistic final pass. Keep the churn check: a
+fix unit gets targeted rechecks until clean, with no holistic final pass, bar a repository's required
+landed-commit review (SKILL.md "Fixes"). Keep the churn check: a
 finding regressed twice, or new findings outnumbering closed ones two rounds running, stops the loop
 for a structural decision.
