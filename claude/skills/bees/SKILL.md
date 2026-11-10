@@ -219,8 +219,8 @@ hands back, codex `--kind recheck` on `git diff <base>..HEAD` until every id is 
 ([review.md "Once per unit"](reference/review.md#once-per-unit)); then land it
 (nono4u: `workspaces` "Integrate a lane") with the subject `fix(<scope>): <item> <ids> — <summary>`
 and no mark; a rebase conflict returns to the implementor, and its resolution diff is rechecked
-before landing again. No review after landing, unless the repository reviews every landed commit
-(nono4u PROC-10): then the fix's landed commit gets the item review ("Status and acceptance"). Log each recheck `[<item>-fix<n>] review: <sha> recheck
+before landing again. No review after landing, unless the repository's rules
+require a review of every landed commit: then the fix's landed commit gets the item review ("Status and acceptance"). Log each recheck `[<item>-fix<n>] review: <sha> recheck
 <APPROVE | ids open> (<file>)`. A finding closed by evidence or a reasoned disposition, changing
 nothing in the reviewed artifact, is no fix unit and gets no recheck, since there is no delta to
 check: delete its line and log `[<item>] decision: <id> closed — <the evidence or reason>`.
