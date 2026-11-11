@@ -135,8 +135,9 @@ handed back and exited:
    SHA, rules, commits and log. Route each `AL-<n>` finding, never fix it: one a rule backs → a
    backlog row naming its Rules (SKILL.md "Intake"); one no rule covers → a row with Rules `none`, or a question only when the owner must decide (SKILL.md "Intake"). Log
    `[AUDIT] review: <n> findings → rows <ids>, Q<ids> (<file>)`.
-1. No lane may still hold this plan's unlanded work: land it or shelve the lane (SKILL.md
-   "Round"); a lane kept for an owner question is named in the report.
+1. No lane may still be claimed by this plan's units: land its work, shelve it (SKILL.md
+   "Round"), or release a lane holding none, since only a landing releases a claim; a lane kept
+   for an owner question is named in the report.
 2. Compose the report and keep it in the status file until it is sent.
 3. Stop the OpenCode server only when no session is busy and no client is attached (the
    preflight's busy check, then its `pkill` line; `codex-round stop-server` once it exists);
