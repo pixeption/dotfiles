@@ -8,6 +8,8 @@ const CONTINUE_LINE = 100_000
 // A round resumed here costs well over a fresh spawn; bee-context-nudge pauses here.
 const RETIRE_AT = 200_000
 const CLAUDE_TTL_MS = 5 * 60_000
+// A sub-agent waiting past its 5-minute cache wakes cold; 30s spare for the wake-up step.
+const MAX_SUBAGENT_WAIT_MS = 4.5 * 60_000
 const CODEX_TTL_MS = 30 * 60_000
 const SHOWN_FOR_MS = 60 * 60_000
 const REFRESH_MS = 15_000
@@ -29,13 +31,22 @@ const isCold = (r: Row, now: number) => !r.isRunning && now - r.at > r.ttlMs
 const isPastContinueLine = (tokens: number) => tokens >= CONTINUE_LINE
 const isBlocked = (r: Row) => isPastContinueLine(r.tokens)
 
-const refusal = (r: Row) => {
-  if (isRetired(r.tokens))
-    return `${r.label} is at ${kilo(r.tokens)} context, past the ${kilo(RETIRE_AT)} retire line: spawn a fresh bee and brief it from this one's report; a retirement message may start with ${HANDOVER}.`
-  if (isPastContinueLine(r.tokens))
-    return `${r.label} is at ${kilo(r.tokens)} context, past the ${kilo(CONTINUE_LINE)} continue line: spawn a fresh bee and brief it from this one's report; a retirement message may start with ${HANDOVER}.`
+const spawnFresh = (why: string) =>
+  `${why}: spawn a fresh bee and brief it from this one's report; a retirement message may start with ${HANDOVER}.`
+
+const coldFor = (r: Row, now: number) => `${r.label}'s cache is cold, ${Math.floor((now - r.at) / 60_000)}m since its last step`
+
+const refusal = (r: Row, now: number) => {
+  if (isRetired(r.tokens)) return spawnFresh(`${r.label} is at ${kilo(r.tokens)} context, past the ${kilo(RETIRE_AT)} retire line`)
+  if (isPastContinueLine(r.tokens)) return spawnFresh(`${r.label} is at ${kilo(r.tokens)} context, past the ${kilo(CONTINUE_LINE)} continue line`)
+  if (isCold(r, now)) return spawnFresh(coldFor(r, now))
   return undefined
 }
+
+const capWait = (ms: number) => Math.min(ms, MAX_SUBAGENT_WAIT_MS)
+
+const waitTooLong = (ms: number) =>
+  `A sub-agent's foreground wait is capped at ${MAX_SUBAGENT_WAIT_MS} ms, past which its cache is cold; this asked ${ms} ms. Rerun it with run_in_background: true and act on its notification, or with a timeout of at most ${MAX_SUBAGENT_WAIT_MS} ms.`
 
 const modelEffort = (model: string, effort: string | null | undefined) => (effort ? `${model}-${effort}` : model)
 
@@ -54,17 +65,23 @@ const agentModel = ($: EngineInterface, type: string) => {
   return agentModels.get(type)!
 }
 
-const beeRows = async ($: EngineInterface): Promise<(Row & { id: string })[]> => {
+const agentRows = async ($: EngineInterface, isWanted: (type: string) => boolean): Promise<(Row & { id: string })[]> => {
   const recorded = await read($, contexts)
   const bees = (await $.agent.list()).flatMap(a => {
     const bee = recorded[a.id]
-    return a.type.startsWith('bee-') && bee ? [{ ...a, ...bee }] : []
+    return isWanted(a.type) && bee ? [{ ...a, ...bee }] : []
   })
   return Promise.all(bees.map(async a => ({
     id: a.id, vendor: 'claude', model: await agentModel($, a.type), label: a.name ?? a.description,
     tokens: a.tokens, at: a.at, ttlMs: CLAUDE_TTL_MS, isRunning: a.status === 'running',
   })))
 }
+
+const beeRows = ($: EngineInterface) => agentRows($, type => type.startsWith('bee-'))
+
+const isOwnersPrompt = (kind: string) => kind === 'composer' || kind === 'bridge'
+
+let viewedAgentId: string | undefined
 
 const assistant = `json_extract(data, '$.role') = 'assistant'`
 
@@ -159,7 +176,12 @@ export const register: Register = on => {
     return next(e)
   })
 
+  on('tool.call', { tool: 'Monitor' }, ($, e, next) =>
+    next(e.agentId ? { ...e, timeout_ms: capWait(e.timeout_ms ?? 300_000) } : e))
+
   on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
+    const isSubagentWait = e.agentId && !e.run_in_background && e.timeout
+    if (isSubagentWait && e.timeout! > MAX_SUBAGENT_WAIT_MS) return { deny: waitTooLong(e.timeout!) }
     const ran = await next(e)
     const output = ran.deny === undefined && !ran.isError ? `${ran.result.stdout}\n${ran.result.stderr}` : ''
     await recordLaunches($, e.command, output)
@@ -181,11 +203,21 @@ export const register: Register = on => {
     if (e.text.startsWith(HANDOVER)) return next(e)
     const to = e.to.replace(/ \[[^\]]*\]$/, '')
     const bee = (await beeRows($)).find(r => r.id === to || r.label === to)
-    const reason = bee && refusal(bee)
+    const reason = bee && refusal(bee, await $.clock.now())
     return reason ? { isDelivered: false, reason } : next(e)
   })
 
+  on('prompt.submit', async ($, e, next) => {
+    if (!viewedAgentId || !isOwnersPrompt(e.origin.kind) || e.text.startsWith(HANDOVER)) return next(e)
+    const now = await $.clock.now()
+    const agent = (await agentRows($, () => true)).find(r => r.id === viewedAgentId)
+    return agent && isCold(agent, now)
+      ? { drop: `${coldFor(agent, now)}: spawn a fresh agent instead, or start the message with ${HANDOVER} to send it anyway.` }
+      : next(e)
+  })
+
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    viewedAgentId = e.props.view.agentId
     if (e.props.hasSurvey) return next(e)
     const now = await $.clock.now()
     const codexRows = (await read($, codex)).map(s => ({

@@ -1,6 +1,6 @@
 {
   "name": "bees-budget",
   "version": "0.1.0",
-  "description": "Refuses SendMessage to a bee past its context line, telling the orchestrator to spawn a fresh bee and brief it from the old one's report",
+  "description": "Refuses SendMessage to a bee past its context line or with a cold cache, and the owner's prompts to a cold agent in view, telling the orchestrator to spawn a fresh bee and brief it from the old one's report; caps a sub-agent's Monitor and foreground Bash waits at 4m30s, inside its 5-minute cache",
   "types": "./types/index.d.ts"
 }
