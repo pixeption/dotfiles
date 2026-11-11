@@ -16,7 +16,7 @@ handoff needs only the preflight.
 
 ## Planning a plan
 
-SKILL.md "Lifecycle" steps 1–4, from `brief draft` to `ready`; the status file's `Stage:` moves at
+A task plan (`plan` skill "Other plan formats") skips this section. SKILL.md "Lifecycle" steps 1–4, from `brief draft` to `ready`; the status file's `Stage:` moves at
 each step, but a stage move is not a commit: planning commits by path only when it stops for the
 owner and at `ready` (SKILL.md "Status and acceptance"). Each review stage is at most two codex rounds, one discovery and one recheck of the
 fixes, never a round 3.

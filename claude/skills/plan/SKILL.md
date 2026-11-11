@@ -30,8 +30,8 @@ Right under the title:
 `Method` only when something was actually verified. Stage lives only in `<plan>.status.md` (bees
 "Status and acceptance"). `Brief approved` appears once the owner approves the brief and never
 changes after: the brief is the only owner-approved part of a plan and is frozen from then on. A
-plan the owner shaped in conversation records that provenance in its header; this alone does not
-waive brief review, whose exemption is defined by bees "Planning a plan".
+plan the owner shaped in conversation records that provenance in its header; a direct
+request for one task is a task plan ("Other plan formats"), with no brief to approve.
 
 ## Checklist
 
@@ -184,6 +184,14 @@ read output the other changes.
   table.
 - **A batch plan** of small rows (bees "Round") has no Requirements or coverage table: each item
   quotes its backlog row and names it in Covers.
+- **A task plan** is what a direct owner request for one task gets — "do TASK-588", "improve X" —
+  however many items it needs, because the request is already the approved brief and the full
+  lifecycle costs more than the task. Its header's Focus quotes the request and names the rows it
+  takes on a `Rows:` line. It has no Requirements, coverage table, brief review, expansion or plan
+  review: the session writes the checklist and items itself, starts at `Stage: running`, and
+  reshapes items as measurements come in. Items still land on green as one commit each and are
+  reviewed after landing, and it still ends on a green final gate. The full lifecycle runs only
+  when the owner asks for a plan, or a round selects the work (bees "Round").
 
 ## Review, landing and the gate
 
