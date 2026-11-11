@@ -21,8 +21,8 @@ case "\$1 \$2" in
   "status "*)                 echo '{"data":{"instances":[{"project":"$PROJ"}]}}';;
   "command editor.status")
     echo >>"$TMP/probes"
-    [[ \$STUB == answering || ( \$STUB == transient && \$(wc -l <"$TMP/probes") -gt 1 ) ]] && echo '{"data":{"result":{"playMode":"stopped"}}}' || echo '{"data":{}}';;
-  "command scene.list_open") echo '{"data":{"result":{"scenes":[]}}}';;
+    [[ \$STUB == answering || ( \$STUB == transient && \$(wc -l <"$TMP/probes") -gt 1 ) ]] && echo '{"playMode":"stopped"}' || exit 17;;
+  "command scene.list_open") echo '{"scenes":[]}';;
   "test "*)
     while [[ \$# -gt 0 ]]; do [[ \$1 == --output ]] && out=\$2; shift; done
     echo '<test-run total="1" passed="1" failed="0" skipped="0"/>' >"\$out";;

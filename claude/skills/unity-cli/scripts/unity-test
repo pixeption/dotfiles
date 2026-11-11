@@ -109,7 +109,7 @@ the test framework's save prompt would cancel the run - discard it in the editor
 fi
 
 # Before the bare --, --timeout bounds the CLI request; after it, it bounds the test run.
-run_tests() { unity command test.run --project-path "$PROJECT" --mode "$MODE" --filter "$FILTER" --filter_type "$TYPE" --format json "$@" -- --timeout "$DEADLINE"; }
+run_tests() { unity command test.run --project-path "$PROJECT" --mode "$MODE" --filter "$FILTER" --filter-type "$TYPE" --format json "$@" -- --timeout "$DEADLINE"; }
 
 if [[ "$MODE" == EditMode ]]; then
   log_slice() { tail -c +"$LOG_FROM" "$LOG"; }
@@ -151,7 +151,7 @@ within ${START_DEADLINE}s; cancellation requested. One editor restart did not he
            | python3 -c 'import sys,json; print(json.dumps(json.load(sys.stdin)["data"]["result"]))') \
     || die "job wait failed for $JOB"
 else
-  run_tests --async_tests true >/dev/null || die "run did not start"
+  run_tests --async-tests true >/dev/null || die "run did not start"
   LAST=""
   finished() { LAST=$(result_json "$PROJECT" test.status); [[ "$(printf '%s' "$LAST" | field status)" == completed ]]; }
   wait_for "$DEADLINE" finished || exit 2

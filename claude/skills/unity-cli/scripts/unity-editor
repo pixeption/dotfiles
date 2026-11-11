@@ -103,7 +103,7 @@ if ! editor_open "$PROJECT"; then
   esac
 fi
 
-unity command editor.set_auto_tick --project-path "$PROJECT" --enable true --format json >/dev/null \
+unity command editor.set_auto_tick --project-path "$PROJECT" --enabled true --result-only >/dev/null \
   || die "up failed at auto-tick: editor set_auto_tick failed — is the editor really up?"
 unity command console.clear --project-path "$PROJECT" --format json >/dev/null 2>&1 || true
 

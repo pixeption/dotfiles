@@ -15,11 +15,11 @@
 - `asset.find --label` is an `AssetDatabase` label (`.meta`), **not** an Addressables label, so
   it cannot answer "is this registered in AssetDB".
 - `asset.get_import_settings --asset <path> [--platform]` reads the importer;
-  `asset.set_import_settings --settings '{...}' --dry_run true` previews the write.
+  `asset.set_import_settings --settings '{...}' --dry-run true` previews the write.
 
 ## `job.batch`
 
-Up to 200 ordered operations, transactional, one Undo step; `dry_run: true` preflights the whole
+Up to 200 ordered operations, transactional, one Undo step; `--dry-run true` preflights the whole
 sequence. Each op's `command` is the full name (`"component add"`; a `global` command by its bare
 name). Project `ui_*` ops run inline (`ui_export` → `ui_check` verified synchronous;
 `ui_apply`/`ui_render` untested inside a batch). Op shape:

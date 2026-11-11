@@ -26,9 +26,9 @@ case "\$1 \$2" in
     else echo '{"data":{"instances":[{"project":"$PROJ","state":"'\$state'"}]}}'; fi;;
   "command script.recompile") touch "$TMP/recompiled"; echo '{"data":{}}';;
   "command script.recompile_status")
-    [[ \$STUB == answered ]] && echo '{"data":{"result":{"status":"up_to_date","failed":false}}}' || echo '{"data":{}}';;
+    [[ \$STUB == answered ]] && echo '{"status":"up_to_date","failed":false}' || exit 17;;
   "command editor.status")
-    [[ \$STUB == answered ]] && echo '{"data":{"result":{"status":"ready","playMode":"stopped"}}}' || echo '{"data":{}}';;
+    [[ \$STUB == answered ]] && echo '{"status":"ready","playMode":"stopped"}' || exit 17;;
   "command test.run") echo run_tests >>"$TMP/calls"; echo '{"data":{}}';;
   *) echo '{"data":{}}';;
 esac

@@ -32,9 +32,9 @@ case "\$1 \$2" in
   "close "*) pkill -f "Unity -projectpath $PROJ "; sleep 0.2;;
   "status "*) alive && echo '{"data":{"instances":[{"project":"$PROJ"}]}}' || echo '{"data":{"instances":[]}}';;
   "command editor.status") [[ \$STUB == missing ]] && { echo '{"errors":[{"code":"REMOTE_COMMAND_NOT_FOUND","message":"no such command"}]}'; exit 13; }
-    alive && echo '{"data":{"result":{"playMode":"stopped"}}}' || echo '{"data":{}}';;
-  "command editor.set_auto_tick") [[ \$STUB == autotick ]] && exit 1; echo '{"data":{"result":{}}}';;
-  "command scene.list_open") echo '{"data":{"result":{"scenes":[{"name":"","path":"","isActive":true,"rootCount":0}]}}}';;
+    alive && echo '{"playMode":"stopped"}' || exit 17;;
+  "command editor.set_auto_tick") [[ \$STUB == autotick ]] && exit 1; echo '{}';;
+  "command scene.list_open") echo '{"scenes":[{"name":"","path":"","isActive":true,"rootCount":0}]}';;
   *) echo '{"data":{"result":{}}}';;
 esac
 EOF

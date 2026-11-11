@@ -61,28 +61,29 @@ in_safe_mode() { log_is_ours && grep -q "^Safe Mode: Only loading a subset of as
 # runs on with no server, so `unity status` omits it and nothing ever answers.
 server_failed() { log_is_ours && grep -m1 "^Failed to start Pipeline Server" "$(editor_log)"; }
 
-# Prints a tool's decoded data.result as one JSON line, or the single token `unreachable` — which is
-# what a mid-domain-reload or Play-mode editor looks like, and is "still working", not an error.
-# data.result is sometimes a JSON-encoded string rather than an object; this decodes both.
-# A command the editor does not have is a bug in the caller, not a busy editor: it ends the whole
-# script (the call runs in a $(...) subshell, where exit would only end the subshell).
+# Prints a tool's result as one JSON line, or the single token `unreachable` — which is what a
+# busy (exit 17), mid-domain-reload or Play-mode editor looks like: "still working", not an error.
+# The result is sometimes a JSON-encoded string rather than an object; this decodes both.
+# A command the editor lacks (exit 13) or a refused parameter (exit 2) is a bug in the caller, not
+# a busy editor: it ends the whole script (the call runs in a $(...) subshell, where exit would only
+# end the subshell).
 result_json() {                      # result_json <project> <tool> [args...]
-  local project=$1; shift
-  local out
-  out=$(unity command "$1" --project-path "$project" --format json "${@:2}" 2>/dev/null | python3 -c '
+  local project=$1 tool=$2 out rc; shift 2
+  out=$(unity command "$tool" --project-path "$project" --result-only "$@" 2>/dev/null); rc=$?
+  if (( rc == 13 || rc == 2 )); then
+    echo "unity command $tool: $(printf '%s' "$out" | python3 -c 'import sys,json; print(json.load(sys.stdin)["errors"][0]["message"])' 2>/dev/null)" >&2
+    kill -TERM $$
+  fi
+  (( rc == 0 )) || { printf unreachable; return; }
+  printf '%s' "$out" | python3 -c '
 import sys, json
 try:
-    d = json.load(sys.stdin)
-    missing = [e for e in d.get("errors") or [] if e.get("code") == "REMOTE_COMMAND_NOT_FOUND"]
-    if missing: print("no_such_command:" + missing[0].get("message", "")); sys.exit()
-    r = (d.get("data") or {}).get("result")
+    r = json.load(sys.stdin)
     if isinstance(r, str): r = json.loads(r)
     print("unreachable" if r is None else json.dumps(r))
 except Exception:
     print("unreachable")
-' 2>/dev/null)
-  case $out in no_such_command:*) echo "unity command $1: ${out#no_such_command:}" >&2; kill -TERM $$;; esac
-  printf '%s' "${out:-unreachable}"
+' 2>/dev/null
 }
 
 field() { python3 -c 'import sys,json;print(json.loads(sys.stdin.read()).get(sys.argv[1],""))' "$1" 2>/dev/null; }

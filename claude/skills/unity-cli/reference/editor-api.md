@@ -4,8 +4,8 @@ Conventions for writing tools, the direct HTTP escape hatch, method reload and c
 
 ## Conventions
 
-- Destructive/overwriting tools take `confirm`/`dry_run`; `dry_run` previews and **wins even if
-  `confirm` is also set**; without `confirm: true` the call is refused, not defaulted.
+- Destructive/overwriting tools take `--confirm`/`--dry-run`; `--dry-run` previews and **wins even if
+  `--confirm` is also set**; without `--confirm true` the call is refused, not defaulted.
 - Asset/settings/package writes are **not** undoable (only scene/object mutations are, in one Undo
   step): validate before writing.
 - Object-reference parameters (`target`, `parent`, `material`, …) accept a plain `hierarchyPath`,
@@ -58,8 +58,8 @@ in SKILL.md ("Compiles"); it is deferred during Play.
 
 `capture.game_view` defaults to `--source screen`: the composited backbuffer including Screen
 Space Overlay canvases, in Edit Mode and Play Mode alike. `--source camera` captures a camera
-target only and misses overlays; passing `--camera` without `--source` also selects camera capture. `--save_path <path>` for a path-only result;
-`--include_inline_image true` also returns image data. Never use `capture.screenshot` (`unity command capture screenshot`) for a Play Mode shot: it renders
+target only and misses overlays; passing `--camera` without `--source` also selects camera capture. `--output-path <path>` for a path-only result;
+`--include-inline-image true` also returns image data. Never use `capture.screenshot` (`unity command capture screenshot`) for a Play Mode shot: it renders
 the camera offscreen and drops Screen Space Overlay UI, so take `capture.game_view --output-path`.
 
 For `Core.View` UI, use `unity-ui` (`ui_render`/`ui_validate`) or `unity-ui-live` in Play Mode,

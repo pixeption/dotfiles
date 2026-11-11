@@ -6,10 +6,10 @@ description: >-
 
 # Unity CLI + Unity Pipeline
 
-> Written for **Unity CLI `1.0.0-beta.14`**, **Pipeline `0.9.1-exp.1`**, **Unity `6000.6.2f1`**.
+> Written for **Unity CLI `1.0.0-beta.17`**, **Pipeline `0.10.0-exp.1`**, **Unity `6000.6.2f1`**.
 > Both tools are pre-release and flags move on every upgrade: after any `unity self-update` or
 > `unity pipeline upgrade`, trust `unity <cmd> --help`, `unity commands --format json` and
-> `unity list --project-path <dir> --format json` over this file, and fix the file.
+> `unity command --project-path <dir> --detail full --format json` over this file, and fix the file.
 
 Two different things that compose:
 
@@ -20,7 +20,7 @@ Two different things that compose:
 | Needs an editor running? | no | yes |
 | Purpose | install/manage editors, spawn batch-mode editors | drive a live editor: test, author, inspect, iterate |
 
-The CLI is the client, the package is the server: `unity command`/`unity list` only work once the
+The CLI is the client, the package is the server: `unity command` only works once the
 package is in the target project. Updating the CLI does not update the package, and vice versa.
 
 **Editor commands are grouped**: `unity command <group> <name>` (`unity command editor status`,
@@ -29,11 +29,13 @@ package is in the target project. Updating the CLI does not update the package, 
 stays one shell word. Project `[CliCommand]`s declared without a group (`ui_*`, `agent_sync`,
 `devconsole`) live in `global` and run by bare name. An ungrouped built-in name (`editor_status`,
 `run_tests`) fails with exit 13 `REMOTE_COMMAND_NOT_FOUND` naming its replacement; `unity command
---obsolete-command-names` lists them all. `_common.sh`'s `result_json` ends the calling helper on
-that failure, printing the message, so a helper with an old name fails at once instead of polling.
+--obsolete-command-names` lists them all. Built-in command parameters are kebab-case
+(`--filter-type`, `--dry-run`), and an unknown one is refused with exit 2 `INVALID_COMMAND_ARGS`
+whose message lists the valid ones. `_common.sh`'s `result_json` ends the calling helper on exit 13
+or 2, printing the message, so a helper with an old name or flag fails at once instead of polling.
 Offline test: `tests/result-json.sh`.
 
-Everyday verbs: `status`, `list`, `open`, `close`, `recompile`, `test`, `run`, `command` (alias
+Everyday verbs: `status`, `open`, `close`, `recompile`, `test`, `run`, `command` (alias
 `cmd`), `job`. `unity --help` has the rest (`assets`, `docs`, `pipeline`, `mcp`, `editors`,
 `config`, `watch`, `shell`, …), and `unity commands --grep <pattern>` finds a CLI command by
 keyword across names, descriptions and options. This repo builds through `game-build`, not `unity build`.
@@ -61,7 +63,7 @@ Accept a run only when `unity-test` reported no `FILTER MISMATCH` and `passed/to
 expect: a filter that matches fewer tests than you meant still goes green. The full suite runs once
 at the end, through `unity-suite`.
 
-**Project flag**: live-editor commands (`unity command`, `recompile`, `job`, `list`) take
+**Project flag**: live-editor commands (`unity command`, `recompile`, `job`) take
 `--project-path <dir>`; `unity assets` takes `--project <dir>`; `unity test`, `open`, `close` and
 `run` take the project as a positional argument.
 
@@ -109,7 +111,7 @@ unity-editor ensure [project] [--deadline 30]             restart only if it sta
 `up` does, in order: skip `unity open` if `unity status` already shows a live editor for the
 project (headless or windowed, whichever it is); otherwise `unity open <project> --args
 "-batchmode -automated -logFile <project>/Logs/Editor.log"` and wait for it; `editor.set_auto_tick
---enable true`; `console.clear`; `scene.open` the `--scene` you named if a different one is
+--enabled true`; `console.clear`; `scene.open` the `--scene` you named if a different one is
 active; report the active scene and its `rootCount`. Why each step exists:
 
 - **Headless by default.** A windowed editor takes the user's focus on every launch, and `open
@@ -130,7 +132,8 @@ active; report the active scene and its `rootCount`. Why each step exists:
   `editor.status`'s `status == "blocked_by_dialog"` names `dialog.title`/`buttons`; `GET /api/dialog`
   is the deeper check.
 - **A compile error at launch never answers, so `up` doesn't wait.** A headless editor logs the
-  `error CS` lines and exits 1 (it has no Safe Mode). A windowed one opens into Safe Mode instead:
+  `error CS` lines and exits 1 (it has no Safe Mode); one that exits 1 with no `error CS` lines
+  failed its package resolve (see [`reference/upgrades.md`](reference/upgrades.md), sign-in). A windowed one opens into Safe Mode instead:
   the Pipeline server never starts, no descriptor is written, `unity status` shows nothing, and
   every call answers "No Pipeline instance found" while the process is plainly running (`pgrep`).
   `unity-wait ready` checks the editor log between status polls — the `error CS` lines once a
@@ -143,8 +146,8 @@ active; report the active scene and its `rootCount`. Why each step exists:
   too, but it reads `null` again ~60 s after launch, so don't poll it.
 - **An editor whose Pipeline server failed to bind looks like no editor too.** It logs `Failed to
   start Pipeline Server: Address already in use` and runs on with no server, absent from `unity
-  status`. Keep `m_Port` at `0` (auto-assign) in `ProjectSettings/Packages/com.unity.pipeline/
-  EditorPipelineConfig.json`, so two copies of a project (a lane worktree) get distinct ports, and
+  status`. Keep `m_Port` at `0` (auto-assign) in `UserSettings/Packages/com.unity.pipeline/
+  EditorPipelineConfig.json` (git-ignored, per checkout), so two copies of a project (a lane worktree) get distinct ports, and
   read the port from `unity status` or the descriptor rather than assuming one. Auto-assign probes
   and then binds, so two editors starting at the same moment can race for one port: `unity-wait
   ready` exits 3 on that log line, and `up` force-closes and relaunches once, which probes again. A
@@ -161,7 +164,7 @@ active; report the active scene and its `rootCount`. Why each step exists:
 - **`unity open` on a project with a live editor starts nothing**: it reports `alreadyOpen: true`
   and that editor's `pid`. `unity-editor up` still checks `unity status` first, so a reused editor
   gets the same auto-tick, console and scene steps as a fresh one.
-- **`editor.set_auto_tick --enable true`**: an unfocused windowed editor throttles its update loop,
+- **`editor.set_auto_tick --enabled true`**: an unfocused windowed editor throttles its update loop,
   so `script.recompile`/`test.run` make no progress, a full-deadline symptom with no editor activity. A
   headless editor reports it already enabled; the call is harmless there.
 - **Check the active scene before `editor.playmode.start`.** A headless editor always starts on an untitled
@@ -192,7 +195,7 @@ own HTTP timeout and the result is a real object keyed by job id, not a shared f
 can stomp. Jobs are in-memory: a domain reload or editor restart discards them, so every run first runs
 `unity-wait recompile`, which also keeps an edit since the last compile from being tested against
 the old assemblies. PlayMode cannot detach (entering Play drops the
-request), so it uses `--async_tests true` and polls `test.status`. The script refuses an **empty** filter (no filter =
+request), so it uses `--async-tests true` and polls `test.status`. The script refuses an **empty** filter (no filter =
 the whole suite, perf benchmarks included), exits 1 on a filter that matches **zero** tests
 (`FilterApplied` still echoes it), and refuses an EditMode run while `playMode != stopped` (it would
 make no progress).
@@ -416,7 +419,7 @@ unity test --mode EditMode <project> --filter <filter> --output /abs/path/report
   licensing client: report it as environmental and do not commit, the unit has no evidence. One
   second invocation is allowed to get a clean error; never poll the first for minutes.
 
-## Exit codes and result envelopes
+## Exit codes and results
 
 `unity commands --format json` → `data.exitCodes` lists every code with its error codes and
 whether a retry can help.
@@ -437,18 +440,24 @@ whether a retry can help.
 | 12 | no editor answered: none running, none matches, or refused (`EDITOR_NOT_RUNNING`, `STATUS_NO_INSTANCES`, …) |
 | 13 | the editor answered but has no command by that name (`REMOTE_COMMAND_NOT_FOUND`, an ungrouped built-in name included) |
 | 14 | timed out: editor request, HTTP request, batch run (`EDITOR_TIMEOUT`, `BATCH_TIMEOUT`, …) |
+| 15 | a cloud build or job the command waited on failed (`RUN_FAILED`) |
+| 16 | a cloud job waits on a person to resume or approve it (`JOB_SUSPENDED`) |
+| 17 | the editor answered but is busy: loading, compiling, reloading, Safe Mode (`EDITOR_BUSY`) |
+| 18 | the editor answered but a modal dialog blocks it (`EDITOR_BLOCKED_BY_DIALOG`) |
 | 130 | Ctrl-C |
 | 141 | stdout reader closed the pipe |
 | 143 | SIGTERM |
 
 Batch commands collapse most failures into 6, so use the NUnit XML or the JSON envelope to learn
-*why*. `unity command` returns a structured envelope (`{ "success", "command", "data", "errors",
-"warnings" }`): branch on `.success`/`.errors`, and inspect nested `data.result.success` when
-present (a failed `script.eval` can still report top-level success). `--result-only` prints just the
-tool's result as parsed JSON, which is all a script usually wants (not combinable with
-`--detach`). The `*_status` commands (`script.recompile_status`, `test.status`, …) return a parsed object
-in `data.result`; other commands may still return a JSON-encoded **string** there, so decode
-defensively (`_common.sh`'s `result_json` handles both shapes).
+*why*. For `unity command`, branch on the exit code first. On success `--format json` (or `--json`)
+and `--result-only` both print the command's **bare result**, no envelope. On failure they differ:
+`--result-only` prints a JSON envelope whose `errors[]` carry `code` and `message`; `--format json`
+prints the Editor's plain-text message for an unknown command or parameter (exit 13, 2) and the
+command's own result for a command that failed running (a failed `script.eval`: exit 6, its
+`success: false`, `errorCode`, `errorDetails`). So scripts use `--result-only` (not combinable with
+`--detach`). `--detach`, `unity job status` and `unity job wait` print the `{ "success", "data", … }`
+envelope. A result may be a JSON-encoded **string**, so decode defensively (`_common.sh`'s
+`result_json` handles both shapes).
 
 For headless diagnostics: `unity run <project> --command <name> --log-file /abs/path/editor.log
 --timeout 120 -- <tool flags>` writes and streams a per-run log (`--no-tail` to write only).
@@ -463,7 +472,7 @@ Read the one you need when the task reaches it:
 - [`reference/assets-batch.md`](reference/assets-batch.md) — importing/exporting
   `.unitypackage`s, `asset.find`, import settings, or a transactional `job.batch`.
 - [`reference/editor-api.md`](reference/editor-api.md) — before a destructive or non-undoable
-  tool (`confirm`/`dry_run`, `editor.save_all`, Play Mode as a scoped borrow), the direct HTTP API, method
+  tool (`--confirm`/`--dry-run`, `editor.save_all`, Play Mode as a scoped borrow), the direct HTTP API, method
   reload without a domain reload, or capturing the game view.
 - [`reference/upgrades.md`](reference/upgrades.md) — before an upgrade (the `unity-cli-upgrade` skill
   runs it), or when an asmdef declares Pipeline commands.

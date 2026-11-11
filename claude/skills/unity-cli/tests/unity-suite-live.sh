@@ -33,13 +33,13 @@ cat >"$TMP/home/.unity/bin/unity" <<EOF
 #!/usr/bin/env bash
 case "\$1 \$2" in
   "status "*) [[ \$STUB == closed ]] && echo '{"data":{"instances":[]}}' || echo '{"data":{"instances":[{"project":"$PROJ"}]}}';;
-  "command editor.status")    echo '{"data":{"result":{"status":"ready","playMode":"stopped"}}}';;
-  "command script.recompile_status") echo '{"data":{"result":{"status":"up_to_date","failed":false}}}';;
-  "command scene.list_open") echo '{"data":{"result":{"scenes":[]}}}';;
+  "command editor.status")    echo '{"status":"ready","playMode":"stopped"}';;
+  "command script.recompile_status") echo '{"status":"up_to_date","failed":false}';;
+  "command scene.list_open") echo '{"scenes":[]}';;
   "command test.list")
-    [[ \$STUB == nolist ]] && { echo '{"data":{}}'; exit 0; }
+    [[ \$STUB == nolist ]] && exit 17
     cat='[]'; [[ \$STUB == excluded ]] && cat='["Integration"]'
-    echo '{"data":{"result":{"Tests":[{"FullName":"N.FooTests.A","Categories":[]},{"FullName":"N.FooTests.B","Categories":'"\$cat"'},{"FullName":"N.BarTests.C","Categories":[]},{"FullName":"N.BazTests.D","Categories":["Integration"]}]}}}';;
+    echo '{"Tests":[{"FullName":"N.FooTests.A","Categories":[]},{"FullName":"N.FooTests.B","Categories":'"\$cat"'},{"FullName":"N.BarTests.C","Categories":[]},{"FullName":"N.BazTests.D","Categories":["Integration"]}]}';;
   "command test.run")
     while [[ \$# -gt 0 ]]; do [[ \$1 == --filter ]] && echo "\$2" >"$TMP/filter"; shift; done
     echo "run_tests \$(cat "$TMP/filter")" >>"$TMP/calls"

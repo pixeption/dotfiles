@@ -39,9 +39,9 @@ case "\$1 \$2" in
   "command scene.list_open") python3 "$TMP/scenes.py" list;;
   "command script.eval") echo eval >>"$TMP/evals"; while [[ \$1 != --code ]]; do shift; done; python3 "$TMP/scenes.py" eval "\$2";;
   "status "*)             echo '{"data":{"instances":[{"project":"$PROJ"}]}}';;
-  "command editor.status") echo '{"data":{"result":{"playMode":"stopped"}}}';;
+  "command editor.status") echo '{"playMode":"stopped"}';;
   "command script.recompile")    echo recompile >>"$TMP/recompiles"; echo '{"data":{}}';;
-  "command script.recompile_status") echo '{"data":{"result":{"status":"up_to_date","failed":false}}}';;
+  "command script.recompile_status") echo '{"status":"up_to_date","failed":false}';;
   "command test.run")
     log="$PROJ/Logs/Editor.log"; [[ -f \$log ]] || log="$TMP/home/Library/Logs/Unity/Editor.log"
     echo '[PipelineTestRunner] Running 3 tests' >>"\$log"
@@ -74,7 +74,8 @@ cmd = sys.argv[1]
 if cmd == "dirty": sys.exit(0 if any(s["isDirty"] for s in scenes) else 1)
 if cmd == "list":
     unreadable = stub == "noscenes" or (stub == "verifyfail" and os.path.exists(os.path.join(tmp, "evals-done")))
-    print('{"data":{}}' if unreadable else json.dumps({"data": {"result": {"scenes": scenes}}})); sys.exit()
+    if unreadable: sys.exit(17)
+    print(json.dumps({"scenes": scenes})); sys.exit()
 code = sys.argv[2]
 if stub == "evalfail": sys.exit(1)
 if stub == "race":

@@ -30,6 +30,11 @@ commands.
   `--list` names its files and `--path references/<file>.md` prints one. It describes the CLI
   binary, not the project's Pipeline package, and its claims need the same verification as a
   changelog.
+- **An editor started by `unity open` (and so `unity-editor up`) downloads packages with the CLI's
+  own sign-in, not Hub's.** With `unity auth status` reporting `SESSION_EXPIRED`, a resolve that
+  needs a download fails with "You are not signed in", and a headless editor exits 1 with no
+  `error CS` lines. The fix is `unity auth login`; a project whose packages are all cached opens
+  regardless.
 - `unity open --wait` (macOS/Linux) blocks until the editor exits and reports a crash or licensing
   failure as exit 6: for CI, not a live session.
 - `unity mcp` survives recompiles (the auth token persists across domain reloads); editor restarts

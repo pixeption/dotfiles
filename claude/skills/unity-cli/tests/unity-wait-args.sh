@@ -9,7 +9,7 @@ touch "$PROJ/ProjectSettings/ProjectVersion.txt"
 PROJ=$(cd "$PROJ" && pwd)
 cat >"$TMP/home/.unity/bin/unity" <<STUB
 #!/usr/bin/env bash
-echo '{"data":{"result":{"status":"ready","playMode":"stopped"}}}'
+echo '{"status":"ready","playMode":"stopped"}'
 STUB
 chmod +x "$TMP/home/.unity/bin/unity"
 check() {                            # check <name> <want exit> <args...>
