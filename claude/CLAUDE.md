@@ -71,8 +71,8 @@ up in a consumer, find the root cause and **fix it in the owning package, with a
   mirror — never implement there). Fix it under `GameCore/Packages/<pkg>/`, in the same lane and
   commit series as the game change that needs it. Syncing the old repo is owner-triggered, per nono4u's ADR-016.
 - **game-build** is a git package pinned to a full commit SHA in `Game/Packages/manifest.json`. Fix
-  it in a game-build clone, verify it there, publish it, then bump the manifest's full SHA on
-  purpose; the published commit is reviewed like any landed item.
+  it directly in `~/code/game-build` — never a new worktree or clone of it — verify it there,
+  publish it, then bump the manifest's full SHA on purpose; the published commit is reviewed like any landed item.
 
 - Read the package's CLAUDE.md/README/spec before deciding where the fix belongs.
 - Never patch a generated or scratch artifact (e.g. a converter's workspace file) to get past a
