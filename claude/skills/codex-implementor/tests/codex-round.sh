@@ -192,12 +192,14 @@ then ok "recheck r1 starts fresh"; else bad "recheck r1" "$(cat "$STUB_CALLS/cod
 
 # tester: only the restricted agent on a server holding its exact permissions, never the CLI.
 mkdir -p "$TMP/work/tools/agents"; printf '#!/bin/sh\n' > "$TMP/work/tools/agents/tester-exec"; chmod +x "$TMP/work/tools/agents/tester-exec"
+mkdir -p "$TMP/work/.claude/agents"; printf -- '---\nname: playtester\n---\n\nPlay with h.screen.\n' > "$TMP/work/.claude/agents/playtester.md"
 export ANSWER="Played." OC_LOG="$TMP/oc-tester.log"; oc_log "$ANSWER" > "$OC_LOG"
 tester=(tester --role playtester --lane lane-3)
 if round 0 "${tester[@]}" --url "$live" && grep -q -- "--agent tester-playtester --auto" "$STUB_CALLS/opencode" &&
    [ "$(jq -c '[.role, .lane, (.pid | type)]' "$STUB_CALLS/tester-run")" = '["playtester","lane-3","number"]' ] &&
-   [ ! -e "$TMP/work/.agent/tester-run.json" ] && grep -q 'tools/agents/tester-exec playtester lane-3 --' "$STUB_CALLS/opencode"
-then ok "tester runs the tester agent with its role and lane bound for the round"; else bad "tester on OpenCode" "$(cat "$TMP/err/$n")"; fi
+   [ ! -e "$TMP/work/.agent/tester-run.json" ] && grep -q 'tools/agents/tester-exec playtester lane-3 --' "$STUB_CALLS/opencode" &&
+   grep -q 'Play with h.screen.' "$STUB_CALLS/opencode" && ! grep -q 'name: playtester' "$STUB_CALLS/opencode"
+then ok "tester runs the tester agent with its role's instructions and its role and lane bound for the round"; else bad "tester on OpenCode" "$(cat "$TMP/err/$n")"; fi
 for drift in '.[0].permission += [{permission: "read", pattern: "*", action: "allow"}]' '.[0].permission |= map(select(.pattern != "*$*"))' \
              '.[0].permission |= (.[1:] + .[:1])' '.[0].mode = "subagent"' '.[0].name = "build"'; do
   jq "$drift" <<<"$tester_agent" > "$TMP/www/agent"

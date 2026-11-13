@@ -26,7 +26,8 @@ Exit 0 finished · 1 failed or refused · 2 usage · 3 codex unavailable; then r
 
 `tester --role <playtester|auditor> --lane <lane> -C <that lane> -p <brief> -o <out>` runs one
 `/playtest` session as OpenCode agent `tester-<role>`, which may run only the lane's
-`tools/agents/tester-exec`; it binds the role and lane for that script and refuses rather than run
+`tools/agents/tester-exec`, with the lane's `.claude/agents/<role>.md` body before the brief as the
+Claude tester has it; it binds the role and lane for that script and refuses rather than run
 unguarded, never on the CLI. Launch it only by the line the repo's playtest script prints
 (nono4u: `playtest launch <run> <brief-file>`), since that names the run's own role and lane.
 

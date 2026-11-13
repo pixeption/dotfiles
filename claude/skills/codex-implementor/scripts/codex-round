@@ -14,7 +14,8 @@
 # the same read-only round without the verdict (agent review-followup); both CLI read-only.
 # tester runs a playtest session as OpenCode agent tester-<role>, which may run only
 # `tools/agents/tester-exec` of -C: before the prompt it probes the live server's effective rules
-# for that agent (tester_probes), binds role and lane into <dir>/.agent/tester-run.json for tester-exec
+# for that agent (tester_probes), prepends <dir>/.claude/agents/<role>.md's body (the Claude tester's
+# agent definition) to the prompt, binds role and lane into <dir>/.agent/tester-run.json for tester-exec
 # to read (removed when the round ends), and refuses rather than run unguarded: never the CLI.
 # -o is taken verbatim and refused when it already holds a round. -u labels the failed-round
 # `BEES: results=<unit>:blocked:-` line. --repo is a sibling the round touches outside -C, checked
@@ -213,8 +214,10 @@ cli_resume_checks() {
 }
 
 tester_exec="$workdir/tools/agents/tester-exec"
+tester_agent_file="$workdir/.claude/agents/${tester_role}.md"
 if [ "$job" = tester ]; then
   [ -x "$tester_exec" ] || die 1 "tester: no $tester_exec to confine the session to"
+  [ -f "$tester_agent_file" ] || die 1 "tester: no $tester_agent_file to give the session its role's instructions"
   case "$session" in ""|ses_*) ;; *) die 1 "tester: $session is a codex CLI session; tester mode never runs on the CLI" ;; esac
   run_state="$workdir/.agent/tester-run.json"
   bound_pid="$(jq -r '.pid // empty' "$run_state" 2>/dev/null)"
@@ -238,7 +241,9 @@ if [ "$channel" = cli ]; then
 fi
 
 if [ "$job" = tester ]; then
-  preamble="You are the ${tester_role} of lane ${lane}. Every command you run is one Bash call of the form \`tools/agents/tester-exec ${tester_role} ${lane} -- <command>\`, run from ${workdir}; nothing else is allowed, and a refused command is refused for good."
+  preamble="You are the ${tester_role} of lane ${lane}. Every command you run is one Bash call of the form \`tools/agents/tester-exec ${tester_role} ${lane} -- <command>\`, run from ${workdir}; nothing else is allowed, and a refused command is refused for good. Your role's instructions, which the Claude tester gets as its agent definition, follow; read their hook as tester-exec.
+
+$(awk 'n >= 2; /^---$/ { n++ }' "$tester_agent_file")"
 elif [ "$role" = impl ]; then
   preamble="Before acting, read ~/.claude/CLAUDE.md and $workdir/CLAUDE.md. A nearer CLAUDE.md applies to its subtree: read the ones on the path to each directory you edit, and no others. Follow them as user and repository guidance. Read a skill file only when the brief names it, and only the part it names."
 else
