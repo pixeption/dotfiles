@@ -24,6 +24,12 @@ $S/opencode-preflight --stop                                               # sto
 
 Exit 0 finished · 1 failed or refused · 2 usage · 3 codex unavailable; then read the out-file and the change.
 
+`tester --role <playtester|auditor> --lane <lane> -C <that lane> -p <brief> -o <out>` runs one
+`/playtest` session as OpenCode agent `tester-<role>`, which may run only the lane's
+`tools/agents/tester-exec`; it binds the role and lane for that script and refuses rather than run
+unguarded, never on the CLI. Launch it only by the line the repo's playtest script prints
+(nono4u: `playtest launch <run> <brief-file>`), since that names the run's own role and lane.
+
 ## Models and effort
 
 | model | id (opencode / codex) | default effort |

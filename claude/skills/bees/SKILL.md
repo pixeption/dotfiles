@@ -59,8 +59,10 @@ session's first codex review, or "Plan close" at the green final gate.
 An item carries its `plan` skill score, 1–5; one you cannot score is a read-only **diagnosis** that
 returns the split and real scores, or a scout if you can write its report's headings now.
 
-1. **Codex only reviews**: plan reviews, code reviews and rechecks by `codex-review`, `-e high`
-   for 5 or more, else medium, so no model checks its own vendor's work.
+1. **Codex reviews and plays**: plan reviews, code reviews and rechecks by `codex-review`, `-e high`
+   for 5 or more, else medium, so no model checks its own vendor's work; and `/playtest` tester
+   sessions beside the Claude testers, launched only through the repo's playtest script and
+   `codex-round`'s `tester` job, whose guards bind it as a Claude tester's hooks do.
 2. **Everything else is a Claude bee's**: **implement or fix code** — production or tool logic, and
    repairing existing tests it breaks — and **new tests** and authoring at volume (corpus, fixture
    or catalogue cases, inventories, mechanical migrations, planted breaks), `bee-opus-low` for 1–2
