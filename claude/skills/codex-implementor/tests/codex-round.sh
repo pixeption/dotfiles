@@ -8,13 +8,14 @@ set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 SCRIPT="$here/../scripts/codex-round"
 TMP=$(mktemp -d); srv=""; stale=""; other=""; fakes=""; trap 'kill $srv $stale $other $fakes 2>/dev/null; rm -rf "$TMP"' EXIT
-export HOME="$TMP/home" PATH="$TMP/bin:$PATH" OPENCODE_ROUND_POLL=1
+export HOME="$TMP/home" PATH="$TMP/bin:$PATH" OPENCODE_ROUND_POLL=1 OC_WORK="$TMP/work"
 mkdir -p "$TMP/bin" "$HOME/.local/bin" "$HOME/.codex/sessions" "$TMP/www" "$TMP/www-stale" "$TMP/srv" "$TMP/work" "$TMP/out" "$TMP/err"
 
 cat > "$TMP/bin/opencode" <<'STUB'
 #!/usr/bin/env bash
 echo "$*" >> "$STUB_CALLS/opencode"
 [ "$1" = run ] && cat "$OC_LOG"
+[ "$1" = run ] && cp "$OC_WORK/.agent/tester-run.json" "$STUB_CALLS/tester-run" 2>/dev/null
 [ "$1" = run ]
 STUB
 cat > "$HOME/.local/bin/codex" <<'STUB'
@@ -62,6 +63,12 @@ dead="http://127.0.0.1:$(free_port)"
 fence='{"permission": {"external_directory": {"*": "allow"}},
   "agent": {"review-discovery": {"permission": {"edit": "deny"}}, "review-followup": {"permission": {"edit": "deny", "task": {"*": "deny", "scout": "allow"}}}}}'
 echo "$fence" > "$TMP/www/config"
+# /agent's effective rules for the tester agent: the global allows first, then the agent's own.
+rules() { jq -nc '$ARGS.positional | map(split(" ") | {permission: .[0], pattern: (.[1:] | join(" ")), action: "deny"})' --args "$@"; }
+tester_agent=$(jq -nc --argjson deny "$(rules '* *' 'bash *' 'bash *;*' 'bash *&*' 'bash *|*' 'bash *$*' 'bash *`*' 'bash *>*' 'bash *<*')" '
+  [{name: "tester-playtester", mode: "primary", permission: ([{permission: "*", pattern: "*", action: "allow"}, {permission: "bash", pattern: "*", action: "allow"}]
+    + $deny[:2] + [{permission: "bash", pattern: "tools/agents/tester-exec *", action: "allow"}] + $deny[2:])}]')
+echo "$tester_agent" > "$TMP/www/agent"
 echo '{"providers": [{"id": "openai", "models": {"gpt-6.1-sol": {}, "gpt-6.1-sol-fast": {}}}]}' > "$TMP/www/config_providers"
 echo '[]' > "$TMP/www/permission"
 echo 'Brief.' > "$TMP/prompt"
@@ -182,6 +189,26 @@ then ok "an explicit -s wins over the auto-resume"; else bad "explicit -s" "$(ca
 prior review-C-r0.txt 0199-uuid "-m openai/gpt-6.1-sol -e medium"
 if OUT_NAME=review-C-r1.txt round 0 review --url "$dead" --no-subagents && ! grep -q resume "$STUB_CALLS/codex"
 then ok "recheck r1 starts fresh"; else bad "recheck r1" "$(cat "$STUB_CALLS/codex")"; fi
+
+# tester: only the restricted agent on a server holding its exact permissions, never the CLI.
+mkdir -p "$TMP/work/tools/agents"; printf '#!/bin/sh\n' > "$TMP/work/tools/agents/tester-exec"; chmod +x "$TMP/work/tools/agents/tester-exec"
+export ANSWER="Played." OC_LOG="$TMP/oc-tester.log"; oc_log "$ANSWER" > "$OC_LOG"
+tester=(tester --role playtester --lane lane-3)
+if round 0 "${tester[@]}" --url "$live" && grep -q -- "--agent tester-playtester --auto" "$STUB_CALLS/opencode" &&
+   [ "$(jq -c '[.role, .lane, (.pid | type)]' "$STUB_CALLS/tester-run")" = '["playtester","lane-3","number"]' ] &&
+   [ ! -e "$TMP/work/.agent/tester-run.json" ] && grep -q 'tools/agents/tester-exec playtester lane-3 --' "$STUB_CALLS/opencode"
+then ok "tester runs the tester agent with its role and lane bound for the round"; else bad "tester on OpenCode" "$(cat "$TMP/err/$n")"; fi
+for drift in '.[0].permission += [{permission: "read", pattern: "*", action: "allow"}]' '.[0].permission |= map(select(.pattern != "*$*"))' \
+             '.[0].permission |= (.[1:] + .[:1])' '.[0].mode = "subagent"' '.[0].name = "build"'; do
+  jq "$drift" <<<"$tester_agent" > "$TMP/www/agent"
+  if round 1 "${tester[@]}" --url "$live" && ! called opencode && ! called codex && grep -q 'lacks agent tester-playtester' "$TMP/err/$n" && [ ! -e "$TMP/work/.agent/tester-run.json" ]
+  then ok "tester refused on a server whose agent drifted: $drift"; else bad "tester permission drift $drift" "$(cat "$TMP/err/$n")"; fi
+done
+echo "$tester_agent" > "$TMP/www/agent"
+if round 3 "${tester[@]}" --url "$dead" && ! called codex && [ ! -e "$out" ] && grep -q 'never falls back to the codex CLI' "$TMP/err/$n"
+then ok "tester never falls back to the CLI"; else bad "tester CLI fallback" "$(cat "$TMP/err/$n")"; fi
+if round 1 "${tester[@]}" --url "$live" -s 0199-uuid && ! called codex && ! called opencode
+then ok "tester refuses a CLI session"; else bad "tester CLI resume" "$(cat "$TMP/err/$n")"; fi
 
 n=$((n + 1)); out="$TMP/out/r$n.txt"; echo keep > "$out"; export STUB_CALLS="$TMP/calls/$n"; mkdir -p "$STUB_CALLS"
 "$SCRIPT" implement -C "$TMP/work" -p "$TMP/prompt" -o "$out" --url "$dead" 2>/dev/null; code=$?

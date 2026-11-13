@@ -6,11 +6,16 @@
 #   codex-round <implement|run|review|advise> -C <dir> -p <prompt-file> -o <out-file> [-u <unit>]...
 #               [--repo <dir>]... [-m openai/gpt-6.1-sol] [-e medium] [-s <session> | --fresh <reason>]
 #               [--no-subagents] [--title <t>] [--port 4096|--url <url>]
+#   codex-round tester --role <playtester|auditor> --lane <lane> -C <dir> -p <prompt-file> -o <out-file> …
 #
 # Jobs: implement and run edit in place (OpenCode's default agent with --auto; CLI
 # danger-full-access, since they run in a claimed lane and drive Unity). review must end in
 # APPROVE/CHANGES_REQUIRED (agent review-discovery, review-followup with --no-subagents: scouts only); advise is
 # the same read-only round without the verdict (agent review-followup); both CLI read-only.
+# tester runs a playtest session as OpenCode agent tester-<role>, which may run only
+# `tools/agents/tester-exec` of -C: before the prompt it probes the live server's effective rules
+# for that agent (tester_probes), binds role and lane into <dir>/.agent/tester-run.json for tester-exec
+# to read (removed when the round ends), and refuses rather than run unguarded: never the CLI.
 # -o is taken verbatim and refused when it already holds a round. -u labels the failed-round
 # `BEES: results=<unit>:blocked:-` line. --repo is a sibling the round touches outside -C, checked
 # against the server's fence. -e is OpenCode's --variant and the CLI's model_reasoning_effort.
@@ -100,7 +105,7 @@ stop_round() {
 job="${1:-}"; [ $# = 0 ] || shift
 [ "$job" != stop ] || { [ $# = 1 ] || die 2 "usage: codex-round stop <out-file>"; stop_round "$1"; }
 case "$job" in
-  implement|run|review|advise) ;;
+  implement|run|review|advise|tester) ;;
   -h|--help) grep '^#' "$0" | sed '1d; s/^# \{0,1\}//'; exit 0 ;;
   *) die 2 "usage: codex-round <implement|run|review|advise> -C <dir> -p <prompt-file> -o <out-file> … (see --help)" ;;
 esac
@@ -109,7 +114,7 @@ model="openai/gpt-6.1-sol"
 fast="${CODEX_ROUND_FAST:-0}"   # the fast-mode switch: 1 = priority tier, 0 = standard
 effort="medium"
 workdir=""; promptfile=""; outfile=""; session=""; fresh=""; port="4096"; url=""; title=""; subagents=1
-units=(); repos=()
+tester_role=""; lane=""; units=(); repos=()
 while [ $# -gt 0 ]; do
   case "$1" in
     -m|--model)       model="$2"; shift 2 ;;
@@ -125,6 +130,8 @@ while [ $# -gt 0 ]; do
     --url)            url="$2"; shift 2 ;;
     --title)          title="$2"; shift 2 ;;
     --no-subagents)   subagents=""; shift ;;
+    --role)           tester_role="$2"; shift 2 ;;
+    --lane)           lane="$2"; shift 2 ;;
     *) die 2 "unknown arg '$1'" ;;
   esac
 done
@@ -133,6 +140,7 @@ case "$fast:$model" in 1:openai/*) run_model="${model}-fast" ;; *) run_model="$m
 [ -n "$promptfile" ] && [ -f "$promptfile" ] || die 2 "need -p <prompt-file>"
 [ -n "$outfile" ] || die 2 "need -o <out-file>"
 [ -z "$session" ] || [ -z "$fresh" ] || die 2 "-s and --fresh exclude each other"
+[ "$job" = tester ] || [ -z "$tester_role$lane" ] || die 2 "--role and --lane are for tester"
 command -v jq >/dev/null 2>&1 || die 1 "'jq' not on PATH (brew install jq)"
 if [ -n "$url" ]; then port="${url##*:}"; port="${port%%/*}"; else url="http://127.0.0.1:${port}"; fi
 
@@ -141,6 +149,10 @@ case "$job" in
     [ -n "$subagents" ] || die 2 "--no-subagents is for review and advise"
     role=impl; agent=""; sandbox=danger-full-access
     continue_line=100000 ;;   # an implementor resume needs room for one more round of edits and tests
+  tester)
+    case "$tester_role" in playtester|auditor) ;; *) die 2 "tester needs --role playtester|auditor" ;; esac
+    [ -n "$lane" ] || die 2 "tester needs --lane <lane>"
+    role=impl; agent="tester-$tester_role"; continue_line=100000 ;;
   review|advise)
     role="$job"; sandbox=read-only
     agent=review-followup; [ "$job" = advise ] || [ -z "$subagents" ] || agent=review-discovery
@@ -200,8 +212,17 @@ cli_resume_checks() {
   [ "$age" -le "$cache_ttl_secs" ] || die 1 "session ${session} last active $((age / 60))m ago (> 30m prompt-cache TTL) — start a new session without -s"
 }
 
+tester_exec="$workdir/tools/agents/tester-exec"
+if [ "$job" = tester ]; then
+  [ -x "$tester_exec" ] || die 1 "tester: no $tester_exec to confine the session to"
+  case "$session" in ""|ses_*) ;; *) die 1 "tester: $session is a codex CLI session; tester mode never runs on the CLI" ;; esac
+  run_state="$workdir/.agent/tester-run.json"
+  bound_pid="$(jq -r '.pid // empty' "$run_state" 2>/dev/null)"
+  [ -z "$bound_pid" ] || ! kill -0 "$bound_pid" 2>/dev/null || die 1 "tester: round $bound_pid already holds $run_state"
+fi
 case "$session" in
   "") preflight; rc=$?
+      [ "$job" != tester ] || [ "$rc" != 3 ] || die 3 "codex unavailable: no OpenCode server, and tester mode never falls back to the codex CLI"
       case "$rc" in 0) channel=opencode ;; 3) channel=cli; say "no OpenCode server — using the codex CLI" ;; *) exit 1 ;; esac ;;
   ses_*) channel=opencode; (opencode_resume_checks) || resume_refused $?
          preflight; rc=$?; [ "$rc" = 0 ] || exit $(( rc == 3 ? 3 : 1 )) ;;
@@ -216,7 +237,9 @@ if [ "$channel" = cli ]; then
   [ "$run_model" = "$model" ] && tier=default || tier=priority
 fi
 
-if [ "$role" = impl ]; then
+if [ "$job" = tester ]; then
+  preamble="You are the ${tester_role} of lane ${lane}. Every command you run is one Bash call of the form \`tools/agents/tester-exec ${tester_role} ${lane} -- <command>\`, run from ${workdir}; nothing else is allowed, and a refused command is refused for good."
+elif [ "$role" = impl ]; then
   preamble="Before acting, read ~/.claude/CLAUDE.md and $workdir/CLAUDE.md. A nearer CLAUDE.md applies to its subtree: read the ones on the path to each directory you edit, and no others. Follow them as user and repository guidance. Read a skill file only when the brief names it, and only the part it names."
 else
   preamble="You are a READ-ONLY reviewer: raise findings, never edit files. Before reviewing, read ~/.claude/CLAUDE.md and $workdir/CLAUDE.md. A nearer CLAUDE.md applies to its subtree: read the ones on the path to each file under review, and no others. Follow them as user and repository guidance. Read a skill file only when the brief names it, and only the part it names."
@@ -228,12 +251,46 @@ prompt="$(cat "$promptfile")"
 
 ${prompt}"
 
+# tester-<role> may run only tester-exec, invoked as -C's own copy with no shell metacharacters,
+# and every other tool, sub-agent and directory is denied. Each probe is [permission, input, want],
+# judged by the live server's effective rules (/agent) as OpenCode does: `*` any run, `?` one
+# character, the last matching rule wins, no match asks (and --auto would approve it).
+tester_probes='[["read","Game/x.cs","deny"],["edit","x.cs","deny"],["glob","**","deny"],["grep","x","deny"],
+  ["list","x","deny"],["task","scout","deny"],["webfetch","*","deny"],["websearch","*","deny"],["skill","x","deny"],
+  ["lsp","x","deny"],["external_directory","/etc/*","deny"],["doom_loop","*","deny"],
+  ["bash","tools/agents/tester-exec playtester lane-1 -- tools/play/play start","allow"],
+  ["bash","cat Game/x.cs","deny"],["bash","sh -c x","deny"],["bash","/tmp/tools/agents/tester-exec x","deny"],
+  ["bash","tools/agents/tester-exec x; cat y","deny"],["bash","tools/agents/tester-exec x && cat y","deny"],
+  ["bash","tools/agents/tester-exec x | cat","deny"],["bash","tools/agents/tester-exec \"$(cat y)\"","deny"],
+  ["bash","tools/agents/tester-exec `cat y`","deny"],["bash","tools/agents/tester-exec x > y","deny"],
+  ["bash","tools/agents/tester-exec x < y","deny"]]'
+tester_agent_live() {
+  curl -sf -m 10 "${url}/agent" | jq -e --arg a "$agent" --argjson probes "$tester_probes" '
+    def glob: "^" + (gsub("(?<c>[][.+^$(){}|\\\\])"; "\\\(.c)") | gsub("\\*"; ".*") | gsub("\\?"; ".")) + "$";
+    def action($rules; $perm; $input):
+      ([$rules[] | select(. as $r | ($perm | test($r.permission | glob; "s")) and ($input | test($r.pattern | glob; "s")))]
+       | last | .action) // "ask";
+    .[] | select(.name == $a) | .permission as $rules |
+      .mode == "primary" and all($probes[]; . as [$p, $i, $w] | action($rules; $p; $i) == $w)' >/dev/null
+}
+bind_tester_run() { # the role and lane tester-exec admits, for as long as this round lives
+  mkdir -p "${run_state%/*}" &&
+    jq -n --arg role "$tester_role" --arg lane "$lane" --argjson pid $$ '{role: $role, lane: $lane, pid: $pid}' > "$run_state.tmp" &&
+    mv "$run_state.tmp" "$run_state" || die 1 "tester: cannot write $run_state"
+  trap '[ "$(jq -r .pid "$run_state" 2>/dev/null)" != $$ ] || rm -f "$run_state"' EXIT
+}
+
 if [ "$channel" = opencode ]; then
   # The edit tool must be denied by the live server's agent (every sub-agent but scout too for
   # review-followup): a server started before the config change would otherwise let a reviewer edit.
-  [ -z "$agent" ] || curl -sf -m 10 "${url}/config" | jq -e --arg a "$agent" '
+  if [ "$job" = tester ]; then
+    tester_agent_live ||
+      die 1 "server at ${url} lacks agent ${agent} confined to tester-exec (started before the config change?); restart opencode serve and rerun"
+    bind_tester_run
+  else [ -z "$agent" ] || curl -sf -m 10 "${url}/config" | jq -e --arg a "$agent" '
       .agent[$a].permission.edit == "deny" and ($a != "review-followup" or .agent[$a].permission.task == {"*": "deny", "scout": "allow"})' >/dev/null ||
     die 1 "server at ${url} lacks the required ${agent} permissions (started before the config change?); restart opencode serve and rerun"
+  fi
   round_started; printf '%s\n' "$url" > "${outfile}.url"
   say "WATCH LIVE -> opencode attach ${url} --dir ${workdir}"
   run_args=(--auto); [ -z "$agent" ] || run_args=(--agent "$agent" --auto)

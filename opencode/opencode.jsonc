@@ -37,6 +37,25 @@
                 "edit": "deny",
                 "task": { "*": "deny", "scout": "allow" }
             }
+        },
+        // `codex-round tester` sessions: bash may run only the lane's tools/agents/tester-exec, with no
+        // shell metacharacters; every other tool, sub-agent and directory is denied. codex-round probes
+        // the live server's effective rules for these agents and refuses a round when any probe differs.
+        "tester-playtester": {
+            "mode": "primary",
+            "description": "Playtester confined to tester-exec; no reads, edits, fetches or sub-agents.",
+            "permission": {
+                "*": "deny",
+                "bash": { "*": "deny", "tools/agents/tester-exec *": "allow", "*;*": "deny", "*&*": "deny", "*|*": "deny", "*$*": "deny", "*`*": "deny", "*>*": "deny", "*<*": "deny" }
+            }
+        },
+        "tester-auditor": {
+            "mode": "primary",
+            "description": "Auditor confined to tester-exec, which applies its lane grants; no direct reads, edits, fetches or sub-agents.",
+            "permission": {
+                "*": "deny",
+                "bash": { "*": "deny", "tools/agents/tester-exec *": "allow", "*;*": "deny", "*&*": "deny", "*|*": "deny", "*$*": "deny", "*`*": "deny", "*>*": "deny", "*<*": "deny" }
+            }
         }
     },
     // Fence for headless `opencode run --auto` (the codex-implementor / codex-review wrappers).
