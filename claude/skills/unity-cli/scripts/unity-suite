@@ -364,6 +364,12 @@ print(next((e["location"] + "/Contents/MacOS/Unity" for e in json.load(sys.stdin
             if e["version"] == sys.argv[1] and e.get("location")), ""))' "$version"
 }
 
+# archive_log <shard project>: moves a timed-out editor's log aside, where the next run cannot reopen it, and prints its path.
+archive_log() {
+  local log="$1/Logs/timeout-$(date -u +%Y%m%dT%H%M%SZ).log"
+  mv "$1/Logs/Editor.log" "$log" 2>/dev/null && echo "$log" || echo "$1/Logs/Editor.log (missing)"
+}
+
 # run_shard <k> <shard project>: one batch editor running bin k; exits with the editor's status, or
 # 124 after --timeout. Whatever ends the worker kills its editor. Launched directly, since
 # `unity run` adds -quit and would exit before the runner's asynchronous run starts. Run it only
@@ -381,7 +387,7 @@ run_shard() {
     ${FILTER:+-shardFilter "$FILTER"} ${CATEGORY:+-shardCategory "$CATEGORY"} >/dev/null 2>&1 8>&- &
   pid=$!
   while kill -0 "$pid" 2>/dev/null; do
-    (( SECONDS < deadline )) || { echo "shard $1 timed out after ${TIMEOUT}s" >&2; exit 124; }
+    (( SECONDS < deadline )) || { echo "shard $1 timed out after ${TIMEOUT}s; log: $(archive_log "$2")" >&2; exit 124; }
     sleep 1
   done
   wait "$pid"; rc=$?; pid=""

@@ -38,12 +38,12 @@ EOF
 cat >"$TMP/Unity.app/Contents/MacOS/Unity" <<'EOF'
 #!/usr/bin/env bash
 echo "$*" >>"${STUB_ARGS:?}"
-while [[ $# -gt 0 ]]; do case $1 in -shard) k=${2%/*} n=${2#*/}; shift 2;; -shardOut) out=$2; shift 2;; -projectPath) project=$2; shift 2;; *) shift;; esac; done
+while [[ $# -gt 0 ]]; do case $1 in -shard) k=${2%/*} n=${2#*/}; shift 2;; -shardOut) out=$2; shift 2;; -projectPath) project=$2; shift 2;; -logFile) log=$2; shift 2;; *) shift;; esac; done
 [[ $k == 2 && $STUB == stalepkgs ]] || { mkdir -p "$project/Library/PackageManager" && touch "$project/Library/PackageManager/workspace-packages.json"; }
 if [[ $k == 2 ]]; then
   case $STUB in
     none) exit 3;;
-    hang) trap '' TERM; while :; do sleep 1; done;;
+    hang) echo "hung run ${HANG_MARK:-1}" >"$log"; trap '' TERM; while :; do sleep 1; done;;
   esac
 fi
 case $k/$n in 1/1) tests="A.a B.b";; 1/*) tests=A.a;; 2/*) tests=B.b;; *) tests=C.c;; esac
@@ -166,7 +166,12 @@ start=$SECONDS; out=$(suite hang --timeout 2); code=$?
 [[ $code == 2 && $out == *"shard 2 timed out after 2s"* ]] && (( SECONDS - start < 8 )) && ! editors \
   || fail "hung editor that ignores SIGTERM (exit $code, $((SECONDS - start)) s)"
 shard_timing 2 n/a && [[ $out == *"timing: total test 1.5 s"* ]] || fail "timing of a timed-out shard"
+archive=$(sed -n 's/^shard 2 timed out after 2s; log: //p' <<<"$out")
+[[ $archive == */shard-2/*/Logs/timeout-*.log ]] && grep -qx "hung run 1" "$archive" || fail "timed-out shard archives its editor log ($archive)"
+sleep 1; out=$(HANG_MARK=2 suite hang --timeout 2)
+[[ $(<"$archive") == "hung run 1" && $out == *"; log: "*timeout-*.log* && $out != *"$archive"* ]] || fail "a later timeout keeps the first archive"
 echo "ok   a hung shard editor is killed at the timeout and fails the run, and still prints its timing and the total"
+echo "ok   a timed-out shard's editor log is archived where the next run of that shard leaves it unchanged"
 out=$(suite slow --timeout 2); code=$?
 [[ $code == 2 && $out == *"shard 2 did not finish 1 of its planned tests; stopped in B.c"* ]] \
   && grep -qx B.c "$ROOT"/shard-2/GameCore/Logs/unity-suite-shard-*.xml.unfinished || fail "timed-out shard names its unfinished tests (exit $code)"
