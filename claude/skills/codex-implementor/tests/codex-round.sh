@@ -63,11 +63,13 @@ dead="http://127.0.0.1:$(free_port)"
 fence='{"permission": {"external_directory": {"*": "allow"}},
   "agent": {"review-discovery": {"permission": {"edit": "deny"}}, "review-followup": {"permission": {"edit": "deny", "task": {"*": "deny", "scout": "allow"}}}}}'
 echo "$fence" > "$TMP/www/config"
-# /agent's effective rules for the tester agent: the global allows first, then the agent's own.
+# /agent's effective rules for the tester agent: the global allows first, then the agent's own, then
+# the server's allow of its tool-output directory.
 rules() { jq -nc '$ARGS.positional | map(split(" ") | {permission: .[0], pattern: (.[1:] | join(" ")), action: "deny"})' --args "$@"; }
 tester_agent=$(jq -nc --argjson deny "$(rules '* *' 'bash *' 'bash *;*' 'bash *&*' 'bash *|*' 'bash *$*' 'bash *`*' 'bash *>*' 'bash *<*')" '
   [{name: "tester-playtester", mode: "primary", permission: ([{permission: "*", pattern: "*", action: "allow"}, {permission: "bash", pattern: "*", action: "allow"}]
-    + $deny[:2] + [{permission: "bash", pattern: "tools/agents/tester-exec *", action: "allow"}] + $deny[2:])}]')
+    + $deny[:2] + [{permission: "bash", pattern: "tools/agents/tester-exec *", action: "allow"}] + $deny[2:]
+    + [{permission: "external_directory", pattern: "/x/.local/share/opencode/tool-output/*", action: "allow"}])}]')
 echo "$tester_agent" > "$TMP/www/agent"
 echo '{"providers": [{"id": "openai", "models": {"gpt-6.1-sol": {}, "gpt-6.1-sol-fast": {}}}]}' > "$TMP/www/config_providers"
 echo '[]' > "$TMP/www/permission"
@@ -201,7 +203,9 @@ if round 0 "${tester[@]}" --url "$live" && grep -q -- "--agent tester-playtester
    grep -q 'Play with h.screen.' "$STUB_CALLS/opencode" && ! grep -q 'name: playtester' "$STUB_CALLS/opencode"
 then ok "tester runs the tester agent with its role's instructions and its role and lane bound for the round"; else bad "tester on OpenCode" "$(cat "$TMP/err/$n")"; fi
 for drift in '.[0].permission += [{permission: "read", pattern: "*", action: "allow"}]' '.[0].permission |= map(select(.pattern != "*$*"))' \
-             '.[0].permission |= (.[1:] + .[:1])' '.[0].mode = "subagent"' '.[0].name = "build"'; do
+             '.[0].permission |= (.[1:] + .[:1])' '.[0].mode = "subagent"' '.[0].name = "build"' \
+             '.[0].permission += [{permission: "bash", pattern: "python*", action: "allow"}]' \
+             '.[0].permission += [{permission: "task", pattern: "build", action: "allow"}]'; do
   jq "$drift" <<<"$tester_agent" > "$TMP/www/agent"
   if round 1 "${tester[@]}" --url "$live" && ! called opencode && ! called codex && grep -q 'lacks agent tester-playtester' "$TMP/err/$n" && [ ! -e "$TMP/work/.agent/tester-run.json" ]
   then ok "tester refused on a server whose agent drifted: $drift"; else bad "tester permission drift $drift" "$(cat "$TMP/err/$n")"; fi

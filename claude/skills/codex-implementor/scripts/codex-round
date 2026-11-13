@@ -259,7 +259,12 @@ ${prompt}"
 # tester-<role> may run only tester-exec, invoked as -C's own copy with no shell metacharacters,
 # and every other tool, sub-agent and directory is denied. Each probe is [permission, input, want],
 # judged by the live server's effective rules (/agent) as OpenCode does: `*` any run, `?` one
-# character, the last matching rule wins, no match asks (and --auto would approve it).
+# character, the last matching rule wins, no match asks (and --auto would approve it). The probes are
+# smoke checks: the rules must end in exactly tester_boundary, so no later rule can allow anything,
+# bar the server's own trailing allow of its tool-output directory, which grants no tool.
+tester_boundary='[["*","*","deny"],["bash","*","deny"],["bash","tools/agents/tester-exec *","allow"],
+  ["bash","*;*","deny"],["bash","*&*","deny"],["bash","*|*","deny"],["bash","*$*","deny"],["bash","*`*","deny"],
+  ["bash","*>*","deny"],["bash","*<*","deny"]]'
 tester_probes='[["read","Game/x.cs","deny"],["edit","x.cs","deny"],["glob","**","deny"],["grep","x","deny"],
   ["list","x","deny"],["task","scout","deny"],["webfetch","*","deny"],["websearch","*","deny"],["skill","x","deny"],
   ["lsp","x","deny"],["external_directory","/etc/*","deny"],["doom_loop","*","deny"],
@@ -270,13 +275,17 @@ tester_probes='[["read","Game/x.cs","deny"],["edit","x.cs","deny"],["glob","**",
   ["bash","tools/agents/tester-exec `cat y`","deny"],["bash","tools/agents/tester-exec x > y","deny"],
   ["bash","tools/agents/tester-exec x < y","deny"]]'
 tester_agent_live() {
-  curl -sf -m 10 "${url}/agent" | jq -e --arg a "$agent" --argjson probes "$tester_probes" '
+  curl -sf -m 10 "${url}/agent" | jq -e --arg a "$agent" --argjson probes "$tester_probes" --argjson boundary "$tester_boundary" '
     def glob: "^" + (gsub("(?<c>[][.+^$(){}|\\\\])"; "\\\(.c)") | gsub("\\*"; ".*") | gsub("\\?"; ".")) + "$";
     def action($rules; $perm; $input):
       ([$rules[] | select(. as $r | ($perm | test($r.permission | glob; "s")) and ($input | test($r.pattern | glob; "s")))]
        | last | .action) // "ask";
+    def own_tail: if last | .permission == "external_directory" and .action == "allow" and (.pattern | endswith("/opencode/tool-output/*"))
+      then .[:-1] else . end;
+    ($boundary | map({permission: .[0], pattern: .[1], action: .[2]})) as $expected |
     .[] | select(.name == $a) | .permission as $rules |
-      .mode == "primary" and all($probes[]; . as [$p, $i, $w] | action($rules; $p; $i) == $w)' >/dev/null
+      .mode == "primary" and ($rules | own_tail | .[-($expected | length):]) == $expected and
+      all($probes[]; . as [$p, $i, $w] | action($rules; $p; $i) == $w)' >/dev/null
 }
 bind_tester_run() { # the role and lane tester-exec admits, for as long as this round lives
   mkdir -p "${run_state%/*}" &&
