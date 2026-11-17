@@ -123,7 +123,7 @@ planner works out how.
 | strength | `must` or `prefer` |
 | `Requirement` | what the owner wants, in plain words; it may cite the repo rules it must respect |
 | `Why` | one line |
-| `Check` | its evidence: existing coverage, `test`, `command` (the invocation and its passing result) or `review: owner` |
+| `Check` | its evidence: existing coverage, `test`, `command` (the invocation and its passing result), `device: <phone> — <what to observe>` (the item's implementor observes it through the repo's device harness before landing; shots and transcript are its evidence) or `review: owner`, kept for what only the owner can judge — intent, taste, feel, sound, or whether text says what they meant |
 
 - **Requirements stay in the plan** and end with it; they are never copied into the repo's rules
   folder (nono4u `docs/rules/`), because a plan's wants are temporary and the rules are the
