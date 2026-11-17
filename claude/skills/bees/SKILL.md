@@ -195,9 +195,9 @@ integration, and brief the next sub-item into the same lane and branch; after th
 item with `--message` naming it and its sub-items.
 
 **The review**, once per item, by codex in the background, needs no lane: run
-`~/.claude/skills/bees/scripts/bees-review-worktree <repo> <new> codex-review -C {} …` (a skill's
+`~/.claude/skills/bees/scripts/bees-review-worktree --key <ID> <repo> <new> codex-review -C {} …` (a skill's
 repo is its `~/.config`), which reviews `git show <new>` minus `docs/plans/<plan>.*` against the
-item's section over a detached worktree it removes however the review ends
+item's section over a detached worktree it removes however the review ends, at one path per `--key` so a recheck resumes its session
 ([`reference/review.md`](reference/review.md) to choose or brief a reviewer); log `[<ID>] review:
 <new> <clean | findings <ids> → Fixes> (<file>)`.
 

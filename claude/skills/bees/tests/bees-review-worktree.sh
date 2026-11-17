@@ -17,4 +17,9 @@ seen=$(cat "$TMP/seen")
 [ "$code" = 3 ] && ok "passes the command's exit code" || bad "exit code: want 3 got $code"
 [ ! -e "$seen" ] && ok "removes the worktree dir" || bad "worktree dir left: $seen"
 [ "$(git -C "$repo" worktree list | wc -l | tr -d ' ')" = 1 ] && ok "prunes the worktree" || bad "worktree still listed"
+
+"$SCRIPT" --key u1 "$repo" HEAD sh -c 'echo "$1" > "$2"' _ {} "$TMP/k1"
+"$SCRIPT" --key u1 "$repo" HEAD sh -c 'echo "$1" > "$2"' _ {} "$TMP/k2"
+[ -s "$TMP/k1" ] && [ "$(cat "$TMP/k1")" = "$(cat "$TMP/k2")" ] && [ ! -e "$(cat "$TMP/k1")" ] &&
+  ok "--key reuses one path across rounds" || bad "--key paths: $(cat "$TMP/k1" "$TMP/k2")"
 exit $fail
