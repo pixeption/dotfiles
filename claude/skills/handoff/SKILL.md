@@ -53,9 +53,13 @@ Write the message to a file (or pipe it on stdin) and run:
   `[...]`). The model is not in the environment, and without it the handoff would land on the CLI
   default; the script exits 2. Effort is inherited from `$CLAUDE_EFFORT`. Override either only when
   the user asks for a different model or effort.
-- **`--task`** names the tab after the work, slugified and numbered past the live handoffs already
-  using it: `fix-ui`, then `fix-ui-2`, `fix-ui-3`. With no `--task` the base is `handoff`. `--name`
-  sets an exact name with no number.
+- **`--task`** names the tab after the work: slugified, a leading date dropped (`11-5-round-batch-2`
+  → `round-batch-2`), and its trailing number bumped past the live handoffs sharing its stem:
+  `fix-ui`, `fix-ui-2`, `fix-ui-3`, and `continued-3` → `continued-4`, never `continued-3-2`. With no
+  `--task` the base is `handoff`. `--name` sets an exact name with no number.
+- **A handoff from a handoff tab** takes that tab's own name as its base and ignores `--task`, so
+  `fix-ui-2` hands off to `fix-ui-3`; a trailing `continued` in `--task` is dropped, since the number
+  already says it.
 - `--os-window` opens a separate window; `--dry-run` previews without spawning.
 
 The script resolves `claude` even off a non-login PATH, forwards `CLAUDE_CONFIG_DIR` (kitty children

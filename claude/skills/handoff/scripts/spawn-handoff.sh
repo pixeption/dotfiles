@@ -9,8 +9,9 @@
 # Usage:
 #   spawn-handoff.sh --model ID [--effort E] [--task PHRASE|--name NAME] [--cwd DIR] [--os-window] [--dry-run] [MSG_FILE]
 #     MSG_FILE   handoff text; omit to read it from stdin
-#     --task     short phrase describing the work; slugified into a mentionable name, numbered past
-#                live sessions using it, e.g. --task "fix ui" -> fix-ui, then fix-ui-2, fix-ui-3
+#     --task     short phrase describing the work; a leading date (11-5-) is dropped and the rest
+#                slugified, then its trailing number bumped past live sessions sharing its stem:
+#                fix-ui, fix-ui-2, fix-ui-3; continued-3 -> continued-4
 #     --name     exact session name to use verbatim (still sanitized to letters/digits/hyphens);
 #                overrides --task and adds no suffix
 #     --cwd      working dir for the new session (default: $PWD)
@@ -20,7 +21,8 @@
 #                spawning session's own effort
 #     --os-window  open a separate OS window instead of a tab
 #     --dry-run  print what would run, spawn nothing (still needs kitty, to pick the name)
-#   Name precedence: --name (verbatim) > --task (slug, numbered) > handoff (numbered).
+#   Name precedence: --name (verbatim) > the calling tab's own handoff name (numbered) > --task
+#   (slug, a trailing "continued" dropped, numbered) > handoff (numbered).
 #
 # Prints NAME=<name> and WINDOW=<id> on success so the caller can address the tab.
 set -euo pipefail
@@ -40,14 +42,27 @@ live_session_names() {
   kitty @ ls | jq -r '.[].tabs[].windows[].user_vars.handoff_name // empty'
 }
 
-# BASE if no live session uses it, else BASE-N with N one past the highest live BASE or BASE-<n>.
+# The calling window's own handoff name, so a handoff of a handoff continues its numbering.
+own_session_name() {
+  kitty @ ls | jq -r --arg id "${KITTY_WINDOW_ID:-}" '.[].tabs[].windows[] | select((.id | tostring) == $id) | .user_vars.handoff_name // empty'
+}
+
+# A "continued" suffix only restates that this is a handoff; the number already says it.
+strip_continued() { sed -E 's/(.)-(continued|continuation|cont)(-[0-9]+)?$/\1/' <<<"$1"; }
+
+# A plan-style date prefix (11-5-, 2026-11-05-) says nothing about the work, so a tab name drops it.
+strip_date() { sed -E 's/^([0-9]{4}-)?[0-9]{1,2}-[0-9]{1,2}-//' <<<"$1"; }
+
+# BASE when no live session shares its stem (BASE without a trailing -N), else stem-N with N one past
+# the highest number in use, BASE's own included: continued -> continued-2, and continued-3 -> continued-4.
 next_free_name() {
-  local top
-  top="$(live_session_names | awk -v b="$1" '
-    $0 == b { m = m < 1 ? 1 : m }
-    index($0, b "-") == 1 && substr($0, length(b) + 2) ~ /^[0-9]+$/ { n = substr($0, length(b) + 2) + 0; if (n > m) m = n }
+  local base="$1" stem="$1" own=1 top
+  [[ $base =~ ^(.+)-([0-9]+)$ ]] && { stem="${BASH_REMATCH[1]}"; own="${BASH_REMATCH[2]}"; }
+  top="$(live_session_names | awk -v s="$stem" '
+    $0 == s { if (m < 1) m = 1 }
+    index($0, s "-") == 1 && substr($0, length(s) + 2) ~ /^[0-9]+$/ { n = substr($0, length(s) + 2) + 0; if (n > m) m = n }
     END { print m + 0 }')"
-  if [ "$top" -eq 0 ]; then echo "$1"; else echo "$1-$((top + 1))"; fi
+  if [ "$top" -eq 0 ]; then echo "$base"; else echo "$stem-$(( (top > own ? top : own) + 1 ))"; fi
 }
 
 cwd="$PWD"; name=""; task=""; wtype="tab"; dry=0
@@ -93,9 +108,12 @@ claude_bin="$(command -v claude 2>/dev/null || zsh -lic 'command -v claude' 2>/d
 [ -n "$claude_bin" ] || { echo "claude binary not found on PATH or in a login shell" >&2; exit 3; }
 command -v jq >/dev/null || { echo "jq not found; it reads live session names from kitty: brew install jq" >&2; exit 3; }
 
-# kitty remote control must answer. A failed probe is often transient (a slow reply), so retry it with
-# backoff and report kitty's own error. Only the idempotent probe retries: a launch whose reply is lost
-# may still have opened the tab, and a retry would spawn a second session.
+# kitty answers remote control from a main loop paced by the display. An unattended Mac idles into
+# DarkWake (Claude's caffeinate -i keeps processes running, not the display), kitty's display link
+# stalls and every `kitty @` call times out. Declaring user activity brings it back to full wake for
+# the spawn. The probe still retries with backoff while the display comes up; only the idempotent
+# probe retries: a launch whose reply is lost may still have opened the tab.
+caffeinate -u -t 60 </dev/null >/dev/null 2>&1 &
 tries=0
 until kitty @ ls >/dev/null 2>"$errfile"; do
   tries=$((tries + 1))
@@ -105,11 +123,13 @@ until kitty @ ls >/dev/null 2>"$errfile"; do
 done
 
 # Name: an explicit --name wins verbatim (sanitized); else the --task slug, else "handoff", numbered
-# past the live sessions already using it (fix-ui, fix-ui-2, fix-ui-3, ...) so each stays mentionable.
+# past the live sessions sharing its stem (fix-ui, fix-ui-2, fix-ui-3, ...) so each stays mentionable.
 if [ -n "$name" ]; then
   name="$(slugify "$name")"; [ -n "$name" ] || name="handoff"
 else
-  base="$(slugify "$task")"; name="$(next_free_name "${base:-handoff}")"
+  base="$(own_session_name)"
+  [ -n "$base" ] || base="$(strip_continued "$(strip_date "$(slugify "$task")")")"
+  name="$(next_free_name "${base:-handoff}")"
 fi
 
 if [ "$dry" -eq 1 ]; then
