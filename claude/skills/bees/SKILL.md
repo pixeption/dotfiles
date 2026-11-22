@@ -110,7 +110,9 @@ A round (a repo's `/autopilot`) plans and runs the repo's delegated work with no
 
 1. **Sort**: brief the repo's designer `sort feedback` over every `unsorted` backlog row; write
    each verdict as the row's Rules — the rule it breaks, `feedback`, or `Q<n>` with a `review`
-   DESIGN row in the question shape.
+   DESIGN row in the question shape. A `duplicate <ID>`
+   verdict merges the row into `<ID>` — its words appended to that Description, its Rules added —
+   and deletes it, committed by path as `docs(backlog): merge <row> into <ID>`.
 2. **Unblock, then select.** First recheck every block in each open plan's status (`## Next`,
    `## Blocked`) and each row's Description: a blocker that is a row gone from the backlog (its
    finishing commit names it: `git log --grep <id>`) or a checked-off plan item is done — clear the
@@ -120,7 +122,11 @@ A round (a repo's `/autopilot`) plans and runs the repo's delegated work with no
    rows the delegation leaves eligible — a row needs no rule of its own, only none it would break —
    on no open plan's `Rows:` line, in the
    delegation's priority order, then highest Severity first, filling from the next group or area
-   once one runs out. A selected row whose Description holds `Plan: <plan>.md`, naming a `ready`
+   once one runs out. Before planning, a `bee-scout` checks the selected rows against the history
+   and the current code, since a row can outlive its fix: one already done is deleted by a commit
+   naming it and that evidence (`docs(backlog): <id> already done in <sha>`), one duplicating an
+   open row is merged as in step 1, and the next eligible row takes its place. A selected row
+   whose Description holds `Plan: <plan>.md`, naming a `ready`
    plan, brings that plan into the round (step 3). None → step 5.
 3. **Plan** them as one plan (plan-lifecycle "Planning a plan"), a delegated plan, then run it
    through "Lifecycle" 5–8 to its green final gate and "Plan close". A plan a row brought skips
