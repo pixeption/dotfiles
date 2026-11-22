@@ -81,7 +81,7 @@ for f in "${files[@]}"; do
   flag=""
   if [ "$failed" = 1 ] && history "$f"; then flag=" · history"; failed=0
   elif [ "$failed" = 1 ]; then bad=1; fi
-  ask=0; [ -f "$f.usage" ] || [ -n "$flag" ] || ask="$(asks_waiting "$(cat "$f.cwd" 2>/dev/null)" "$sid")"
+  ask=0; if [ "$state" = running ]; then ask="$(asks_waiting "$(cat "$f.cwd" 2>/dev/null)" "$sid")"; fi
   if [ "$ask" != "0" ]; then flag=" · ASK WAITING"; bad=1
   elif [ "$state" = running ] && [ "$age" -ge "$stale" ] && [ "$b" = idle ]; then flag=" · STALE"; bad=1
   elif [ "$state" = running ] && [ "$age" -ge "$stale" ]; then
