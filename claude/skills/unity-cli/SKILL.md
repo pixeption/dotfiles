@@ -294,7 +294,7 @@ refuses a comma in `--filter` or `--assemblies` and exits 2 when the report hold
 `--output` puts the NUnit report at that path (directories created, a stale report there removed
 first) instead of a shared temp file — pass a lane-scoped one under `<project>/Logs/`.
 
-**Open editor.** A filtered Edit-Mode run (no `--assemblies`/`--failed-only`, `--category` empty or
+**Open editor.** A filtered Edit-Mode run (no `--assemblies`/`--failed-only`/`--build-target`, `--category` empty or
 `!<Name>`) runs in the open editor through `unity-test`, which stays open under the same PID: it
 recompiles first (compile errors exit 2, editor left open; an editor whose server is up and not
 compiling but answers no command for 30 s exits 2 with `editor hung - unity-editor ensure`), runs each `--filter` term as

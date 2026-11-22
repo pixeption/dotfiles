@@ -13,6 +13,7 @@
 #   nolist    - `test list` does not answer while checking --category: exit 2, nothing runs.
 #   full      - no filter: batch.
 #   playmode  - --mode PlayMode: batch.
+#   target    - --build-target Android: batch, the open editor cannot honor it.
 #   played    - the editor's log shows it entered Play this session: batch.
 #   foreign   - the editor's log is not provably its own: batch.
 #   excluded  - the filter matches a test in the excluded category: batch.
@@ -94,6 +95,7 @@ check taint    batch 0 1 "3/3 passed"           --filter 'FooTests|BarTests'
 check nolist   live  2 0 ""                     --filter FooTests --category '!Integration'
 check full     batch 0 0 "3/3 passed"           --category '!Integration'
 check playmode batch 0 0 "3/3 passed"           --filter FooTests --mode PlayMode
+check target   batch 0 0 "3/3 passed"           --filter FooTests --build-target Android
 check played   batch 0 0 "3/3 passed"           --filter FooTests --category '!Integration'
 check foreign  batch 0 0 "3/3 passed"           --filter FooTests
 check excluded batch 0 0 "3/3 passed"           --filter FooTests --category '!Integration'

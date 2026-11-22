@@ -57,7 +57,7 @@ while [[ $# -gt 0 ]]; do case "$1" in
   --filter) FILTER=$2; shift 2;;
   --assemblies) ASSEMBLIES=$2; shift 2;;
   --category) CATEGORY=$2; shift 2;;
-  --build-target) BUILD_TARGET=$2; shift 2;;
+  --build-target) [[ -n "${2:-}" && "$2" != -* ]] || die "$USAGE"; BUILD_TARGET=$2; shift 2;;
   -*) die "$USAGE";;
   *) ARG=$1; shift;;
 esac; done
@@ -108,6 +108,7 @@ live_blocker() {
   if [[ "$MODE" != EditMode ]]; then echo "a $MODE run"
   elif [[ -z "$FILTER" ]]; then echo "no --filter: the full suite"
   elif [[ -n "$RERUN$ASSEMBLIES" ]]; then echo "--failed-only and --assemblies are batch-only"
+  elif [[ -n "$BUILD_TARGET" ]]; then echo "--build-target is batch-only"
   elif [[ -n "$CATEGORY" && ! "$CATEGORY" =~ ^![A-Za-z0-9_]+$ ]]; then echo "--category other than !<Name>"
   elif ! editor_open "$PROJECT"; then echo "no open editor"
   elif played; then echo "the open editor entered Play this session, or its log cannot show it did not"
