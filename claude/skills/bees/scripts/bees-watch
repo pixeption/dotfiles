@@ -10,7 +10,7 @@
 # carries the wrapper's `Blocked:` line; DEAD when the wrapper (<out-file>.pid) exited without
 # .usage. BUSY is the server's /session/status for the round's directory (.cwd — the endpoint is
 # scoped per directory), or a live wrapper whose last log event is inside a step; an ask waiting is
-# read from /permission for that directory too.
+# read from /permission for that directory too. Rounds with .usage or superseded never touch the server.
 # In --dir mode a failed or DEAD round is history, not flagged, once its unit has a newer round of
 # the same role or, in <plan>.log.md, a `[<unit>] review:` line for a review round and a
 # `[<unit>] accept:` line for any other (an item's review starts after it is accepted and landed). --dir reads only round logs named
@@ -78,10 +78,10 @@ for f in "${files[@]}"; do
     if [ -n "$sid" ] && busy_on_server "$(cat "$f.cwd" 2>/dev/null)" "$sid"; then b="BUSY"
     elif [ "$alive" = 1 ] && mid_step "$log"; then b="BUSY (mid-step)"; fi
   fi
-  ask="$(asks_waiting "$(cat "$f.cwd" 2>/dev/null)" "$sid")"
   flag=""
   if [ "$failed" = 1 ] && history "$f"; then flag=" · history"; failed=0
   elif [ "$failed" = 1 ]; then bad=1; fi
+  ask=0; [ -f "$f.usage" ] || [ -n "$flag" ] || ask="$(asks_waiting "$(cat "$f.cwd" 2>/dev/null)" "$sid")"
   if [ "$ask" != "0" ]; then flag=" · ASK WAITING"; bad=1
   elif [ "$state" = running ] && [ "$age" -ge "$stale" ] && [ "$b" = idle ]; then flag=" · STALE"; bad=1
   elif [ "$state" = running ] && [ "$age" -ge "$stale" ]; then

@@ -38,4 +38,12 @@ kill $hang
 if [[ $code == 0 ]] && grep -q '^run.txt: running .* idle' <<<"$out"; then echo "ok   wedged-server-bounded"
 else echo "FAIL wedged-server-bounded (exit $code): $out"; fail=1; fi
 
+# Finished and superseded rounds never touch the server: a stub curl on PATH records each call.
+mkdir "$TMP/bin" "$TMP/q.work"; printf '#!/bin/sh\necho "$@" >> "%s/curl.calls"\nexit 7\n' "$TMP" > "$TMP/bin/curl"; chmod +x "$TMP/bin/curl"
+for r in impl-Y-r1.txt impl-Y-r2.txt; do echo done > "$TMP/q.work/$r"; echo '{}' > "$TMP/q.work/$r.usage"; echo '{"sessionID": "ses_2"}' > "$TMP/q.work/$r.log"; done
+: > "$TMP/q.work/impl-Y-r1.txt"
+PATH="$TMP/bin:$PATH" "$SCRIPT" --dir "$TMP/q.work" --all >/dev/null 2>&1
+if [ ! -s "$TMP/curl.calls" ]; then echo "ok   finished-rounds-no-server-call"
+else echo "FAIL finished-rounds-no-server-call: $(wc -l < "$TMP/curl.calls") curl call(s)"; fail=1; fi
+
 exit $fail
