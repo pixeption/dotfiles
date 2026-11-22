@@ -119,6 +119,12 @@ new_case no-warn-after-pause
 respond A 230000; call A; expect "no-warn-after-pause pause" "$(pause 230)"
 respond A 200000; call A; expect "no-warn-after-pause 200k" ""
 
+new_case big-tool-result
+respond A 230000
+jq -nc --arg c "$(head -c 270000 /dev/zero | tr '\0' x)" '{type: "user", message: {content: [{type: "tool_result", content: $c}]}}' \
+  >> "$case_dir/proj/$sid/subagents/agent-A.jsonl"
+call A; expect big-tool-result "$(pause 230)"
+
 # SA-02 contract: the hook's pause text defers to the standing rules and names no role's outcome, so
 # every implementor brief must define a hook-triggered pause with Outcome: Handoff and a handoff BEES
 # entry, and no context figure.

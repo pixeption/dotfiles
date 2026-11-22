@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """PostToolUse hook (settings.json, every sub-agent): give a sub-agent its own context reading.
 
-Reads the input context of the agent's last API response from the last 256 KB
-of <transcript dir>/<session_id>/subagents/agent-<agent_id>.jsonl and emits each stage once per agent:
+Reads the input context of the agent's last API response, scanning backwards in 256 KiB blocks
+(usually only the last) of <transcript dir>/<session_id>/subagents/agent-<agent_id>.jsonl and emits each stage once per agent:
 a warning at BEE_NUDGE_WARN, a pause instruction at BEE_NUDGE_PAUSE. A reading past the pause line
 records both stages and emits only the pause. No agent_id (the main session, which has the
 handoff skill's context-nudge) or no reading yet means no output; the next tool call retries. Parallel tool calls
@@ -27,10 +27,16 @@ def assistant_usage(line):
 
 
 def reading(path):
+    usage, carry = None, b""
     with path.open("rb") as f:
-        f.seek(max(0, path.stat().st_size - TAIL_BYTES))
-        tail = f.read().decode(errors="ignore")
-    usage = next(filter(None, (assistant_usage(line) for line in reversed(tail.splitlines()))), None)
+        end = path.stat().st_size
+        while usage is None and end > 0:
+            start = max(0, end - TAIL_BYTES)
+            f.seek(start)
+            lines = (f.read(end - start) + carry).split(b"\n")
+            carry = lines.pop(0) if start else b""
+            usage = next(filter(None, (assistant_usage(line) for line in reversed(lines))), None)
+            end = start
     if usage is None:
         return None
     return sum(usage.get(k) or 0 for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"))
