@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # unity-suite <project> [--failed-only <report.xml>] [--mode EditMode|PlayMode] [--timeout <seconds>]
-#             [--filter <A|B>] [--assemblies <A;B>] [--category <expr>] [--output <report.xml>]
-# unity-suite <project> --shards <N> --shard-root <dir> [--mirror <path>]... [--timeout <s>] [--filter <A|B>] [--category <expr>] [--output <report.xml>]
-# unity-suite [<project>] --checkout <project>... [--timeout <s>] [--filter <A|B>] [--category <expr>] [--output <report.xml>]
+#             [--filter <A|B>] [--assemblies <A;B>] [--category <expr>] [--build-target <t>] [--output <report.xml>]
+# unity-suite <project> --shards <N> --shard-root <dir> [--mirror <path>]... [--timeout <s>] [--filter <A|B>] [--category <expr>] [--build-target <t>] [--output <report.xml>]
+# unity-suite [<project>] --checkout <project>... [--timeout <s>] [--filter <A|B>] [--category <expr>] [--build-target <t>] [--output <report.xml>]
 #
 # --shards runs the Edit-Mode suite, or the part --filter/--category select, across N warm copies <dir>/shard-<k>/<project name>, one
 # batch editor each, and leaves <project> and its editor alone (run_shards). Each shard-<k> mirrors
@@ -38,12 +38,12 @@ canonical_checkouts() {
 
 # TIMEOUT: 30 min is many times a full suite (Pipeline.UI runs ~2 min) yet still ends a hung batch
 # editor, which `unity test` alone would wait on forever.
-USAGE="usage: unity-suite <project> [--failed-only <report.xml>] [--mode EditMode|PlayMode] [--timeout <s>] [--filter <A|B>] [--assemblies <A;B>] [--category <expr>] [--output <report.xml>]
-       unity-suite <project> --shards <N> --shard-root <dir> [--mirror <path>]... [--timeout <s>] [--filter <A|B>] [--category <expr>] [--output <report.xml>]
-       unity-suite [<project>] --checkout <project>... [--timeout <s>] [--filter <A|B>] [--category <expr>] [--output <report.xml>]"
+USAGE="usage: unity-suite <project> [--failed-only <report.xml>] [--mode EditMode|PlayMode] [--timeout <s>] [--filter <A|B>] [--assemblies <A;B>] [--category <expr>] [--build-target <t>] [--output <report.xml>]
+       unity-suite <project> --shards <N> --shard-root <dir> [--mirror <path>]... [--timeout <s>] [--filter <A|B>] [--category <expr>] [--build-target <t>] [--output <report.xml>]
+       unity-suite [<project>] --checkout <project>... [--timeout <s>] [--filter <A|B>] [--category <expr>] [--build-target <t>] [--output <report.xml>]"
 # A bare call would close the editor and run the full suite, so it must name what to run.
 [[ $# -eq 0 ]] && die "$USAGE"
-ARG=""; MODE=EditMode; FAILED=""; OUTPUT=""; TIMEOUT=1800; FILTER=""; ASSEMBLIES=""; CATEGORY=""
+ARG=""; MODE=EditMode; FAILED=""; OUTPUT=""; TIMEOUT=1800; FILTER=""; ASSEMBLIES=""; CATEGORY=""; BUILD_TARGET=""
 SHARDS=""; SHARD_ROOT=""; MIRRORS=(); CHECKOUTS=()
 while [[ $# -gt 0 ]]; do case "$1" in
   --shards) SHARDS=$2; shift 2;;
@@ -57,6 +57,7 @@ while [[ $# -gt 0 ]]; do case "$1" in
   --filter) FILTER=$2; shift 2;;
   --assemblies) ASSEMBLIES=$2; shift 2;;
   --category) CATEGORY=$2; shift 2;;
+  --build-target) BUILD_TARGET=$2; shift 2;;
   -*) die "$USAGE";;
   *) ARG=$1; shift;;
 esac; done
@@ -189,7 +190,7 @@ print(next((s["path"] for s in json.load(sys.stdin)["scenes"] if s["isActive"] a
 
   # `unity test --timeout` is disabled by default, so a hung batch editor would wait forever.
   # The project's own -logFile: without it the batch editor writes the machine-wide Editor.log.
-  local nunit=(-logFile "$PROJECT/Logs/Editor.log" ${ASSEMBLIES:+-assemblyNames "$ASSEMBLIES"} ${CATEGORY:+-testCategory "$CATEGORY"})
+  local nunit=(-logFile "$PROJECT/Logs/Editor.log" ${BUILD_TARGET:+-buildTarget "$BUILD_TARGET"} ${ASSEMBLIES:+-assemblyNames "$ASSEMBLIES"} ${CATEGORY:+-testCategory "$CATEGORY"})
   mkdir -p "$PROJECT/Logs" || die "cannot create $PROJECT/Logs"
   test_json=$(unity test --mode "$MODE" "$PROJECT" --output "$REPORT" --timeout "$TIMEOUT" $RERUN \
     ${FILTER:+--filter "$FILTER"} --format json -- "${nunit[@]}")
@@ -382,7 +383,7 @@ run_shard() {
   trap 'exit 143' TERM
   mkdir -p "$2/Logs" && rm -f "$out" "$out.plan.json" "$out.progress" "$out.editor" || die "could not prepare shard $1's reports"
   launched=$EPOCHREALTIME
-  "$UNITY" -batchmode -projectPath "$2" -logFile "$2/Logs/Editor.log" -executeMethod UnitySuite.ShardRunner.Run \
+  "$UNITY" -batchmode -projectPath "$2" -logFile "$2/Logs/Editor.log" ${BUILD_TARGET:+-buildTarget "$BUILD_TARGET"} -executeMethod UnitySuite.ShardRunner.Run \
     -shard "$1/$SHARDS" -shardOut "$out" ${TIMINGS[@]:+"${TIMINGS[@]}"} \
     ${FILTER:+-shardFilter "$FILTER"} ${CATEGORY:+-shardCategory "$CATEGORY"} >/dev/null 2>&1 8>&- &
   pid=$!

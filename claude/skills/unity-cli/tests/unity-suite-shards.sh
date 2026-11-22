@@ -122,7 +122,8 @@ out=$(suite ok) || fail "repeat run without the project's .claude/"
 echo "ok   a missing .claude/ clears stale skills and supports subsequent runs"
 
 sed -i '' 's|<test-case fullname="A.a"|<test-case fullname="Z.z" duration="7"/>&|' "$ROOT/timings.xml"; rm "$TMP/args"
-out=$(DUR=0.9 suite ok --filter 'A|B' --category Integration) || fail "filtered run"
+out=$(DUR=0.9 suite ok --filter 'A|B' --category Integration --build-target Android) || fail "filtered run"
+[[ $(grep -c -- "-buildTarget Android -executeMethod" "$TMP/args") == 2 ]] || fail "build target reaches both shards"
 [[ $(grep -c -- "-shardFilter A|B -shardCategory Integration" "$TMP/args") == 2 ]] || fail "filter and category reach both shards"
 grep -q 'fullname="Z.z" duration="7"' "$ROOT/timings.xml" && grep -q 'fullname="A.a" duration="0.9"' "$ROOT/timings.xml" \
   || fail "a filtered run merges its durations into the timings"

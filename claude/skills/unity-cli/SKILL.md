@@ -287,7 +287,7 @@ unity-suite <project> [--failed-only <report.xml>] [--mode EditMode|PlayMode] [-
 
 `--filter` joins class names with `|` and `--assemblies` joins assembly names with `;`, e.g.
 `--assemblies "Pipeline.UI.Tests;Pipeline.UI.CoreTests;Pipeline.UI.Live.Tests"`. `--category` is
-NUnit's `-testCategory` expression, e.g. `--category '!Integration'` for a fast lane. The script
+NUnit's `-testCategory` expression, e.g. `--category '!Integration'` for a fast lane. `--build-target <t>` (every mode, sharded too) launches the editor with `-buildTarget <t>`, so `#if UNITY_<platform>` tests list the same on every checkout. The script
 refuses a comma in `--filter` or `--assemblies` and exits 2 when the report holds 0 tests, since
 `unity test` itself exits 0 then.
 

@@ -20,16 +20,18 @@ out=$(cd "$PROJ" && HOME="$TMP/home" "$SCRIPT" 2>&1); code=$?
 if [[ $code == 2 && $out == usage:* && ! -e "$TMP/args" ]]; then echo "ok   bare call prints usage"
 else echo "FAIL bare call (exit $code): $out"; exit 1; fi
 
-out=$(HOME="$TMP/home" "$SCRIPT" "$PROJ" --category '!Integration' --assemblies 'A;B' 2>&1) || {
+out=$(HOME="$TMP/home" "$SCRIPT" "$PROJ" --category '!Integration' --assemblies 'A;B' --build-target Android 2>&1) || {
   printf '%s\n' "$out" >&2
   exit 1
 }
 want="--
 -logFile
 $PROJ/Logs/Editor.log
+-buildTarget
+Android
 -assemblyNames
 A;B
 -testCategory
 !Integration"
-if [[ $(tail -7 "$TMP/args" 2>/dev/null) == "$want" ]]; then echo "ok   project log, category and assemblies after --"
+if [[ $(tail -9 "$TMP/args" 2>/dev/null) == "$want" ]]; then echo "ok   project log, category and assemblies after --"
 else echo "FAIL: $out"; cat "$TMP/args" 2>/dev/null; exit 1; fi
