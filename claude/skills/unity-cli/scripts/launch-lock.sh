@@ -19,3 +19,8 @@ launch_lock_take() {
 }
 
 launch_lock_release() { [[ -z "${UNITY_LAUNCH_LOCK_FD:-}" ]] || _launch_flock LOCK_UN; }
+
+# Starts a non-launcher child (a log tailer, a build) in the background without the lock fd, so it
+# cannot keep the lock past its launcher; $! is its pid. Backgrounding a call in a subshell instead
+# would leave the subshell holding fd 8.
+launch_lock_detached() { env -u UNITY_LAUNCH_LOCK_FD "$@" 8>&- & }

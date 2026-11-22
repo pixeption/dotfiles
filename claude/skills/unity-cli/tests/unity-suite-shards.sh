@@ -197,6 +197,10 @@ out=$(lock 0 2>&1) || fail "launch lock still held while the shard editors run"
 kill -TERM "$pid"; wait "$pid"; sleep 1
 echo "ok   shard editors start only once another launcher frees the launch lock, and free it while they run"
 
+HOME="$TMP/home" bash -c 'source "$1" && launch_lock_take && launch_lock_detached sleep 3' _ "${SCRIPT%/*}/launch-lock.sh"
+out=$(lock 0 2>&1) || fail "a detached child kept the launch lock after its launcher exited"
+echo "ok   a child started by launch_lock_detached does not hold the launch lock"
+
 mkdir -p "$TMP/held"; printf '#!/usr/bin/env bash\nsleep 30\n' >"$TMP/held/Unity"; chmod +x "$TMP/held/Unity"
 "$TMP/held/Unity" -batchmode -projectPath "$ROOT/shard-1/GameCore" -logFile x & held=$!
 out=$(suite ok); code=$?; kill "$held"
