@@ -13,7 +13,7 @@ the round's directory (`/session/status` is scoped per directory) or a live wrap
 
 | flag | meaning | do |
 |---|---|---|
-| `ASK WAITING` | a permission ask nobody headless can answer | answer it through the attach TUI if the pattern is inside the fence's allowlist, else kill the run and re-brief; then fix the cause — the server predates the fence (plan-lifecycle "Preflight"), or the session was resumed for a directory it is not pinned to |
+| `ASK WAITING` | a permission ask nobody headless can answer | the round rejects it and fails; widen the fence or re-brief — the server may predate the fence (plan-lifecycle "Preflight"), or the session was resumed for a directory it is not pinned to |
 | `STALE` | no log growth in 20 minutes and not BUSY: the run died | check the editor, re-run |
 | `quiet but BUSY (tool running)` | a long tool call — a Unity suite can be silent for 20 minutes | leave it |
 | `quiet but BUSY (model stream …)` | a provider holding a stream open with no output | leave it: `opencode-round` fails the round itself (`Blocked: the model stream stalled`) after `OPENCODE_ROUND_STALL_MIN` (15) minutes unchanged; resume with `-s` and the same prompt |

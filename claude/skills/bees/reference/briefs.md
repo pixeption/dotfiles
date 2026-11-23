@@ -1,8 +1,8 @@
 # Briefs, continuations and advice
 
 Read when a brief or report needs more than SKILL.md "Briefing an agent" and "Rules" give: a brief
-kind other than `impl`, light mode, a scout brief, a continue-or-spawn decision, or a blocker or a
-question for the owner.
+kind other than `impl`, a scout brief, a continue-or-spawn decision, or a blocker or a question for
+the owner.
 
 ## Reports
 
@@ -10,16 +10,15 @@ question for the owner.
 finding's first line, the `.usage` context, BEES and verdict; `--finding MAJ-02,F3` adds those
 whole blocks (an id the file lacks prints `MISSING:`). A Claude bee's report path is absolute,
 since a lane bee runs in another worktree:
-`<repo>/docs/plans/<plan>.work/report-<unit>-<kind>-r<N>.md`, in your scratchpad in light mode; the
-`report-` prefix keeps it out of `bees-watch --dir`.
+`<repo>/docs/plans/<plan>.work/report-<unit>-<kind>-r<N>.md`; the `report-` prefix keeps it out of
+`bees-watch --dir`.
 
 ## Composing a brief
 
 The lane is `reuse`d before dispatch because the bee only claims it.
 
 - `--kind` picks the role's standing rules and return contract and names the `brief-` and `report-`
-  files. An advisor writes its answer to its report file, no BEES line, ending `CHANGES_REQUIRED`
-  only because `codex-round review` fails an answer without a verdict.
+  files. An advisor writes its answer to its report file, with no BEES line and no verdict.
 - `--kind plan-brief` and `--kind plan-expand` are the read-only planner at the `plan` skill's
   `brief draft` and `expand` stages ("Item fields by stage"), each adding its stage block
   (`templates/planner-brief.txt`, `templates/planner-expand.txt`), so one block owns each stage.
@@ -36,8 +35,6 @@ The lane is `reuse`d before dispatch because the bee only claims it.
   which supplies the cause and a scoped repair; its recheck judges the repair against that evidence.
 - `--include` adds a repo's slot block (nono4u: the workspaces lane brief), its `<placeholders>`
   filled by `--set`; an unfilled one fails the run.
-- Light mode: `--work <scratchpad dir>` instead of `--plan`, with the unit's acceptance and all
-  required verification on stdin, because no plan section supplies them.
 
 ## Continue or spawn
 
@@ -86,8 +83,9 @@ unless new evidence changes the question; otherwise, in order:
      and the log line `- <date> [<ID>] default: <plain sentence> — Q<n>`; the unit continues on the
      default.
    - **no rule, costly to undo**, or `Cannot decide`: an `owner:` line ending `blocks <ID>`, and
-     `- <ID> · waits on Q<n>` under `## Blocked`; the lane is shelved (SKILL.md "Round"), the
-     Blocked line naming its keep branch, and other work continues.
+     `- <ID> · waits on Q<n>` under `## Blocked`; the unit is **blocked**: its lane branch saved as
+     `keep/<ID>` and the lane parked as in SKILL.md "Round" step 3, the Blocked line naming that
+     branch; other work continues. In a round it defers instead (SKILL.md "Round").
 
 An advisor decides only within the approved brief and the owner's rules; a question needing either
 changed comes back `Cannot decide`. Log each answer `- <date> [<ID>] decision: <answer> (<report>)`, then re-brief per "Continue or spawn" with the STOP report and

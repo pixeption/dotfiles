@@ -23,13 +23,12 @@ the owner is never asked mid-run, since a question stalls the run on them:
 | a rule covers it | follow it |
 | only a prefer rule applies | decide and write why |
 | no rule, reversible | take the default closest to the rules (the option changing the fewest rules' meanings), built to be swapped behind one named seam stated in the report; queue its question and log it as a default the owner can veto (briefs "Consults"), and continue |
-| no rule, costly to undo — always release, store, accounts, pricing, legal | park the item (briefs "Consults") and work on others |
+| no rule, costly to undo — always release, store, accounts, pricing, legal | block the item (briefs "Consults"; a round defers it, "Round") and work on others |
 
 A decision you cannot classify, a change to a frozen artifact included, goes to the advisors (briefs
 "Consults"), who classify it by this table.
-Read [`reference/plan-lifecycle.md`](reference/plan-lifecycle.md) to plan, choose the mode, adopt a
-plan, path-map a unit taking a pipeline no committed consumer has gone, run "Preflight" before the
-session's first codex review, or "Plan close" at the green final gate.
+Read [`reference/plan-lifecycle.md`](reference/plan-lifecycle.md) to plan or choose the mode, run
+"Preflight" before the session's first codex review, or "Plan close" at the green final gate.
 
 ## Rules
 
@@ -51,13 +50,15 @@ session's first codex review, or "Plan close" at the green final gate.
 6. **A unit stops after three reds**: a unit (item, sub-item or fix unit) whose acceptance or a gate
    is red on the same check three times, or a plan past the budget in its status Rules, stops — a
    `Blocked` line and a `stop:` log line with the reason, reported, never rebriefed — since a fourth
-   try costs more than the owner's look; in a round it defers instead ("Round"). A plan with no
-   budget has only the three-failure cap.
+   try costs more than the owner's look. A plan with no budget has only the three-failure cap. A
+   round's plan never stops ("Round" step 3).
 
 ## Routing
 
 An item carries its `plan` skill score, 1–5; one you cannot score is a read-only **diagnosis** that
-returns the split and real scores, or a scout if you can write its report's headings now.
+returns the split and real scores, or a scout if you can write its report's headings now. A unit
+taking a pipeline no committed consumer has gone gets a diagnosis that runs a stub through every
+stage first.
 
 1. **Codex reviews and plays**: plan reviews, code reviews and rechecks by `codex-review`, `-e high`
    for 5 or more, else medium, so no model checks its own vendor's work; and `/playtest` tester
@@ -88,9 +89,7 @@ its item's filter, the full suites only a GATE row; a bug caught a level later i
 ## Lifecycle
 
 ```text
-- [ ] 1–4. Plan it (plan-lifecycle "Planning a plan"): requirements brief → brief review
-         (skipped when every requirement is a confirmed row in the owner's words) → owner
-         approves (a delegated plan skips it) → expand into items → plan review → `ready`.
+- [ ] 1–4. Plan it to `ready` (plan-lifecycle "Planning a plan").
 - [ ] 5. Run: score and route ("Routing"); roster resources → slots → order; delegate, continue
          or spawn (reference/briefs.md "Continue or spawn").
 - [ ] 6. Each hand-back: evaluate; schedule the startable units into the free lanes first; then
@@ -132,19 +131,26 @@ A round (a repo's `/autopilot`) plans and runs the repo's delegated work with no
 3. **Plan** them as one plan (plan-lifecycle "Planning a plan"), a delegated plan, then run it
    through "Lifecycle" 5–8 to its green final gate and "Plan close". A plan a row brought skips
    planning: commit its `Stage: running` before its first dispatch, so no other round takes it, and
-   run it through "Lifecycle" 5–8 beside the new one. A unit red three times
-   **defers** instead of stopping the plan: write its progress (what landed, the red check and its
-   last output) into its backlog row's Description, set the row's State `deferred`, revert its
-   landed commits, drop it and every item depending on it from the plan's `Rows:` and gates, log
-   `defer: <item> — <reason>`, and carry on. A dropped unit with unlanded work **shelves** its
-   lane: save the lane branch as `keep/<item>`, name that branch in the row, and park the lane
+   run it through "Lifecycle" 5–8 beside the new one. Any unit the round cannot complete — three
+   reds, a question with no default, a blocker nothing in the round clears, a missing capability —
+   **defers**, so one stuck item never holds its plan's gate: write its progress (what landed, the
+   red check or blocker and its last output) into its backlog row's Description, set the row's
+   State `deferred`, revert its landed commits, drop it and every item depending on it from the
+   plan's `Rows:` and gates, log `defer: <item> — <reason>`, and carry on. A deferred unit with
+   unlanded work saves its lane branch as `keep/<item>`, named in the row, and its lane is parked
    (nono4u `workspaces` skill "Park a lane"), since an unparked lane holds its task branch and
    cannot be reused.
-4. Back to 1.
+   **A plan never stops; it closes on what landed.** Past its budget it defers every unstarted
+   item, then runs its final gate on what landed. A gate red on the same check three times with no
+   unit to defer: run that check on the plan's base SHA — red there → a `BUG` row with the check
+   and its output, a `defer:` log line, and the plan closes without it; green → an `owner:`
+   question, since this plan broke it, and the plan stays open.
+4. **A round selects once**, sees its plans through their gates, Fixes and "Plan close", then
+   stops; the repo starts the next, so two rounds never compete for lanes and usage.
 5. **Stop** when nothing is eligible, at the Claude usage limit (no new unit; in-flight units land),
-   or when a plan stops past its budget; then print `tools/digest.sh --since <round start date>`.
+   or once its plans close; then print `tools/digest.sh --since <round start date>`.
 
-A round never schedules or polls itself; anything costly to undo parks as in "Setup".
+A round never schedules or polls itself.
 
 **Small rows skip planning**, since the full lifecycle on a few-line fix costs more than the fix.
 Step 3 first splits the selected rows: a **small row** — one area, 2 points or less, its rule or
@@ -165,8 +171,8 @@ builds a Claude bee's brief, `--include`-ing the slot block (nono4u
 `.claude/skills/workspaces/templates/lane-brief.txt`) with a `--set` per placeholder; stdin, a
 quoted heredoc, carries only `Piece:`, `Decision:` and `Conflicts:` lines the plan lacks. `reuse`
 the lane first; hand over `Read <brief> and do what it says.` Read
-[`reference/briefs.md`](reference/briefs.md) for any kind but `impl`, light mode, a scout, a blocker
-or an owner question.
+[`reference/briefs.md`](reference/briefs.md) for any kind but `impl`, a scout, a blocker or an
+owner question.
 
 **Point, don't paste** (acceptance is the plan section, a fix the review file and ids), since a
 pasted line is paid again in your context. **The BEES line** is the outcome: a malformed one is
@@ -185,7 +191,7 @@ final even when the harness says it still waits on its own background work: in t
 
 ## Status and acceptance
 
-Full mode keeps state in `<plan>.status.md`, a copy of [`templates/status.md`](templates/status.md),
+A plan keeps state in `<plan>.status.md`, a copy of [`templates/status.md`](templates/status.md),
 and `<plan>.log.md`, committed, nothing derived. The status file holds only unfinished work: a
 line whose work is done is deleted, never struck or marked ✅, because the checklist, the log and
 `git log --grep` already record it and a growing file is reread every session. `Next` lists only
@@ -229,8 +235,7 @@ hands back, codex `--kind recheck` on `git diff <base>..HEAD` until every id is 
 ([review.md "Once per unit"](reference/review.md#once-per-unit)); then land it
 (nono4u: `workspaces` "Integrate a lane") with the subject `fix(<scope>): <item> <ids> — <summary>`
 and no mark; a rebase conflict returns to the implementor, and its resolution diff is rechecked
-before landing again. No review after landing, unless the repository's rules
-require a review of every landed commit: then the fix's landed commit gets the item review ("Status and acceptance"). Log each recheck `[<item>-fix<n>] review: <sha> recheck
+before landing again; then the repository's landing-review rule (nono4u PROC-10). Log each recheck `[<item>-fix<n>] review: <sha> recheck
 <APPROVE | ids open> (<file>)`. A finding closed by evidence or a reasoned disposition, changing
 nothing in the reviewed artifact, is no fix unit and gets no recheck, since there is no delta to
 check: delete its line and log `[<item>] decision: <id> closed — <the evidence or reason>`.

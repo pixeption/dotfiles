@@ -1,16 +1,13 @@
-# Plan lifecycle: planning, mode, adoption, path maps, preflight, close
+# Plan lifecycle: planning, mode, preflight, close
 
 Read the passage you need when SKILL.md "Setup" sends you here: planning a plan, choosing the
-mode or adopting a plan, before the session's first codex review, scheduling a unit that takes a
-pipeline where no committed consumer has gone, or closing a plan at its green final gate. A context
+mode, before the session's first codex review, or closing a plan at its green final gate. A context
 handoff needs only the preflight.
 
 ## Contents
 
 - Planning a plan
 - Choose the mode
-- Adopting a plan
-- Path maps
 - Preflight
 - Plan close
 
@@ -69,32 +66,8 @@ repo's slot rules own the details (nono4u: the `workspaces` skill "Who works whe
 
 ## Choose the mode
 
-Score every item (`plan` skill "Scoring"); the mode is picked by how many units there are and how
-many sessions they need:
-
-| plan | mode |
-|---|---|
-| one or two units, one sitting | **No bees.** Do it yourself, or one agent, one brief, no plan checklist, no reviewer unless the change is risky. A one-line task needs no plan file and runs here or in light mode. |
-| a handful of units, one session | **Light.** One implementor, continued across units until its budget is spent; review per `reference/review.md` "Once per unit", so the smaller bookkeeping mode preserves the review boundary; status in your final message, no checklist. |
-| multi-session, or two exclusive resources | **Full.** A plan in the `plan` skill's format with its status file and log, rounds in its `.work/`, review per `reference/review.md`. |
-
-Choosing "full" for a small plan is the error, not the safe default. A round's small rows run as a
-batch plan (SKILL.md "Round"): full mode without the planning stages.
-
-## Adopting a plan
-
-On adopting a plan that arrives already scored, check its checklist for units that take a pipeline
-where no committed consumer has gone, and schedule their path maps ("Path maps") before them: the
-scoring step that would have caught them has already passed.
-
-## Path maps
-
-A unit that takes a pipeline somewhere no committed consumer has gone (a new kind of kit through
-extract → seed → apply → parity → live parity, say) gets a **path map** first: a diagnosis that
-runs a stub of the unit through every stage on one case — Play-Mode stages too (`ui_parity --live`
-inside unity-live-run), since an Edit-Mode-only map misses live blockers — and lists each stage
-that rejects or mis-measures it, with the owning repo. Each bug it returns is a checklist item fixed before the unit starts,
-because a bug found mid-unit costs a block, a decision and a resumed session each time.
+A direct owner request is done by the session itself or as a task plan (`plan` skill "Other plan
+formats"); everything else is a full plan, and a round's small rows a batch plan (SKILL.md "Round").
 
 ## Preflight
 
@@ -135,12 +108,11 @@ handed back and exited:
    SHA, rules, commits and log. Route each `AL-<n>` finding, never fix it: one a rule backs → a
    backlog row naming its Rules (SKILL.md "Intake"); one no rule covers → a row with Rules `none`, or a question only when the owner must decide (SKILL.md "Intake"). Log
    `[AUDIT] review: <n> findings → rows <ids>, Q<ids> (<file>)`.
-1. No lane may still be claimed by this plan's units: land its work, shelve it (SKILL.md
-   "Round"), or release a lane holding none, since only a landing releases a claim; a lane kept
-   for an owner question is named in the report.
+1. No lane may still be claimed by this plan's units: land its work, save it to a `keep/` branch
+   and park the lane (SKILL.md "Round" step 3), or release a lane holding none, since only a
+   landing releases a claim; a lane kept for an owner question is named in the report.
 2. Compose the report and keep it in the status file until it is sent.
-3. Stop the OpenCode server only when no session is busy and no client is attached (the
-   preflight's busy check, then its `pkill` line; `codex-round stop-server` once it exists);
+3. Stop the OpenCode server with `opencode-preflight --stop`, which stops only an idle one;
    otherwise record why it remains running.
 4. Send the report.
 5. Make the one close commit by path: the status file's `Stage: closed` and the report under its

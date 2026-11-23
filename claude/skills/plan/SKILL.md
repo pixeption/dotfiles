@@ -104,10 +104,9 @@ with a read-only diagnosis sub-item (3) that returns the rest.
 
 ## Item fields by stage
 
-A plan goes through `brief draft` (planner), `brief review` (codex, then the owner approves),
-`expand` (planner), `plan review` (codex), `ready`, and `closed`
-at its green final gate; bees "Lifecycle" holds the round caps, and bees "Planning a plan" when a
-review is skipped. Each stage has a template to copy:
+A plan's `Stage:` takes a value from bees `templates/status.md`; bees plan-lifecycle "Planning a
+plan" holds who runs each stage, the round caps and when a review is skipped. Each stage has a
+template to copy:
 `cat ~/.claude/skills/plan/templates/requirements.md` for the brief,
 `cat ~/.claude/skills/plan/templates/item-expand.md` for each item.
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Offline test for bees-brief: builds briefs through its CLI from a throwaway plan (plan mode) or a
-# work dir (light mode, --work) and asserts the standing rules each role receives, by one stable key
+# work dir (--work) and asserts the standing rules each role receives, by one stable key
 # phrase per read-hygiene rule (counted once each, line wraps ignored), and the plan-section pointers.
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -46,9 +46,9 @@ expect_pause() { # expect_pause <kind> <brief>: pauses when the hook says, once,
 T="$here/../templates"
 expect_rules "the reading template holds the shared paragraph" "$T/standing-rules-reading.txt" 1 1 1 1
 for role in implementor planner advisor reviewer; do has "$role template has no reading copy" "$T/standing-rules-$role.txt" "Invoke a skill's entry point" 0; done
-SCOUT="Send every other lookup"
+SCOUT='the global "Scouts" rule'
 for role in implementor planner advisor reviewer; do has "$role template has no scout rule of its own" "$T/standing-rules-$role.txt" "sub-agent" 0; done
-for kind in impl advise review plan-expand; do has "$kind brief carries the scout rule once" "$(brief --plan "$PLAN" --units U-02 --kind $kind)" "$SCOUT" 1; done
+for kind in impl advise review plan-expand; do has "$kind brief points at the global scout rule once" "$(brief --plan "$PLAN" --units U-02 --kind $kind)" "$SCOUT" 1; done
 expect_rules "fix gets the four hygiene rules" "$(fixbrief --work "$W" --units U-01-fix1 --kind fix)" 1 1 1 1
 for mode in "--plan $PLAN" "--work $W"; do
   b=$(brief $mode --units GATE-1 --kind run)

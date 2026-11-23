@@ -12,9 +12,9 @@ Writes <plan>.work/brief-<units>-<kind>-r<N>.txt and prints its path and the han
 brief is: stdin, the units line (BEES order), a pointer to each unit's plan section, each --include
 with its <placeholders> filled by --set, the role's standing rules with the shared reading rules
 after their first sentence, and its return contract
-with the report path. --work <dir> replaces --plan in light mode, where there is no plan to point at.
+with the report path. --work <dir> replaces --plan when there is no plan section to point at.
 --kind run runs the commands stdin names (slot, target SHA, commands): no plan section, only
-codex-implementor's run contract, the one a codex run reads.
+codex-implementor's run contract.
 --kind fix and --kind recheck take --work only, since a fix unit has no plan section. A fix's stdin
 needs Fixes: and Filter: lines and Review: (the review report and finding ids; the original item's
 filter) or Gate: (the gate evidence, tested SHA and failing checks; the repair's verification
