@@ -93,8 +93,9 @@ its item's filter, the full suites only a GATE row; a bug caught a level later i
          approves (a delegated plan skips it) → expand into items → plan review → `ready`.
 - [ ] 5. Run: score and route ("Routing"); roster resources → slots → order; delegate, continue
          or spawn (reference/briefs.md "Continue or spawn").
-- [ ] 6. Each hand-back: evaluate, land, reuse its lane, start its review ("Status and
-         acceptance"); route every gap ("Intake"); schedule; report. Nothing `ready` after rechecking
+- [ ] 6. Each hand-back: evaluate; schedule the startable units into the free lanes first; then
+         land in the background, reuse its lane, start its review ("Status and acceptance");
+         route every gap ("Intake"); report. Nothing `ready` after rechecking
          blocks as in "Round" step 2 → report starvation and stop.
 - [ ] 7. A GATE row whose items landed: a `bee-haiku` run of the full suites on its target
          SHA, even with reviews out. Check it off only when green on a SHA after which no covered fix landed,
@@ -189,7 +190,8 @@ and `<plan>.log.md`, committed, nothing derived. The status file holds only unfi
 line whose work is done is deleted, never struck or marked ✅, because the checklist, the log and
 `git log --grep` already record it and a growing file is reread every session. `Next` lists only
 `<ID> after <IDs>`; a note for a later unit's brief goes into that unit's plan section. **Accepting** takes the hand-back's own count
-("Rules", evidence) for its whole filter, every fail-before and its Done when. Then land it
+("Rules", evidence) for its whole filter, every fail-before and its Done when. Then land it,
+as a `run_in_background` Bash call since its reruns take minutes and a foreground landing idles every slot,
 by the repository's landing procedure (nono4u: `workspaces` "Integrate a lane", marking
 `<ID>=✅ <count>` and folding `<plan>.status.md`), log `[<ID>] accept: <sentence> — <count> green, <filter>, landed <new>, covers <IDs>`, write
 `<ID> · landed <new> · review <out-file>` in Now until its `review:` line is logged, and `reuse` the lane at once.
