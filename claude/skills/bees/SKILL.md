@@ -109,8 +109,8 @@ its item's filter, the full suites only a GATE row; a bug caught a level later i
 A round (a repo's `/autopilot`) plans and runs the repo's delegated work with no owner step, until usage runs out:
 
 1. **Sort**: brief the repo's designer `sort feedback` over every `unsorted` backlog row; write
-   each verdict as the row's Rules — the rule it breaks, `feedback`, or `Q<n>` with a `review`
-   DESIGN row in the question shape. A `duplicate <ID>`
+   each verdict as the row's Rules — the rule it breaks, `feedback`, or `Q<n>` with a DESIGN row
+   in the question shape, written where `reference/intake.md` puts it. A `duplicate <ID>`
    verdict merges the row into `<ID>` — its words appended to that Description, its Rules added —
    and deletes it, committed by path as `docs(backlog): merge <row> into <ID>`.
 2. **Unblock, then select.** First recheck every block in each open plan's status (`## Next`,
@@ -239,7 +239,7 @@ filter. This is execution state, not a review/gate fix unit: no `--kind fix`, no
 
 ## Intake
 
-Agents report gaps; **only you write** the status files and `docs/backlog.md`, since two lanes appending to one table conflict. Route each by
+Agents report gaps; **only you write** the status files, `docs/backlog.md` and the repo's findings file, since two lanes appending to one table conflict. Route each by
 [`reference/intake.md`](reference/intake.md) at its hand-back and stop; never keep an independent gap queue in a status file. A rule failure enters the backlog through `tools/rules-status.sh <area>` (nono4u): file each of its
 proposals by the same table. Owner questions follow the table's active-plan/no-plan route;
 only the owner starts a plan, bar an item's replan (`plan` skill "Replanning an item mid-run") and a

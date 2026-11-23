@@ -152,7 +152,7 @@ the close commit is the durable completion record.
 
 The report (about 10 lines) comes from the checklist, the status file and the log: the items
 landed with their SHAs (`git log --grep '<ID>'`); the findings and their fix units (the log's
-`review:` lines, the fix units' recheck `review:` lines); the backlog rows added with state `review`; the alignment audit's findings and the rows and
+`review:` lines, the fix units' recheck `review:` lines); the findings (or backlog rows with state `review`) added; the alignment audit's findings and the rows and
 questions they became; the
 rework count — findings whose fix changed an item that already depended on the faulty one and had
 landed; and whether the server was stopped or why it remains running.

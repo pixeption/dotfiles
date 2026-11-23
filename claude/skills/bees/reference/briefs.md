@@ -98,9 +98,9 @@ the decision. A unit blocked again after an advised way through gets an `owner:`
 `- owner: Q<n> · <decision> — A: <option> (<cost>) · B: <option> (<cost>) — default A[ — rule <area> <new|ID>: "<exact wording>"] — <blocks <ID> | default taken in <ID>>`
 
 The rule part appears only when the answer should bind later work; a do-it-or-drop-it question has none, since a row needs no rule to run. With an active plan, `Q<n>` is the status file's next free number. Before asking, search `docs/rules/`, the open `Q`
-lines and the backlog's DESIGN rows: a matching answer is reused, a matching open question is
-referenced, never asked again. Without an active plan the question becomes a backlog DESIGN row,
-state `review`, its Description in this shape (`intake.md`).
+lines and the open DESIGN rows: a matching answer is reused, a matching open question is
+referenced, never asked again. Without an active plan the question becomes a DESIGN row in this shape, where `intake.md`
+puts it.
 
 **Answering** (with an active plan): the owner replies `Q<n> yes`, `Q<n> B` or edited wording. The orchestrator edits the
 rule in place, merging what it overlaps, commits it by path as `docs(rules): <ID> — <summary>` with
