@@ -136,22 +136,25 @@ Required correction: put those operations in the documented atomic ordering.
   suite or `unity command` run when the acceptance criteria are behavioural.
 - **Scope it** — one feature/section/diff at a time; "the whole artifact" means the feature and the
   context it composes over, never the entire repository.
-- **Check it against the rules**: a bees landed-commit review or fix recheck points the prompt at
-  `~/.claude/skills/bees/templates/standing-rules-reviewer.txt`, the verbatim source of what it
-  checks and reports. A bees brief or plan review takes from it only the rules reading,
-  `Deviation:`, the journey check and the test budget; its scope is "Planning reviews under bees",
-  its severities and verdict this section's High / Med / Low.
+- **Check it against the rules**: for a bees landed-commit review or fix recheck, point the
+  prompt at `~/.claude/skills/bees/templates/standing-rules-reviewer.txt`. For a bees brief or
+  plan review, use that template only for rule-file selection, the written `Deviation:` check
+  and the journey check, where applicable; do not use its severity rules. Use "Planning
+  reviews under bees" for scope and the `plan` skill's "Test budget" when reviewing the
+  expansion. Use this section's High / Med / Low report and verdict.
 - **Ask for a findings list**: stable id (F1, F2, …, continuing across rounds); **severity** — High
   / Med / Low for a plan, design or document, Critical / Major / Minor / Nit for a diff under
   bees; the claim; **why, citing file:line**; the **fix as exact replacement text or a diff**. Ask
   it to **confirm what is sound**, **not to rewrite** the artifact, and to end with the short
   review state.
 - **Invite suggestions** as a separate, labelled, non-blocking list.
-- **Ask for a terminal verdict** as the last line: `APPROVE` (no blocking findings remain) or
-  `CHANGES_REQUIRED`, with `BEES: reviews=<unit>:<open-ids|->[;…]` directly above it — one entry
-  per `-u` unit. `<open-ids>` lists only unresolved blocking findings (High/Med, or
-  Critical/Major), `-` when none. `APPROVE` with an open id, `CHANGES_REQUIRED` with none, or a
-  missing line is a malformed report.
+- **Ask for a terminal verdict** as the last line: `APPROVE` for a completed review with
+  no blockers, or `CHANGES_REQUIRED` when blockers remain or the review is paused. Put
+  `BEES: reviews=<unit>:<open-ids|->[;…]` directly above it, one entry per `-u` unit.
+  List only unresolved blocking findings (High/Med or Critical/Major), or `-` when none.
+  `APPROVE` with an open ID, `CHANGES_REQUIRED` with no open ID and no `Paused:` line,
+  or a missing BEES line or verdict is malformed. A `Paused:` report is incomplete:
+  hand it to a fresh reviewer to finish before accepting the review.
 
 ## Outside bees
 
