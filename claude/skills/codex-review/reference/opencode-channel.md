@@ -1,8 +1,8 @@
 # The OpenCode channel
 
-Shared by every job of codex-implementor's `scripts/codex-round` (`implement`, `run`, `review`,
-`advise`): each round runs through `scripts/opencode-round` against one persistent `opencode serve`,
-and `codex-round stop <out-file>` stops a running one. `scripts/` paths here are codex-implementor's.
+Shared by both jobs of codex-implementor's `scripts/codex-round` (`review`, `tester`): each round
+runs through `scripts/opencode-round` against one persistent `opencode serve`, and
+`codex-round stop <out-file>` stops a running one. `scripts/` paths here are codex-implementor's.
 Read before the first round of a session, and when a round fails or goes quiet.
 
 ## Contents

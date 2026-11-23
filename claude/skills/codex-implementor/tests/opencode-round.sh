@@ -8,8 +8,8 @@
 #   finished-in-log     - log has the final step_finish with reason stop, server knows nothing: exit 0.
 #   cut-mid-step        - log lacks it, server's message has no step-finish: exit 1, BEES blocked.
 #   tool-calls-last     - after the text the step ended in tool-calls and another step began: exit 1.
-#   newer-step-open     - a newer message's step began and never finished, server says stop for the
-#                         text message: exit 1.
+#   newer-step-open     - a newer message's step began and never finished, the server's latest
+#                         message has no step-finish: exit 1.
 #   verdict-*            - a review must end in a verdict (markdown normalised).
 #   never-started       - the run prints nothing: killed after OPENCODE_ROUND_START_SEC, exit 1, BEES blocked.
 #   activity-unreadable - the session stays busy but its messages cannot be read (a wedged server):
@@ -35,9 +35,10 @@ url="http://127.0.0.1:$(cat "$TMP/port")"
 
 step_finish() { jq -c --arg m "$1" --arg r "$2" '{type: "step_finish", sessionID, part: {type: "step-finish", messageID: $m, sessionID, reason: $r}}' <<<"$(head -1 "$FIXTURE")"; }
 server_parts() { # server_parts <reason-of-step-finish|none>
-  mkdir -p "$TMP/www/session/$sid/message"
-  jq -n --arg r "$1" '{info: {}, parts: ([{type: "step-start"}, {type: "text"}] + if $r == "none" then [] else [{type: "step-finish", reason: $r, tokens: {total: 140000}}] end)}' \
-    > "$TMP/www/session/$sid/message/$msg"
+  mkdir -p "$TMP/www/session/$sid"
+  jq -n --arg r "$1" --arg m "$msg" '[{info: {role: "assistant"}, parts: (if $r == "none" then [] else
+    [{type: "step-finish", id: ($m + "-finish"), messageID: $m, reason: $r, tokens: {total: 140000}}] end)}]' \
+    > "$TMP/www/session/$sid/message"
 }
 
 fail=0
@@ -63,7 +64,7 @@ check cut-mid-step 1 '^BEES: results=STEP-05:blocked:-$'
 
 { cat "$FIXTURE"; step_finish "$msg" tool-calls; step_finish msg_next tool-calls; } > "$TMP/tool-calls-last.log"; server_parts tool-calls
 check tool-calls-last 1 '^BEES: results=STEP-05:blocked:-$'
-{ cat "$FIXTURE"; step_finish "$msg" tool-calls; jq -c '{type: "step_start", sessionID, part: {type: "step-start", messageID: "msg_next", sessionID}}' <<<"$(head -1 "$FIXTURE")"; } > "$TMP/newer-step-open.log"; server_parts stop
+{ cat "$FIXTURE"; step_finish "$msg" tool-calls; jq -c '{type: "step_start", sessionID, part: {type: "step-start", messageID: "msg_next", sessionID}}' <<<"$(head -1 "$FIXTURE")"; } > "$TMP/newer-step-open.log"; server_parts none
 check newer-step-open 1 '^BEES: results=STEP-05:blocked:-$'
 # review: the answer's last line, bare or markdown-decorated, must be a verdict.
 # tester: the same finish checks without the verdict.

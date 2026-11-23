@@ -1,13 +1,13 @@
 ---
 name: codex-implementor
 description: >-
-  Hosts codex-round, the one script codex-family jobs run through over OpenCode, falling back to the codex CLI: codex-review's review rounds and the codex tester of /playtest. Use when launching or stopping a codex round, stopping the OpenCode server, or changing codex-round. For a review use codex-review.
+  Hosts codex-round, the one script codex-family jobs run through over OpenCode: codex-review's review rounds, which may fall back to the codex CLI, and the codex tester of /playtest. Use when launching or stopping a codex round, stopping the OpenCode server, or changing codex-round. For a review use codex-review.
 ---
 
 # Codex implementor
 
-`codex-round` runs one codex job per call: `review` (driven by codex-review) or `tester` (driven by
-`/playtest`). Codex does not implement or run commands (bees "Routing").
+`codex-round` runs one codex job per call, per bees "Routing": `review` (driven by codex-review) or
+`tester` (driven by `/playtest`). Only a review falls back to the codex CLI.
 
 ## Run it
 
