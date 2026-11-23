@@ -2,7 +2,7 @@
 # Offline test for opencode-round's "did the final step finish" check: a stub `opencode run` prints a
 # log built from fixtures/final-step-finish-missing.log (the real tail of a finished round whose
 # `opencode run` exited before printing the final step_finish), and a stub server answers
-# GET /session/<sid>/message/<msg> from files.
+# GET /session/<sid>/message?limit=1 with a list holding the latest message.
 #   finished-on-server  - log lacks the final step_finish, server has it with reason stop: exit 0, BEES kept,
 #                         and .usage reads the server's tokens, not the previous step's.
 #   finished-in-log     - log has the final step_finish with reason stop, server knows nothing: exit 0.
