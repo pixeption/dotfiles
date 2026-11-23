@@ -204,7 +204,7 @@ for fixture in "$PLAN:U-04" "$BATCH_PLAN:B-01"; do
 done
 AUDIT_IN=$'Audit: ~/.claude/skills/codex-review/templates/alignment-audit-prompt.txt\nTarget: 0123abcd, rules docs/rules/process.md, commits U-01 U-02, log /r/plan.log.md'
 b=$(IN="$AUDIT_IN" brief --work "$W" --units AUDIT --kind review)
-has "light-mode audit carries the reviewer standing rules" "$b" "Never edit, never run anything that writes to a project." 1
-has "light-mode audit points at the audit prompt" "$b" "alignment-audit-prompt.txt" 1
-has "light-mode audit needs no plan section" "$b" "sed -En" 0
+has "--work audit carries the reviewer standing rules" "$b" "Never edit, never run anything that writes to a project." 1
+has "--work audit points at the audit prompt" "$b" "alignment-audit-prompt.txt" 1
+has "--work audit needs no plan section" "$b" "sed -En" 0
 exit $fail

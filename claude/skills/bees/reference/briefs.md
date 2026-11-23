@@ -85,7 +85,8 @@ unless new evidence changes the question; otherwise, in order:
    - **no rule, costly to undo**, or `Cannot decide`: an `owner:` line ending `blocks <ID>`, and
      `- <ID> · waits on Q<n>` under `## Blocked`; the unit is **blocked**: its lane branch saved as
      `keep/<ID>` and the lane parked as in SKILL.md "Round" step 3, the Blocked line naming that
-     branch; other work continues. In a round it defers instead (SKILL.md "Round").
+     branch; other work continues. In a round it defers instead, with no `owner:` or Blocked
+     line, its question in the deferred row's Description (SKILL.md "Round" step 3).
 
 An advisor decides only within the approved brief and the owner's rules; a question needing either
 changed comes back `Cannot decide`. Log each answer `- <date> [<ID>] decision: <answer> (<report>)`, then re-brief per "Continue or spawn" with the STOP report and

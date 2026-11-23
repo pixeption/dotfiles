@@ -16,7 +16,8 @@ handoff needs only the preflight.
 A task plan (`plan` skill "Other plan formats") skips this section. SKILL.md "Lifecycle" steps 1–4, from `brief draft` to `ready`; the status file's `Stage:` moves at
 each step, but a stage move is not a commit: planning commits by path only when it stops for the
 owner and at `ready` (SKILL.md "Status and acceptance"). Each review stage is at most two codex rounds, one discovery and one recheck of the
-fixes, never a round 3.
+fixes, never a round 3. While an owner answer holds the plan, `Stage: waiting on owner`, its
+Blocked line naming the stage it resumes once answered.
 
 0. `sort feedback`: the designer sorts every `unsorted` backlog row: a rule it breaks → Rules =
    that rule ID (a fix row); clear in its own words → Rules = `feedback`; a conflict or unclear
@@ -93,8 +94,8 @@ logged `review: skipped, codex unavailable` until then.
 
 ## Plan close
 
-Once, at a green final gate, by the orchestrator holding the plan, after the gate runner has
-handed back and exited:
+Once, at a final gate green or counted green (SKILL.md "Lifecycle" step 7), by the orchestrator
+holding the plan, after the gate runner has handed back and exited:
 
 0. Run the alignment audit: drift shows across landings, not in one review. Codex reads, over a
    read-only worktree of the gate's SHA, the plan's Requirements and `docs/rules/<area>.md` for

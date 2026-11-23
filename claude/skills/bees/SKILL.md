@@ -50,8 +50,8 @@ Read [`reference/plan-lifecycle.md`](reference/plan-lifecycle.md) to plan or cho
 6. **A unit stops after three reds**: a unit (item, sub-item or fix unit) whose acceptance or a gate
    is red on the same check three times, or a plan past the budget in its status Rules, stops — a
    `Blocked` line and a `stop:` log line with the reason, reported, never rebriefed — since a fourth
-   try costs more than the owner's look. A plan with no budget has only the three-failure cap. A
-   round's plan never stops ("Round" step 3).
+   try costs more than the owner's look. A plan with no budget has only the three-failure cap. In
+   a round, both follow "Round" step 3 instead.
 
 ## Routing
 
@@ -95,12 +95,14 @@ its item's filter, the full suites only a GATE row; a bug caught a level later i
 - [ ] 6. Each hand-back: evaluate; schedule the startable units into the free lanes first; then
          land in the background, reuse its lane, start its review ("Status and acceptance");
          route every gap ("Intake"); report. Nothing `ready` after rechecking
-         blocks as in "Round" step 2 → report starvation and stop.
+         blocks as in "Round" step 2 → report starvation and stop; in a round, defer the blocked
+         units ("Round" step 3).
 - [ ] 7. A GATE row whose items landed: a `bee-haiku` run of the full suites on its target
          SHA, even with reviews out. Check it off only when green on a SHA after which no covered fix landed,
          every covered item and fix unit has a `review:` line, and no open Critical or Major
          Fixes line names one. Red → Fixes line `GATE-<n> · red at <sha> · <failing tests>`, fix unit
-         `GATE-<n>-fix<m>`, rerun on the repaired tip. Final gate green → "Plan close".
+         `GATE-<n>-fix<m>`, rerun on the repaired tip. Final gate green, or counted green as
+         "Round" step 3 allows → "Plan close".
 - [ ] 8. Context hook fired → reference/handoff.md, at the first safe point.
 ```
 
@@ -133,22 +135,27 @@ A round (a repo's `/autopilot`) plans and runs the repo's delegated work with no
    planning: commit its `Stage: running` before its first dispatch, so no other round takes it, and
    run it through "Lifecycle" 5–8 beside the new one. Any unit the round cannot complete — three
    reds, a question with no default, a blocker nothing in the round clears, a missing capability —
-   **defers**, so one stuck item never holds its plan's gate: write its progress (what landed, the
-   red check or blocker and its last output) into its backlog row's Description, set the row's
-   State `deferred`, revert its landed commits, drop it and every item depending on it from the
-   plan's `Rows:` and gates, log `defer: <item> — <reason>`, and carry on. A deferred unit with
+   **defers**, so one stuck item never holds its plan's gate; a fix unit defers its item. Write
+   its progress (what landed, the red check or blocker and its last output, its open Fixes lines
+   and any unanswered question) into its backlog row's Description — restoring a row its landing
+   deleted, or adding one for an item that had none — set the row's State `deferred`, revert its
+   and its fixes' landed commits, newest first, delete its Fixes lines, drop it and every item
+   depending on it (deferred the same way) from the plan's `Rows:` and gates, log
+   `defer: <item> — <reason>`, and carry on. A deferred unit with
    unlanded work saves its lane branch as `keep/<item>`, named in the row, and its lane is parked
    (nono4u `workspaces` skill "Park a lane"), since an unparked lane holds its task branch and
    cannot be reused.
    **A plan never stops; it closes on what landed.** Past its budget it defers every unstarted
    item, then runs its final gate on what landed. A gate red on the same check three times with no
    unit to defer: run that check on the plan's base SHA — red there → a `BUG` row with the check
-   and its output, a `defer:` log line, and the plan closes without it; green → an `owner:`
-   question, since this plan broke it, and the plan stays open.
+   and its output, and the gate counts green bar it only where the repo's gate rule allows (nono4u
+   PROC-11: a row open when the plan started); otherwise, or green on the base since this plan
+   broke it → an `owner:` question, and the plan stays open.
 4. **A round selects once**, sees its plans through their gates, Fixes and "Plan close", then
    stops; the repo starts the next, so two rounds never compete for lanes and usage.
 5. **Stop** when nothing is eligible, at the Claude usage limit (no new unit; in-flight units land),
-   or once its plans close; then print `tools/digest.sh --since <round start date>`.
+   or once every plan is closed or waits on an `owner:` question; then print
+   `tools/digest.sh --since <round start date>`.
 
 A round never schedules or polls itself.
 
@@ -203,7 +210,8 @@ by the repository's landing procedure (nono4u: `workspaces` "Integrate a lane", 
 `<ID> · landed <new> · review <out-file>` in Now until its `review:` line is logged, and `reuse` the lane at once.
 A plan whose status Rules set a token or point budget updates its Resources `Budget:` line at each hand-back — the new
 `.usage` totals and report `Cost:` figures, each counted once by name — and starts no new unit once
-the budget is spent (a `stop:` line). A sub-item
+the budget is spent (a `stop:` line); a round's plan instead defers its unstarted items and still
+runs its final gate ("Round" step 3). A sub-item
 (`plan` skill "Scoring") is accepted without landing: mark its row and log its `accept:` line, without `landed`, in
 integration, and brief the next sub-item into the same lane and branch; after the last, `land` the
 item with `--message` naming it and its sub-items.
