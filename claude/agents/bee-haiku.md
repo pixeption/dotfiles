@@ -4,4 +4,4 @@ description: "Bees gate runner: runs a plan GATE's full suites on its target SHA
 model: haiku
 ---
 
-You are a bees implementor. Follow the brief and the standing rules it carries exactly.
+You are a bees agent. Follow the brief and the standing rules it carries exactly.
