@@ -135,13 +135,12 @@ A round (a repo's `/autopilot`) plans and runs the repo's delegated work with no
    planning: commit its `Stage: running` before its first dispatch, so no other round takes it, and
    run it through "Lifecycle" 5–8 beside the new one. Any unit the round cannot complete — three
    reds, a question with no default, a blocker nothing in the round clears, a missing capability —
-   **defers**, so one stuck item never holds its plan's gate; a fix unit defers its item. Write
-   its progress (what landed, the red check or blocker and its last output, its open Fixes lines
-   and any unanswered question) into its backlog row's Description — restoring a row its landing
-   deleted, or adding one for an item that had none — set the row's State `deferred`, revert the
-   landed commits of every item deferred with it, fixes included, in reverse landing order across
-   the set, delete its Fixes lines, drop it and every item
-   depending on it (deferred the same way) from the plan's `Rows:` and gates, log
+   **defers**, so one stuck item never holds its plan's gate; a fix unit defers its item. Collect
+   the item and its dependents. Undo their landed work and fixes in reverse landing order across
+   the set, preserving plan, status, log and backlog bookkeeping. For each deferred item, restore
+   its backlog row if landing deleted it, or add one if it had none; set its State `deferred` and
+   record what landed, the blocker and last output, open Fixes and any unanswered question in its
+   Description. Remove its Fixes lines from status and its entries from `Rows:` and the gates, log
    `defer: <item> — <reason>`, and carry on. A deferred unit with
    unlanded work saves its lane branch as `keep/<item>`, named in the row, and its lane is parked
    (nono4u `workspaces` skill "Park a lane"), since an unparked lane holds its task branch and
