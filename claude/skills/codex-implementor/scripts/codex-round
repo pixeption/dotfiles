@@ -4,7 +4,7 @@
 # way (round-lib.sh) and leave the same files.
 #
 #   codex-round <implement|run|review|advise> -C <dir> -p <prompt-file> -o <out-file> [-u <unit>]...
-#               [--repo <dir>]... [-m openai/gpt-6.1-sol] [-e medium] [-s <session> | --fresh <reason>]
+#               [--repo <dir>]... [-m openai/gpt-6.2-sol] [-e medium] [-s <session> | --fresh <reason>]
 #               [--no-subagents] [--title <t>] [--port 4096|--url <url>]
 #   codex-round tester --role <playtester|auditor> --lane <lane> -C <dir> -p <prompt-file> -o <out-file> …
 #
@@ -111,7 +111,7 @@ case "$job" in
   *) die 2 "usage: codex-round <implement|run|review|advise> -C <dir> -p <prompt-file> -o <out-file> … (see --help)" ;;
 esac
 
-model="openai/gpt-6.1-sol"
+model="openai/gpt-6.2-sol"
 fast="${CODEX_ROUND_FAST:-0}"   # the fast-mode switch: 1 = priority tier, 0 = standard
 effort="medium"
 workdir=""; promptfile=""; outfile=""; session=""; fresh=""; port="4096"; url=""; title=""; subagents=1

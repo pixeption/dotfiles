@@ -9,7 +9,7 @@ description: >-
 A review loop with a **codex-family model** as a second opinion on a plan, a design or a diff.
 **You are the lead; the reviewer is a helper.** It raises findings; you decide, apply them
 yourself, and bring the result back. Verified against `opencode 1.18.31`, `codex-cli 0.155.0`,
-default model `gpt-6.1-sol`.
+default model `gpt-6.2-sol`.
 
 ## Channel
 
@@ -32,7 +32,7 @@ limit): bees logs `review: skipped, codex unavailable`, per bees `reference/revi
 ```bash
 # round 1 — write the prompt to a file first ("Prompt shape")
 ~/.claude/skills/codex-implementor/scripts/codex-round review \
-  -C <repo> -p "$T/r1-prompt.txt" -u <unit> -o "$W/review-<unit>-r1.txt"   # default openai/gpt-6.1-sol / medium
+  -C <repo> -p "$T/r1-prompt.txt" -u <unit> -o "$W/review-<unit>-r1.txt"   # default openai/gpt-6.2-sol / medium
 # follow-up or recheck — same session, --no-subagents
 ~/.claude/skills/codex-implementor/scripts/codex-round review \
   -C <repo> -p "$T/r2-prompt.txt" -u <unit> -o "$W/review-<unit>-r2.txt" \

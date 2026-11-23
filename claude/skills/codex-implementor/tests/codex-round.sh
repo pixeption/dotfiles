@@ -71,7 +71,7 @@ tester_agent=$(jq -nc --argjson deny "$(rules '* *' 'bash *' 'bash *;*' 'bash *&
     + $deny[:2] + [{permission: "bash", pattern: "tools/agents/tester-exec *", action: "allow"}] + $deny[2:]
     + [{permission: "external_directory", pattern: "/x/.local/share/opencode/tool-output/*", action: "allow"}])}]')
 echo "$tester_agent" > "$TMP/www/agent"
-echo '{"providers": [{"id": "openai", "models": {"gpt-6.1-sol": {}, "gpt-6.1-sol-fast": {}}}]}' > "$TMP/www/config_providers"
+echo '{"providers": [{"id": "openai", "models": {"gpt-6.2-sol": {}, "gpt-6.2-sol-fast": {}}}]}' > "$TMP/www/config_providers"
 echo '[]' > "$TMP/www/permission"
 echo 'Brief.' > "$TMP/prompt"
 
@@ -104,18 +104,18 @@ for job in implement run review advise; do
   title="r$((n + 1)).txt"; case $job in review|advise) title="review $title" ;; esac
   if round 0 "$job" --url "$live" && [ "$(cat "$out")" = "$answer" ] && artifacts .url && [ "$(cat "$out.url")" = "$live" ] &&
      ! called codex && grep -q -- "run --attach $live --dir $(cd "$TMP/work" && pwd -P) ${agent}--auto" "$STUB_CALLS/opencode" &&
-     grep -q -- "-m openai/gpt-6.1-sol --variant medium --title $title --format" "$STUB_CALLS/opencode"
+     grep -q -- "-m openai/gpt-6.2-sol --variant medium --title $title --format" "$STUB_CALLS/opencode"
   then ok "$job on OpenCode"; else bad "$job on OpenCode" "$(head -1 "$out" 2>/dev/null)"; fi
   sandbox=danger-full-access; case $job in review|advise) sandbox=read-only ;; esac
   if round 0 "$job" --url "$dead" && [ "$(cat "$out")" = "$answer" ] && artifacts && [ ! -e "$out.url" ] &&
      [ "$(jq .context_tokens "$out.usage")" = 15 ] &&
-     grep -q -- "--sandbox $sandbox .*-m gpt-6.1-sol -c model_reasoning_effort=medium -c service_tier=default " "$STUB_CALLS/codex" &&
+     grep -q -- "--sandbox $sandbox .*-m gpt-6.2-sol -c model_reasoning_effort=medium -c service_tier=default " "$STUB_CALLS/codex" &&
      grep -q '^serve' "$STUB_CALLS/opencode"
   then ok "$job on the CLI when the server cannot start"; else bad "$job on the CLI" "$(head -1 "$out" 2>/dev/null)"; fi
 done
 
 export ANSWER="Did it." CODEX_MODE=ok OC_LOG="$TMP/oc-implement.log"
-if CODEX_ROUND_FAST=1 round 0 implement --url "$live" && grep -q -- "-m openai/gpt-6.1-sol-fast --variant" "$STUB_CALLS/opencode" &&
+if CODEX_ROUND_FAST=1 round 0 implement --url "$live" && grep -q -- "-m openai/gpt-6.2-sol-fast --variant" "$STUB_CALLS/opencode" &&
    CODEX_ROUND_FAST=1 round 0 implement --url "$dead" && grep -q -- "-c service_tier=priority " "$STUB_CALLS/codex"
 then ok "CODEX_ROUND_FAST=1 runs the priority tier on both channels"; else bad "CODEX_ROUND_FAST=1" "$(cat "$TMP/err/$n")"; fi
 
@@ -171,10 +171,10 @@ prior() { # prior <name> <session> [args]: a finished earlier round's sidecars
   echo "$2" > "$TMP/out/$1.session"; [ -z "${3:-}" ] || echo "$3" > "$TMP/out/$1.args"
 }
 refused() { ! called codex && [ ! -e "$out" ] && [ ! -e "$out.pid" ] && grep -q -- "$1" "$TMP/err/$n"; }
-prior review-A-r1.txt 0199-uuid "-m openai/gpt-6.1-sol -e medium"
+prior review-A-r1.txt 0199-uuid "-m openai/gpt-6.2-sol -e medium"
 if OUT_NAME=review-A-r2.txt round 0 review --url "$dead" --no-subagents &&
    grep -q "^exec --sandbox read-only resume 0199-uuid " "$STUB_CALLS/codex" && grep -q "resuming session 0199-uuid" "$TMP/err/$n" &&
-   [ "$(cat "$out.args")" = "-m openai/gpt-6.1-sol -e medium" ]
+   [ "$(cat "$out.args")" = "-m openai/gpt-6.2-sol -e medium" ]
 then ok "recheck r2 resumes r1's session"; else bad "recheck auto-resume" "$(cat "$TMP/err/$n")"; fi
 if OUT_NAME=review-A-r3.txt round 1 review --url "$dead" --no-subagents -e high && refused 'needs the same -m/-e; start fresh with --fresh'
 then ok "recheck with another effort refused"; else bad "recheck with another effort" "$(cat "$TMP/err/$n")"; fi
@@ -188,7 +188,7 @@ if OUT_NAME=review-B-r2.txt round 0 review --url "$dead" --no-subagents --fresh 
 then ok "--fresh skips the auto-resume and logs its reason"; else bad "--fresh" "$(cat "$TMP/err/$n")"; fi
 if OUT_NAME=review-B-r3.txt round 0 review --url "$dead" --no-subagents -e high -s 0199-uuid && grep -q "resume 0199-uuid " "$STUB_CALLS/codex"
 then ok "an explicit -s wins over the auto-resume"; else bad "explicit -s" "$(cat "$TMP/err/$n")"; fi
-prior review-C-r0.txt 0199-uuid "-m openai/gpt-6.1-sol -e medium"
+prior review-C-r0.txt 0199-uuid "-m openai/gpt-6.2-sol -e medium"
 if OUT_NAME=review-C-r1.txt round 0 review --url "$dead" --no-subagents && ! grep -q resume "$STUB_CALLS/codex"
 then ok "recheck r1 starts fresh"; else bad "recheck r1" "$(cat "$STUB_CALLS/codex")"; fi
 

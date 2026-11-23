@@ -35,7 +35,7 @@ unguarded, never on the CLI. Launch it only by the line the repo's playtest scri
 
 | model | id (opencode / codex) | default effort |
 |---|---|---|
-| sol **(default)** | `openai/gpt-6.1-sol` / `gpt-6.1-sol` | **medium** |
+| sol **(default)** | `openai/gpt-6.2-sol` / `gpt-6.2-sol` | **medium** |
 | luna | `openai/gpt-6-luna` / `gpt-6-luna` | max |
 
 Fast mode (the priority tier) is one switch, `fast=` in `scripts/codex-round`, off by default; `CODEX_ROUND_FAST=1`
