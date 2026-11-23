@@ -1,15 +1,14 @@
 ---
 name: codex-review
 description: >-
-  Runs a grounded second-opinion review of a plan, design, PR or diff by a codex-family model: one review then rechecks under bees, a multi-round loop ending on APPROVE for ad-hoc reviews. Use when the user asks to "run codex", for a "codex review" or "codex sol review", to have codex review a plan/design/PR/diff, or for a second AI opinion before building. For implementation use codex-implementor.
+  Runs a grounded second-opinion review of a plan, design, PR or diff by a codex-family model: one review then rechecks under bees, a multi-round loop ending on APPROVE for ad-hoc reviews. Use when the user asks to "run codex", for a "codex review" or "codex sol review", to have codex review a plan/design/PR/diff, or for a second AI opinion before building.
 ---
 
 # Codex review
 
 A review loop with a **codex-family model** as a second opinion on a plan, a design or a diff.
 **You are the lead; the reviewer is a helper.** It raises findings; you decide, apply them
-yourself, and bring the result back. Verified against `opencode 1.18.31`, `codex-cli 0.155.0`,
-default model `gpt-6.2-sol`.
+yourself, and bring the result back.
 
 ## Channel
 
@@ -137,14 +136,10 @@ Required correction: put those operations in the documented atomic ordering.
   suite or `unity command` run when the acceptance criteria are behavioural.
 - **Scope it** — one feature/section/diff at a time; "the whole artifact" means the feature and the
   context it composes over, never the entire repository.
-- **Check it against the rules**, for every bees review: read the repo's rule file for each area
-  the change touches (nono4u `docs/rules/<area>.md`), the areas being the prefixes of the repo rule
-  IDs the item's Covers cites (a legacy item's Rules; never an `R` or backlog ID) plus those of the
-  files changed. A broken must rule or must requirement is Critical or Major (High on a
-  plan), and on a diff only these and a concrete defect block (bees `reference/review.md` "The
-  review"); a prefer deviation without a written `Deviation: <rule ID> — <why>` reason is Minor (Low
-  on a plan). Where the repo's workflow doc has a "Designer and playtester" section, check the
-  journey-authoring restriction it states.
+- **Check it against the rules**, for every bees review: point the prompt at
+  `~/.claude/skills/bees/templates/standing-rules-reviewer.txt`, the verbatim source of the rules
+  reading, what blocks, `Deviation:`, the journey check and the test budget; on a plan,
+  Critical/Major read High and Minor reads Low.
 - **Ask for a findings list**: stable id (F1, F2, …, continuing across rounds); **severity** — High
   / Med / Low for a plan, design or document, Critical / Major / Minor / Nit for a diff under
   bees; the claim; **why, citing file:line**; the **fix as exact replacement text or a diff**. Ask
