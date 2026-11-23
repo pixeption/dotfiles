@@ -136,10 +136,11 @@ Required correction: put those operations in the documented atomic ordering.
   suite or `unity command` run when the acceptance criteria are behavioural.
 - **Scope it** — one feature/section/diff at a time; "the whole artifact" means the feature and the
   context it composes over, never the entire repository.
-- **Check it against the rules**, for every bees review: point the prompt at
-  `~/.claude/skills/bees/templates/standing-rules-reviewer.txt`, the verbatim source of the rules
-  reading, what blocks, `Deviation:`, the journey check and the test budget; on a plan,
-  Critical/Major read High and Minor reads Low.
+- **Check it against the rules**: a bees landed-commit review or fix recheck points the prompt at
+  `~/.claude/skills/bees/templates/standing-rules-reviewer.txt`, the verbatim source of what it
+  checks and reports. A bees brief or plan review takes from it only the rules reading,
+  `Deviation:`, the journey check and the test budget; its scope is "Planning reviews under bees",
+  its severities and verdict this section's High / Med / Low.
 - **Ask for a findings list**: stable id (F1, F2, …, continuing across rounds); **severity** — High
   / Med / Low for a plan, design or document, Critical / Major / Minor / Nit for a diff under
   bees; the claim; **why, citing file:line**; the **fix as exact replacement text or a diff**. Ask

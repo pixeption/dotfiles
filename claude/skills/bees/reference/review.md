@@ -32,7 +32,8 @@ session (codex-review "One session for the whole loop").
 What a reviewer checks and how it reports — findings, severity, what blocks, the rules it reads,
 `Deviation:`, the journey check, the test budget, the BEES line — is stated once, verbatim, in
 [`templates/standing-rules-reviewer.txt`](../templates/standing-rules-reviewer.txt): every Claude
-review brief carries it and every codex review prompt points at it. Only three things block, since
+review brief carries it and every codex code review prompt points at it (a brief or plan review:
+codex-review "Prompt shape"). Only three things block, since
 review cycles spent on findings that change nothing a player sees are the cost this bounds. Beyond
 it:
 

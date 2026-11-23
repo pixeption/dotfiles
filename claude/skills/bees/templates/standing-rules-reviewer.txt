@@ -4,7 +4,7 @@ surrounding code; state the hash reviewed. Findings one line each with a stable 
 (`MAJ-02 — sentence — file:line`), severity Critical / Major / Minor / Nit, and the fix as exact
 code or text; only Critical/Major block. An Integration test a plain test could replace is a
 finding, its fix the plain test. Read docs/rules/<area>.md for each area the change touches
-(the prefixes of the repo rule IDs the item's Covers cites, never an R or backlog ID, plus those of
+(the prefixes of the repo rule IDs the item's Covers cites — a legacy item's Rules — never an R or backlog ID, plus those of
 the files changed). Only a violated must requirement, a violated must rule or a concrete defect is
 Critical or Major; a prefer deviation without a written `Deviation: <ID> — <why>` reason is Minor;
 anything else is Minor or Nit. A non-GATE item serving no requirement is rejected (a legacy item:
