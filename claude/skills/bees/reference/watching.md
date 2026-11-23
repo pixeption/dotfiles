@@ -21,8 +21,8 @@ the round's directory (`/session/status` is scoped per directory) or a live wrap
 | `failed (…)` | the wrapper finished but the out-file is empty or carries its `Blocked:` line (an `error` event, a rejected ask, a non-zero `opencode run` exit, a run that never started or a session gone unreadable (a wedged server: `opencode-preflight --stop` once no round is attached), no final message, an unfinished final step, a review without a verdict); the wrapper exited 1 | read the out-file, decide |
 | `DEAD` | the wrapper's PID (`.pid`) is gone and it never wrote `.usage` | check what it left, re-run |
 
-Under `--dir`, `failed` and `DEAD` show as `history`, not flagged, once the unit has a newer round
-of that role or a `[<unit>] accept:` line in `<plan>.log.md`. Then check the editor's state if the
+Under `--dir`, `failed` and `DEAD` reviews show as `history`, not flagged, once the unit has a newer
+review round or every unit of the round has a `[<unit>] review:` line in `<plan>.log.md`. Then check the editor's state if the
 unit held a project. A stuck round's one-line owner report (SKILL.md "Watching rounds") quotes what
 `bees-watch` printed.
 
