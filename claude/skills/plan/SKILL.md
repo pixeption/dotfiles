@@ -206,7 +206,7 @@ before it, so a break is caught while it is a few commits old. A gate's section 
 the final gate's closes the plan, so it cannot close on a green suite alone:
 
 ```text
-- [ ] Full suites green on the named target SHA, counts logged
+- [ ] Full suites green on the named target SHA, or counted green under bees "Round" step 3; counts logged
 - [ ] Every covered item's review verdict, or `review: skipped, codex unavailable`, in the log
 - [ ] No open Critical or Major Fixes line
 - [ ] Every must requirement's Check holds; each prefer is met or its deviation recorded
@@ -216,7 +216,7 @@ Done when: the close report is sent.
 ```
 
 A red gate becomes a Fixes line (bees "Fixes"), then a rerun on the repaired SHA. The plan closes
-once, on a green final gate.
+once, when the final gate meets the checklist above.
 
 ## Sources and snippets
 

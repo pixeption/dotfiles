@@ -94,9 +94,9 @@ its item's filter, the full suites only a GATE row; a bug caught a level later i
          or spawn (reference/briefs.md "Continue or spawn").
 - [ ] 6. Each hand-back: evaluate; schedule the startable units into the free lanes first; then
          land in the background, reuse its lane, start its review ("Status and acceptance");
-         route every gap ("Intake"); report. Nothing `ready` after rechecking
-         blocks as in "Round" step 2 → report starvation and stop; in a round, defer the blocked
-         units ("Round" step 3).
+         route every gap ("Intake"); report. Nothing `ready` after rechecking blocks as in
+         "Round" step 2, and no in-flight work can clear them → in a round, defer the blocked
+         units ("Round" step 3); otherwise report starvation and stop.
 - [ ] 7. A GATE row whose items landed: a `bee-haiku` run of the full suites on its target
          SHA, even with reviews out. Check it off only when green on a SHA after which no covered fix landed,
          every covered item and fix unit has a `review:` line, and no open Critical or Major
@@ -138,19 +138,22 @@ A round (a repo's `/autopilot`) plans and runs the repo's delegated work with no
    **defers**, so one stuck item never holds its plan's gate; a fix unit defers its item. Write
    its progress (what landed, the red check or blocker and its last output, its open Fixes lines
    and any unanswered question) into its backlog row's Description — restoring a row its landing
-   deleted, or adding one for an item that had none — set the row's State `deferred`, revert its
-   and its fixes' landed commits, newest first, delete its Fixes lines, drop it and every item
+   deleted, or adding one for an item that had none — set the row's State `deferred`, revert the
+   landed commits of every item deferred with it, fixes included, in reverse landing order across
+   the set, delete its Fixes lines, drop it and every item
    depending on it (deferred the same way) from the plan's `Rows:` and gates, log
    `defer: <item> — <reason>`, and carry on. A deferred unit with
    unlanded work saves its lane branch as `keep/<item>`, named in the row, and its lane is parked
    (nono4u `workspaces` skill "Park a lane"), since an unparked lane holds its task branch and
    cannot be reused.
-   **A plan never stops; it closes on what landed.** Past its budget it defers every unstarted
-   item, then runs its final gate on what landed. A gate red on the same check three times with no
-   unit to defer: run that check on the plan's base SHA — red there → a `BUG` row with the check
-   and its output, and the gate counts green bar it only where the repo's gate rule allows (nono4u
-   PROC-11: a row open when the plan started); otherwise, or green on the base since this plan
-   broke it → an `owner:` question, and the plan stays open.
+   **A plan never stops; it closes on what landed.** Past its budget it starts no new sub-item or
+   fix unit, lets in-flight work hand back, defers every item still needing implementation or a
+   blocking fix, then runs its final gate on what landed. A gate red on the same check three times
+   with no unit to defer: run that check on the plan's base SHA — red there → reuse the backlog row
+   naming that failure, or file a `BUG` row with the check and its output; the gate counts green
+   bar that check only where the repo's gate rule allows, naming the qualifying row in its gate
+   line (nono4u PROC-11: a row open when the plan started). Otherwise, or green on the base since
+   this plan broke it → an `owner:` question, and the plan stays open.
 4. **A round selects once**, sees its plans through their gates, Fixes and "Plan close", then
    stops; the repo starts the next, so two rounds never compete for lanes and usage.
 5. **Stop** when nothing is eligible, at the Claude usage limit (no new unit; in-flight units land),
@@ -210,10 +213,9 @@ by the repository's landing procedure (nono4u: `workspaces` "Integrate a lane", 
 `<ID> · landed <new> · review <out-file>` in Now until its `review:` line is logged, and `reuse` the lane at once.
 A plan whose status Rules set a token or point budget updates its Resources `Budget:` line at each hand-back — the new
 `.usage` totals and report `Cost:` figures, each counted once by name — and starts no new unit once
-the budget is spent (a `stop:` line); a round's plan instead defers its unstarted items and still
-runs its final gate ("Round" step 3). A sub-item
+the budget is spent (a `stop:` line); a round's plan follows "Round" step 3 instead. A sub-item
 (`plan` skill "Scoring") is accepted without landing: mark its row and log its `accept:` line, without `landed`, in
-integration, and brief the next sub-item into the same lane and branch; after the last, `land` the
+integration, and, unless the budget stopped dispatch, brief the next sub-item into the same lane and branch; after the last, `land` the
 item with `--message` naming it and its sub-items.
 
 **The review**, once per item, by codex in the background, needs no lane: run
