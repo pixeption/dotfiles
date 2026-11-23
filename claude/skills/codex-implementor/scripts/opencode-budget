@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Refuses to resume an OpenCode session past the bees session budget (bees "Rules"):
 # context at or past the continue line, whether warm or cold. The Claude side is
-# the `bees-budget` mod's; this is the codex side, run by codex-round, opencode-implement and opencode-review
-# (codex-review) on every -s, since only the wrapper sees the resolved session id.
+# the `bees-budget` mod's; this is the codex side, run by codex-round
+# on every -s, since only the wrapper sees the resolved session id.
 #
 # Reads the session's last completed assistant message from OpenCode's db: `tokens.total` is the
 # figure extract-opencode-usage reports as context_tokens; only completed, error-free messages count.

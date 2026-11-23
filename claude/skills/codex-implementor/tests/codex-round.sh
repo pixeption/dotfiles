@@ -97,36 +97,29 @@ artifacts() { # artifacts <files…>: present, and .usage the newest
   for f in "" .log .session .pid .cwd "$@"; do [ ! "$out$f" -nt "$out.usage" ] || { echo "     $f newer than .usage"; return 1; }; done
 }
 
-for job in implement run review advise; do
-  answer="Did it."; [ "$job" = review ] && answer=$'Findings.\n\nAPPROVE'
-  export ANSWER="$answer" CODEX_MODE=ok OC_LOG="$TMP/oc-$job.log"; oc_log "$answer" > "$OC_LOG"
-  agent=""; case $job in review) agent="--agent review-discovery " ;; advise) agent="--agent review-followup " ;; esac
-  title="r$((n + 1)).txt"; case $job in review|advise) title="review $title" ;; esac
-  if round 0 "$job" --url "$live" && [ "$(cat "$out")" = "$answer" ] && artifacts .url && [ "$(cat "$out.url")" = "$live" ] &&
-     ! called codex && grep -q -- "run --attach $live --dir $(cd "$TMP/work" && pwd -P) ${agent}--auto" "$STUB_CALLS/opencode" &&
-     grep -q -- "-m openai/gpt-6.2-sol --variant medium --title $title --format" "$STUB_CALLS/opencode"
-  then ok "$job on OpenCode"; else bad "$job on OpenCode" "$(head -1 "$out" 2>/dev/null)"; fi
-  sandbox=danger-full-access; case $job in review|advise) sandbox=read-only ;; esac
-  if round 0 "$job" --url "$dead" && [ "$(cat "$out")" = "$answer" ] && artifacts && [ ! -e "$out.url" ] &&
-     [ "$(jq .context_tokens "$out.usage")" = 15 ] &&
-     grep -q -- "--sandbox $sandbox .*-m gpt-6.2-sol -c model_reasoning_effort=medium -c service_tier=default " "$STUB_CALLS/codex" &&
-     grep -q '^serve' "$STUB_CALLS/opencode"
-  then ok "$job on the CLI when the server cannot start"; else bad "$job on the CLI" "$(head -1 "$out" 2>/dev/null)"; fi
-done
+answer=$'Findings.\n\nAPPROVE'
+export ANSWER="$answer" CODEX_MODE=ok OC_LOG="$TMP/oc-review.log"; oc_log "$answer" > "$OC_LOG"
+if round 0 review --url "$live" && [ "$(cat "$out")" = "$answer" ] && artifacts .url && [ "$(cat "$out.url")" = "$live" ] &&
+   ! called codex && grep -q -- "run --attach $live --dir $(cd "$TMP/work" && pwd -P) --agent review-discovery --auto" "$STUB_CALLS/opencode" &&
+   grep -q -- "-m openai/gpt-6.2-sol --variant medium --title review r$n.txt --format" "$STUB_CALLS/opencode"
+then ok "review on OpenCode"; else bad "review on OpenCode" "$(head -1 "$out" 2>/dev/null)"; fi
+if round 0 review --url "$dead" && [ "$(cat "$out")" = "$answer" ] && artifacts && [ ! -e "$out.url" ] &&
+   [ "$(jq .context_tokens "$out.usage")" = 15 ] &&
+   grep -q -- "--sandbox read-only .*-m gpt-6.2-sol -c model_reasoning_effort=medium -c service_tier=default " "$STUB_CALLS/codex" &&
+   grep -q '^serve' "$STUB_CALLS/opencode"
+then ok "review on the CLI when the server cannot start"; else bad "review on the CLI" "$(head -1 "$out" 2>/dev/null)"; fi
 
-export ANSWER="Did it." CODEX_MODE=ok OC_LOG="$TMP/oc-implement.log"
-if CODEX_ROUND_FAST=1 round 0 implement --url "$live" && grep -q -- "-m openai/gpt-6.2-sol-fast --variant" "$STUB_CALLS/opencode" &&
-   CODEX_ROUND_FAST=1 round 0 implement --url "$dead" && grep -q -- "-c service_tier=priority " "$STUB_CALLS/codex"
+if CODEX_ROUND_FAST=1 round 0 review --url "$live" && grep -q -- "-m openai/gpt-6.2-sol-fast --variant" "$STUB_CALLS/opencode" &&
+   CODEX_ROUND_FAST=1 round 0 review --url "$dead" && grep -q -- "-c service_tier=priority " "$STUB_CALLS/codex"
 then ok "CODEX_ROUND_FAST=1 runs the priority tier on both channels"; else bad "CODEX_ROUND_FAST=1" "$(cat "$TMP/err/$n")"; fi
 
 export CODEX_MODE=limit
-if round 3 implement --url "$dead" && [[ $(head -1 "$out") == "Blocked: codex unavailable"* ]] &&
+if round 3 review --url "$dead" && [[ $(head -1 "$out") == "Blocked: codex unavailable"* ]] &&
    [ "$(tail -n 1 "$out")" = "BEES: results=U-1:blocked:-" ] && [ -e "$out.usage" ]
 then ok "both channels unavailable"; else bad "both channels unavailable" "$(head -1 "$out")"; fi
-export ANSWER="Did it."
 for mode in limit-late limit-ok; do
   export CODEX_MODE=$mode
-  if round 3 implement --url "$dead" && [[ $(head -1 "$out") == "Blocked: codex unavailable: codex "*"limit"* ]]
+  if round 3 review --url "$dead" && [[ $(head -1 "$out") == "Blocked: codex unavailable: codex "*"limit"* ]]
   then ok "CLI usage limit in any error event ($mode)"; else bad "CLI usage limit ($mode)" "$(head -1 "$out" 2>/dev/null)"; fi
 done
 
@@ -135,27 +128,24 @@ if round 3 review --url "$live" && [[ $(head -1 "$out") == "Blocked: codex unava
 then ok "OpenCode usage limit, CLI not tried"; else bad "OpenCode usage limit" "$(head -1 "$out")"; fi
 
 echo '{}' > "$TMP/www/config"
-if round 1 implement --url "$live" && ! called codex && [ ! -e "$out" ] && [ ! -e "$out.pid" ]
+if round 1 review --url "$live" && ! called codex && [ ! -e "$out" ] && [ ! -e "$out.pid" ]
 then ok "fence refusal does not switch channel"; else bad "fence refusal" "exit or files"; fi
 echo "$fence" > "$TMP/www/config"
 echo '{}' > "$TMP/www-stale/config"; cp "$TMP/www/config_providers" "$TMP/www-stale/"; echo '[]' > "$TMP/www-stale/experimental_session"
 serve "$TMP/www-stale" "$TMP/port-stale" "$(free_port)"; stale=$!
-if round 1 implement --url "http://127.0.0.1:$(cat "$TMP/port-stale")" && ! called codex && [ ! -e "$out" ] &&
+if round 1 review --url "http://127.0.0.1:$(cat "$TMP/port-stale")" && ! called codex && [ ! -e "$out" ] &&
    grep -q '^serve' "$STUB_CALLS/opencode"
 then ok "fence refusal whose restart cannot start does not switch channel"; else bad "fence refusal and failed restart" "exit or files"; fi
 
-if round 3 implement --url "$dead" -s ses_x && ! called codex && ! called opencode && [ ! -e "$out" ]
+if round 3 review --url "$dead" -s ses_x && ! called codex && ! called opencode && [ ! -e "$out" ]
 then ok "OpenCode resume with the server down"; else bad "OpenCode resume with the server down" "codex or preflight ran"; fi
 export CODEX_MODE=ok ANSWER=$'Resumed.\n\nAPPROVE'
 pinned_to() { jq -nc --arg d "$1" '{type: "session_meta", payload: {cwd: $d}}'; }
 pinned_to "$TMP/work" > "$HOME/.codex/sessions/rollout-x-0199-uuid.jsonl"
 pinned_to "$TMP" > "$HOME/.codex/sessions/rollout-x-0299-uuid.jsonl"
-for job in implement review; do
-  sandbox=danger-full-access; [ "$job" = review ] && sandbox=read-only
-  if round 0 "$job" --url "$dead" -s 0199-uuid && grep -q "^exec --sandbox $sandbox resume 0199-uuid " "$STUB_CALLS/codex" && ! called opencode
-  then ok "CLI $job resume skips preflight, keeps its sandbox"; else bad "CLI $job resume" "$(cat "$STUB_CALLS/codex" 2>/dev/null)"; fi
-done
-if round 1 implement --url "$dead" -s 0299-uuid && ! called codex && grep -q 'not pinned to' "$TMP/err/$n"
+if round 0 review --url "$dead" -s 0199-uuid && grep -q "^exec --sandbox read-only resume 0199-uuid " "$STUB_CALLS/codex" && ! called opencode
+then ok "CLI review resume skips preflight, keeps its sandbox"; else bad "CLI review resume" "$(cat "$STUB_CALLS/codex" 2>/dev/null)"; fi
+if round 1 review --url "$dead" -s 0299-uuid && ! called codex && grep -q 'not pinned to' "$TMP/err/$n"
 then ok "CLI resume pinned to another directory refused"; else bad "CLI resume pinned elsewhere" "$(cat "$STUB_CALLS/codex" 2>/dev/null)"; fi
 
 export ANSWER="I would approve this."
@@ -217,7 +207,7 @@ if round 1 "${tester[@]}" --url "$live" -s 0199-uuid && ! called codex && ! call
 then ok "tester refuses a CLI session"; else bad "tester CLI resume" "$(cat "$TMP/err/$n")"; fi
 
 n=$((n + 1)); out="$TMP/out/r$n.txt"; echo keep > "$out"; export STUB_CALLS="$TMP/calls/$n"; mkdir -p "$STUB_CALLS"
-"$SCRIPT" implement -C "$TMP/work" -p "$TMP/prompt" -o "$out" --url "$dead" 2>/dev/null; code=$?
+"$SCRIPT" review -C "$TMP/work" -p "$TMP/prompt" -o "$out" --url "$dead" 2>/dev/null; code=$?
 if [ "$code" = 2 ] && [ "$(cat "$out")" = keep ] && ! called codex && ! called opencode
 then ok "existing out-file refused"; else bad "existing out-file refused" "exit $code"; fi
 # stop: fake rounds on a second stub server, so the recorded .url (not the default port) is used.

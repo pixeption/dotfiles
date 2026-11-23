@@ -11,10 +11,9 @@
 # .usage. BUSY is the server's /session/status for the round's directory (.cwd — the endpoint is
 # scoped per directory), or a live wrapper whose last log event is inside a step; an ask waiting is
 # read from /permission for that directory too. Rounds with .usage or superseded never touch the server.
-# In --dir mode a failed or DEAD round is history, not flagged, once its unit has a newer round of
-# the same role or, in <plan>.log.md, a `[<unit>] review:` line for a review round and a
-# `[<unit>] accept:` line for any other (an item's review starts after it is accepted and landed). --dir reads only round logs named
-# impl-/review-/run-<units>-r<N>.txt.log, never opencode-serve-<port>.log.
+# In --dir mode a failed or DEAD round is history, not flagged, once its unit has a newer round or
+# a `[<unit>] review:` line in <plan>.log.md. --dir reads only round logs named
+# review-<units>-r<N>.txt.log, never opencode-serve-<port>.log.
 # A quiet BUSY round says whether opencode-activity sees a tool or a model stream; one sample cannot
 # tell a slow stream from a stalled one, so stalls are opencode-round's call (it compares samples).
 # Each server call gives up after BEES_WATCH_TIMEOUT seconds (default 5), so a wedged server makes
@@ -25,7 +24,7 @@ set -uo pipefail
 url="http://127.0.0.1:4096"; stale=20; timeout="${BEES_WATCH_TIMEOUT:-5}"; files=(); dir=""; all=0
 while [ $# -gt 0 ]; do
   case "$1" in
-    --dir) dir="${2%/}"; for l in "$dir"/{impl,review,run}-*-r[0-9]*.txt.log; do f="${l%.log}"; [ -e "$f" ] || [ -e "$l" ] && files+=("$f"); done; shift 2 ;;
+    --dir) dir="${2%/}"; for l in "$dir"/review-*-r[0-9]*.txt.log; do f="${l%.log}"; [ -e "$f" ] || [ -e "$l" ] && files+=("$f"); done; shift 2 ;;
     --all) all=1; shift ;;
     --stale-min) stale="$2"; shift 2 ;;
     --url) url="$2"; shift 2 ;;
@@ -41,16 +40,15 @@ asks_waiting() { curl -sfG -m "$timeout" "$url/permission" --data-urlencode "dir
   jq -r --arg s "$2" '[.[] | select(.sessionID==$s)] | length' 2>/dev/null || echo 0; }
 history() {
   [ -n "$dir" ] || return 1
-  local name="${1##*/}" stem n u units f2 base m tag=accept
-  [[ "$name" == review-* ]] && tag=review
+  local name="${1##*/}" stem n u units f2 base m
   stem="${name%-r*.txt}"; n="${name##*-r}"; n="${n%.txt}"
   for f2 in "$dir/$stem-r"*.txt; do
     [ -e "$f2" ] || continue
     base="${f2##*/}"; m="${base##*-r}"; m="${m%.txt}"
     [[ "$m" =~ ^[0-9]+$ ]] && [ "$m" -gt "$n" ] && return 0
   done
-  units="${stem#*-}"; units="${units%-advice}"
-  for u in ${units//+/ }; do grep -qF "[$u] $tag:" "${dir%.work}.log.md" 2>/dev/null || return 1; done
+  units="${stem#review-}"
+  for u in ${units//+/ }; do grep -qF "[$u] review:" "${dir%.work}.log.md" 2>/dev/null || return 1; done
 }
 activity_bin="$(dirname "$0")/../../codex-implementor/scripts/opencode-activity"
 [ -x "$activity_bin" ] || { echo "bees-watch: missing dependency $activity_bin — install the codex-implementor skill beside bees" >&2; exit 2; }

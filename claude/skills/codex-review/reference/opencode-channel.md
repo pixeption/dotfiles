@@ -19,16 +19,16 @@ Read before the first round of a session, and when a round fails or goes quiet.
 ```text
 - [ ] prompt/brief written to a file in your scratchpad ($T), never /tmp
 - [ ] wrapper launched as its own Bash call with run_in_background: true
-- [ ] -o names a new out-file; under bees $W/<impl|review>-<unit>-r<N>.txt
+- [ ] -o names a new out-file; under bees $W/review-<unit>-r<N>.txt
 - [ ] every repo outside -C passed as an absolute --repo
 - [ ] while it runs: bees-watch <out-file>, never the .log
 - [ ] on finish: read the out-file and .usage; a Blocked: line is a failed round, not a result;
-      one on a usage limit (429) goes to Claude per bees "Routing"
+      one on a usage limit (429) means codex is unavailable, so the review is skipped (bees "Routing")
 ```
 
 ## Preflight and the server
 
-Both wrappers run `scripts/opencode-preflight` before writing any round file: one `opencode serve`
+`codex-round` runs `scripts/opencode-preflight` before writing any round file: one `opencode serve`
 is up (started headless if absent), it carries the fence, every `--repo` outside `-C` is inside
 the fence's allows (as given and symlink-resolved; the last matching rule wins), and `-m` is listed
 in `/config/providers`.
@@ -65,7 +65,7 @@ session is busy and no client is attached, and exits 1 naming why otherwise.
 - Run the wrapper via the **Bash tool with `run_in_background: true`**; you are notified when it
   exits. `$T` (prompts, briefs, worktrees) is your scratchpad.
 - `-o` is taken verbatim and refused if it already holds a round. Under bees it is
-  `$W/<impl|review>-<unit>-r<N>.txt` with `$W` = `docs/plans/<plan>.work`; `bees-watch` relies on
+  `$W/review-<unit>-r<N>.txt` with `$W` = `docs/plans/<plan>.work`; `bees-watch` relies on
   that `-r<N>` naming. Without a plan any path works.
 - `-u <unit>` (repeatable) labels the round's `BEES:` line. `--repo <dir>` (repeatable) names a
   sibling repo the round reads or edits, so preflight checks the fence allows it.

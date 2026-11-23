@@ -176,8 +176,8 @@ yours to judge, never an automatic re-run; `needs-decision` or `blocked` goes to
 ## Watching rounds
 
 A background task is inspected, never waited on. Launch each codex round as its own Bash call with
-`run_in_background: true`, out-file `docs/plans/<plan>.work/<impl|review>-<unit>-r<N>.txt`, N
-counting up per unit and role; check it with `~/.claude/skills/bees/scripts/bees-watch <out-file>`
+`run_in_background: true`, out-file `docs/plans/<plan>.work/review-<unit>-r<N>.txt`, N
+counting up per unit; check it with `~/.claude/skills/bees/scripts/bees-watch <out-file>`
 or `--dir <plan>.work`. Read [`reference/watching.md`](reference/watching.md) on a flag or a
 termination; a stuck round goes to the owner in one line. A bee's hand-back with a BEES line is
 final even when the harness says it still waits on its own background work: in the same turn,

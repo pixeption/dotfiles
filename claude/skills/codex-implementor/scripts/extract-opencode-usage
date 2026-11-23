@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
 # Single source of truth for reading the CURRENT CONTEXT SIZE out of an `opencode run
-# --format json` event log. Shared by opencode-implement (this skill) and opencode-review
-# (codex-review skill) — both wrap the same OpenCode channel and previously duplicated this
-# extraction, unscoped by session. Prints one JSON object to stdout:
+# --format json` event log, used by opencode-round. Prints one JSON object to stdout:
 #   {"context_tokens":N,"tokens":{...},"cost":N,"compacted":{"auto":bool,"overflow":bool,"tail_start_id":"msg_...","at":epoch_ms}}
 # `compacted` is present only if the server auto- or manually compacted this session at some
 # point in the log; it is the LAST such event, since only the most recent one still shapes the

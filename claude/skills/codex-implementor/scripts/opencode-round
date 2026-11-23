@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Run one `opencode run --attach` round for opencode-implement and opencode-review, watch it, and
-# finish its files. Shared so both wrappers fail a round the same way.
+# Run one `opencode run --attach` round for codex-round, watch it, and finish its files, so both
+# channels fail a round the same way.
 #
-#   opencode-round --url <url> -C <dir> --role impl|review|advise -o <out-file> [-u <unit>]... -- <opencode run …>
+#   opencode-round --url <url> -C <dir> --role review|tester -o <out-file> [-u <unit>]... -- <opencode run …>
 #
 # While the run lives, a pending permission ask for its session in -C (both spellings; /permission
 # is scoped per directory) is rejected and the run stopped — with the fence loaded, nobody headless
@@ -23,7 +23,7 @@
 # "finished". The round FAILED when an ask was rejected or could not be checked, the stream stalled,
 # the log has an `error` event, the run exited non-zero, there is no final message, the final
 # message's step did not finish with reason `stop`, or (review) the answer does not
-# end in APPROVE/CHANGES_REQUIRED; advise runs the same checks without the verdict. A failed out-file
+# end in APPROVE/CHANGES_REQUIRED. A failed out-file
 # is `Blocked: <reason>`, the partial answer without BEES lines, and `BEES: results=<unit>:blocked:-`
 # for every -u (none without -u), so a failed review never reads as a verdict (round-lib.sh).
 # An `error` event naming a usage limit is `Blocked: codex unavailable: …` and exit 3.
@@ -43,7 +43,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ -n "$url" ] && [ -d "$workdir" ] && [ -n "$outfile" ] && [ $# -gt 0 ] &&
-  { [ "$role" = impl ] || [ "$role" = review ] || [ "$role" = advise ]; } || { echo "opencode-round: usage: see the header" >&2; exit 2; }
+  { [ "$role" = review ] || [ "$role" = tester ]; } || { echo "opencode-round: usage: see the header" >&2; exit 2; }
 
 here="$(dirname "$0")"
 . "$here/round-lib.sh"

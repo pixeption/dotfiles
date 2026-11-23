@@ -3,7 +3,7 @@
 # text parts of the last message that has any text. Every step of a run is its own message, so the
 # running narration of earlier steps ("I'll read the guidance…") stays in the .log and only the
 # report reaches the out-file. Non-JSON lines are skipped (the log also carries stderr); prints
-# nothing when the session wrote no text. Shared by opencode-implement and opencode-review.
+# nothing when the session wrote no text. Used by opencode-round.
 #
 # Usage: extract-opencode-final <logfile> [<session-id>]
 set -euo pipefail

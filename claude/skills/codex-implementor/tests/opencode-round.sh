@@ -10,7 +10,7 @@
 #   tool-calls-last     - after the text the step ended in tool-calls and another step began: exit 1.
 #   newer-step-open     - a newer message's step began and never finished, server says stop for the
 #                         text message: exit 1.
-#   verdict-*, advise-* - a review must end in a verdict (markdown normalised); advise keeps prose.
+#   verdict-*            - a review must end in a verdict (markdown normalised).
 #   never-started       - the run prints nothing: killed after OPENCODE_ROUND_START_SEC, exit 1, BEES blocked.
 #   activity-unreadable - the session stays busy but its messages cannot be read (a wedged server):
 #                         a stall after OPENCODE_ROUND_STALL_MIN, exit 1, BEES blocked.
@@ -42,7 +42,7 @@ server_parts() { # server_parts <reason-of-step-finish|none>
 
 fail=0
 check() { # check <name> <want-exit> <want-last-line-regex> [role]; the log to replay is $TMP/<name>.log
-  local name=$1 want=$2 re=$3 role=${4:-impl} out code last
+  local name=$1 want=$2 re=$3 role=${4:-tester} out code last
   out="$TMP/$name.txt"
   "$SCRIPT" --url "$url" -C "$TMP" --role "$role" -o "$out" -u STEP-05 -- cat "$TMP/$name.log" 2>/dev/null; code=$?
   last=$(tail -n 1 "$out")
@@ -66,7 +66,7 @@ check tool-calls-last 1 '^BEES: results=STEP-05:blocked:-$'
 { cat "$FIXTURE"; step_finish "$msg" tool-calls; jq -c '{type: "step_start", sessionID, part: {type: "step-start", messageID: "msg_next", sessionID}}' <<<"$(head -1 "$FIXTURE")"; } > "$TMP/newer-step-open.log"; server_parts stop
 check newer-step-open 1 '^BEES: results=STEP-05:blocked:-$'
 # review: the answer's last line, bare or markdown-decorated, must be a verdict.
-# advise: the same finish checks without the verdict.
+# tester: the same finish checks without the verdict.
 review() { # review <name> <want-exit> <last-line> <want-out-last-line-regex> [role]
   { jq -c --arg t "Findings.
 
@@ -76,11 +76,11 @@ $3" 'if .type == "text" then .part.text = $t else . end' "$FIXTURE"; step_finish
 review verdict-heading 0 '## Verdict: APPROVE' '^APPROVE$'
 review verdict-bold 0 '**Verdict: REQUEST_CHANGES**' '^CHANGES_REQUIRED$'
 review verdict-prose 1 'I would approve this.' 'blocked'
-review advise-prose 0 'I would approve this.' '^I would approve this\.$' advise
+review tester-prose 0 'I would approve this.' '^I would approve this\.$' tester
 # A wedged server: the attach never prints a session, or the session stays busy with nothing readable.
 wedged() { # wedged <name> <want-blocked-regex> <run command>...
   local name=$1 re=$2 out="$TMP/$1.txt" code; shift 2
-  "$SCRIPT" --url "$url" -C "$TMP" --role impl -o "$out" -u STEP-05 -- "$@" 2>/dev/null; code=$?
+  "$SCRIPT" --url "$url" -C "$TMP" --role tester -o "$out" -u STEP-05 -- "$@" 2>/dev/null; code=$?
   if [[ $code == 1 && $(head -1 "$out") =~ $re && $(tail -n 1 "$out") == "BEES: results=STEP-05:blocked:-" ]]; then echo "ok   $name"
   else echo "FAIL $name (exit $code): $(head -1 "$out")"; fail=1; fi
 }

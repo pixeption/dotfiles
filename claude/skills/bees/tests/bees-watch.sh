@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
-# Offline test for bees-watch --dir history: a failed round of an accepted unit is flagged or hidden
-# by its role — an impl round once the log has `[<unit>] accept:`, a review round only once it has
-# `[<unit>] review:`, since the review starts after accept. --url points at a closed port, so no
-# server is read.
+# Offline test for bees-watch --dir history: a failed review round of an accepted unit stays flagged
+# until the log has `[<unit>] review:`, since the review starts after accept. --url points at a
+# closed port, so no server is read.
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 SCRIPT="$here/../scripts/bees-watch"
@@ -24,9 +23,6 @@ failed_round review-X-r1.txt
 check review-flagged-after-accept 1 '^review-X-r1\.txt: failed' '- [X] accept: 3 green'
 check review-hidden-after-review-line 0 'hidden' '- [X] accept: 3 green' '- [X] review: abc123 clean (review-X-r1.txt)'
 
-rm "$W"/review-X-r1.txt*; failed_round impl-X-r1.txt
-check impl-hidden-after-accept 0 'hidden' '- 2026-10-31 10:00 [X] accept: hint numbers ship — 3 green, landed abc1234, rules DEMO-01'
-check impl-flagged-without-accept 1 '^impl-X-r1\.txt: failed' '- [X] decision: none'
 
 # A wedged server accepts connections and never answers: the watch still prints the round and exits.
 python3 -c 'import socket, sys, time; s = socket.socket(); s.bind(("127.0.0.1", 0)); s.listen()
@@ -40,9 +36,9 @@ else echo "FAIL wedged-server-bounded (exit $code): $out"; fail=1; fi
 
 # A DEAD round never touches the server: a stub curl on PATH records each call.
 mkdir "$TMP/bin" "$TMP/q.work"; printf '#!/bin/sh\necho "$@" >> "%s/curl.calls"\nexit 7\n' "$TMP" > "$TMP/bin/curl"; chmod +x "$TMP/bin/curl"
-d="$TMP/q.work/impl-Y-r1.txt"; : > "$d"; echo '{"sessionID": "ses_2"}' > "$d.log"; echo 999999 > "$d.pid"
+d="$TMP/q.work/review-Y-r1.txt"; : > "$d"; echo '{"sessionID": "ses_2"}' > "$d.log"; echo 999999 > "$d.pid"
 out=$(PATH="$TMP/bin:$PATH" "$SCRIPT" --dir "$TMP/q.work" 2>&1)
-if [ ! -s "$TMP/curl.calls" ] && grep -q '^impl-Y-r1.txt: DEAD' <<<"$out"; then echo "ok   dead-round-no-server-call"
+if [ ! -s "$TMP/curl.calls" ] && grep -q '^review-Y-r1.txt: DEAD' <<<"$out"; then echo "ok   dead-round-no-server-call"
 else echo "FAIL dead-round-no-server-call: $(wc -l < "$TMP/curl.calls" 2>/dev/null) curl call(s): $out"; fail=1; fi
 
 exit $fail
