@@ -59,7 +59,6 @@ own grep and read output stays there every turn.
   already know while scouts run.
 - **Never resume or message a finished scout** (no `task_id`, no `SendMessage`): spawn a fresh one
   with a self-contained brief.
-- A bees brief carries this rule in its standing rules; the two say the same.
 
 ## Owned packages: fix root causes, not workarounds
 
@@ -69,7 +68,7 @@ up in a consumer, find the root cause and **fix it in the owning package, with a
 
 - **game-core** lives in `nono4u/GameCore/` (a git subtree; `~/code/game-core` is a frozen export
   mirror — never implement there). Fix it under `GameCore/Packages/<pkg>/`, in the same lane and
-  commit series as the game change that needs it. Syncing the old repo is owner-triggered, per nono4u's ADR-016.
+  commit series as the game change that needs it. Syncing the old repo is owner-triggered, per nono4u CLAUDE.md "game-core and game-build".
 - **game-build** is a git package pinned to a full commit SHA in `Game/Packages/manifest.json`. Fix
   it directly in `~/code/game-build` — never a new worktree or clone of it — verify it there,
   have it reviewed clean, then publish it and bump the manifest's full SHA on purpose.
@@ -80,7 +79,7 @@ up in a consumer, find the root cause and **fix it in the owning package, with a
   from committed files alone.
 - If it can't be fixed cleanly at the root, **stop and surface it** — don't shim the consumer.
 - A package change gets its own review; in nono4u that is the review of its landed commit
-  (nono4u's ADR-020).
+  (nono4u PROC-10).
 - For a feature that hasn't shipped or been adopted yet, prefer an **aggressive rewrite** (delete
   the old types, redesign cleanly) over a migration that preserves legacy shapes.
 
