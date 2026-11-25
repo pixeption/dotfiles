@@ -67,8 +67,9 @@ stage first.
 2. **Everything else is a Claude bee's**: **implement or fix code** — production or tool logic, and
    repairing existing tests it breaks — and **new tests** and authoring at volume (corpus, fixture
    or catalogue cases, inventories, mechanical migrations, planted breaks), `bee-opus-low` for 1–2
-   points, `bee-opus-medium` for 3–5; **plan** — draft, expand and apply plan-review findings;
-   **advise** on a decision (briefs "Consults"); a **cause** (a diagnosis) by `bee-opus-medium`.
+   points, `bee-opus-medium` for 3–5; **plan** — draft, expand and apply plan-review findings —
+   and **advise** on a decision (briefs "Consults") by `bee-opus-high`, since a plan or ruling steers
+   every unit after it; a role no rule names goes to `bee-opus-high` too; a **cause** (a diagnosis) by `bee-opus-medium`.
    New tests are written from the plan's acceptance and the public interface, never the diff, so
    they pin the spec rather than the implementor's reading; spec-first, red before the code, where
    the plan states a law, else after the code. **A fact**: `bee-scout`.

@@ -68,7 +68,7 @@ it is paid for again as a fix round on the next plan.
 The bee agent files carry only model and effort; `bees-brief` adds the role's block,
 `~/.claude/skills/bees/templates/standing-rules-<role>.txt`, never retyped: `implementor`
 (`bee-opus-*`), `reviewer` (`review`, `recheck`), `advisor` (`advise`, "Consults") or `planner`
-(`plan-brief`, `plan-expand`, a read-only `bee-opus-*`).
+(`plan-brief`, `plan-expand`, a read-only `bee-opus-high`).
 
 ## Consults
 
