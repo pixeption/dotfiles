@@ -120,7 +120,7 @@ planner works out how.
 |---|---|
 | `ID` | `R<n>`, local to the plan |
 | strength | `must` or `prefer` |
-| `Requirement` | what the owner wants, in plain words; it may cite the repo rules it must respect |
+| `Requirement` | what the owner wants, in plain words; it may cite the repo rules it must respect. One about state that must survive failure (saves, ads, purchases, sync) names the failures it covers, e.g. "a kill mid-ad: yes; two taps inside one save: no", so review has a bar |
 | `Why` | one line |
 | `Check` | its evidence: existing coverage, `test`, `command` (the invocation and its passing result), `device: <phone> — <what to observe>` (the item's implementor observes it through the repo's device harness before landing; shots and transcript are its evidence) or `review: owner`, kept for what only the owner can judge — intent, taste, feel, sound, or whether text says what they meant |
 

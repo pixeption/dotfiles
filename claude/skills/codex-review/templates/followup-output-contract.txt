@@ -5,7 +5,7 @@ A Fixed finding is its id and status only: no reason, no evidence. Keep Partial,
 ## New findings
 ### F27 — Med
 Claim / Evidence / Impact / Fix (exact text)
-(or: No new findings introduced or exposed by the current changes.)
+(or: No new findings introduced by the current changes.)
 ## Source revisited
 - `File.cs:100-130` — reopened because <reason>   (or: None. Existing repository facts sufficed.)
 ## Review state

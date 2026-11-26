@@ -47,7 +47,7 @@ it:
 
 A recheck is **targeted**: the brief carries the fix commit range; the reviewer verifies the listed
 findings from that diff and its stored rationale, reviews the delta and its dependencies for what
-the fix introduced or exposed, and re-reads nothing else. It returns `Fixed / Partial / Open /
+the fix itself introduced, and re-reads nothing else. It returns `Fixed / Partial / Open /
 Regressed` id lists plus new findings continuing the id sequence. A finding closed by evidence or
 a reasoned disposition, with no change to the reviewed artifact, gets no recheck (SKILL.md "Fixes");
 a changed artifact — code, prose, prompts or configuration — gets this targeted recheck. No sub-agent but a scout in a
@@ -56,5 +56,6 @@ recheck; a codex recheck runs `codex-round review --no-subagents`.
 Under bees, an ordinary item gets one landed-commit discovery review; its findings become Fixes. A
 fix unit gets targeted rechecks until clean, with no holistic final pass, then the repository's
 landing-review rule (SKILL.md "Fixes"). Keep the churn check: a
-finding regressed twice, or new findings outnumbering closed ones two rounds running, stops the loop
-for a structural decision.
+finding regressed twice, or new Critical or Major findings in the same area two rounds running,
+stops the loop for an advisor (briefs "Consults"), who judges them against the reviewer's severity
+bar and decides between closing them, one redesign unit, or the owner.

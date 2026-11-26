@@ -199,7 +199,7 @@ and send `diff -u` against the snapshot: without a diff the reviewer rereads the
 The reviewer does two jobs in the existing session, spawning only scouts: **verify** each Open or
 Partial finding (Fixed / Partial / Open / Regressed; settled findings stay settled unless the
 change invalidates why), and **review the delta** and its dependencies for what the fixes
-introduced or exposed — no general audit of unchanged areas. An unusually large independent audit
+themselves introduced — no general audit of unchanged areas. An unusually large independent audit
 is a separate round-1 session.
 
 Build the prompt from the two templates — the prompt, then the output contract it asks for
