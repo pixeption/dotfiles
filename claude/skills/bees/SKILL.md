@@ -256,7 +256,8 @@ filter. This is execution state, not a review/gate fix unit: no `--kind fix`, no
 
 ## Intake
 
-Agents report gaps; **only you write** the status files, `docs/backlog.md` and the repo's findings file, since two lanes appending to one table conflict. Route each by
+Agents report gaps; **only you write** the status files, `docs/backlog.md` and the repo's findings file, since two lanes appending to one table conflict. A commit deleting a backlog row names its ID, so
+`git log --grep <ID>` finds where it went (nono4u's `tools/hooks/commit-msg` refuses one that does not). Route each by
 [`reference/intake.md`](reference/intake.md) at its hand-back and stop; never keep an independent gap queue in a status file. A rule failure enters the backlog through `tools/rules-status.sh <area>` (nono4u): file each of its
 proposals by the same table. Owner questions follow the table's active-plan/no-plan route;
 only the owner starts a plan, bar an item's replan (`plan` skill "Replanning an item mid-run") and a
