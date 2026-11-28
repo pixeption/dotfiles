@@ -76,8 +76,8 @@ stage first.
    **A procedure** — every step written down, nothing left to decide: a run you order (a
    baseline, a command sequence, never an implementor's own filter) or a reviewer's exact fixes
    applied then tested — by `bee-sonnet-high`, since following steps needs no judgment; a gate's
-   suites by `bee-haiku`, since running one script and reporting it is cheaper still; a step that
-   fails or does not match stops it with a report, never an improvised fix.
+   suites or rolling-gate read by `bee-haiku`, since running one script and reporting it is cheaper
+   still; a step that fails or does not match stops it with a report, never an improvised fix.
 3. **Codex unavailable**: log `review: skipped, codex unavailable`.
    **A Claude usage limit**: start no new unit; report the pause, since codex does not implement.
 
@@ -85,7 +85,8 @@ A repo's own agents (its `.claude/agents/`, such as nono4u's `designer`) are rou
 workflow doc, not by this list.
 
 Never pass `model:` on the Agent call; the agent files and wrapper flags own it. A round runs only
-its item's filter, the full suites only a GATE row; a bug caught a level later is an `escape` line.
+its item's filter, the full suites only a GATE row (or the repo's rolling gate); a bug caught a level
+later is an `escape` line.
 
 ## Lifecycle
 
@@ -98,8 +99,14 @@ its item's filter, the full suites only a GATE row; a bug caught a level later i
          route every gap ("Intake"); report. Nothing `ready` after rechecking blocks as in
          "Round" step 2, and no in-flight work can clear them → in a round, defer the blocked
          units ("Round" step 3); otherwise report starvation and stop.
-- [ ] 7. A GATE row whose items landed: a `bee-haiku` run of the full suites on its target
-         SHA, even with reviews out. Check it off only when green on a SHA after which no covered fix landed,
+- [ ] 7. A GATE row whose items landed, even with reviews out. A repo with
+         `tools/rolling-gate.sh` and no `tools/gate.sh` gates on its host as its target moves: a
+         `bee-haiku` reads `tools/rolling-gate.sh status <the SHA of its last covered landing or fix>`
+         — exit 0 green, 1 red (the repo's gate rule says when it still counts green), 2 not
+         reached: a wait recorded in the status file, rechecked next hand-back or round, never a
+         polling bee; 3 no answer or a stuck gate: a `## Blocked` line, even over a recorded green.
+         A repo still holding `tools/gate.sh`: a `bee-haiku` run of the full suites on its target
+         SHA. Check it off only when green on a SHA after which no covered fix landed,
          every covered item and fix unit has a `review:` line, and no open Critical or Major
          Fixes line names one. Red → Fixes line `GATE-<n> · red at <sha> · <failing tests>`, fix unit
          `GATE-<n>-fix<m>`, rerun on the repaired tip. Final gate green, or counted green as
