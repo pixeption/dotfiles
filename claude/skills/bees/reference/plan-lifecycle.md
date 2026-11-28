@@ -1,7 +1,7 @@
 # Plan lifecycle: planning, mode, preflight, close
 
 Read the passage you need when SKILL.md "Setup" sends you here: planning a plan, choosing the
-mode, before the session's first codex review, or closing a plan at its green final gate. A context
+mode, before the session's first codex review, or closing a plan once SKILL.md "Lifecycle" step 7 allows. A context
 handoff needs only the preflight.
 
 ## Contents
@@ -94,11 +94,11 @@ logged `review: skipped, codex unavailable` until then.
 
 ## Plan close
 
-Once, at a final gate green or counted green (SKILL.md "Lifecycle" step 7), by the orchestrator
-holding the plan, after the gate runner has handed back and exited:
+Once, when SKILL.md "Lifecycle" step 7 lets the plan close, by the orchestrator holding the plan,
+after any gate runner has handed back and exited:
 
 0. Run the alignment audit: drift shows across landings, not in one review. Codex reads, over a
-   read-only worktree of the gate's SHA, the plan's Requirements and `docs/rules/<area>.md` for
+   read-only worktree of the plan's last landed SHA, the plan's Requirements and `docs/rules/<area>.md` for
    the areas its items' Covers cite (a legacy plan: its Rules fields), the landed commits
    (`git log --grep` of each item ID) and the log's
    `Deviation:`/`default:` lines, by the verbatim prompt

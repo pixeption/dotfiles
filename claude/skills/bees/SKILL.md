@@ -28,7 +28,7 @@ the owner is never asked mid-run, since a question stalls the run on them:
 A decision you cannot classify, a change to a frozen artifact included, goes to the advisors (briefs
 "Consults"), who classify it by this table.
 Read [`reference/plan-lifecycle.md`](reference/plan-lifecycle.md) to plan or choose the mode, run
-"Preflight" before the session's first codex review, or "Plan close" at the green final gate.
+"Preflight" before the session's first codex review, or "Plan close" once "Lifecycle" step 7 allows.
 
 ## Rules
 
@@ -76,7 +76,7 @@ stage first.
    **A procedure** — every step written down, nothing left to decide: a run you order (a
    baseline, a command sequence, never an implementor's own filter) or a reviewer's exact fixes
    applied then tested — by `bee-sonnet-high`, since following steps needs no judgment; a gate's
-   suites or rolling-gate read by `bee-haiku`, since running one script and reporting it is cheaper
+   suites run by `bee-haiku`, since running one script and reporting it is cheaper
    still; a step that fails or does not match stops it with a report, never an improvised fix.
 3. **Codex unavailable**: log `review: skipped, codex unavailable`.
    **A Claude usage limit**: start no new unit; report the pause, since codex does not implement.
@@ -85,7 +85,7 @@ A repo's own agents (its `.claude/agents/`, such as nono4u's `designer`) are rou
 workflow doc, not by this list.
 
 Never pass `model:` on the Agent call; the agent files and wrapper flags own it. A round runs only
-its item's filter, the full suites only a GATE row (or the repo's rolling gate); a bug caught a level
+its item's filter, the full suites only a GATE row or the repo's gate host; a bug caught a level
 later is an `escape` line.
 
 ## Lifecycle
@@ -99,22 +99,14 @@ later is an `escape` line.
          route every gap ("Intake"); report. Nothing `ready` after rechecking blocks as in
          "Round" step 2, and no in-flight work can clear them → in a round, defer the blocked
          units ("Round" step 3); otherwise report starvation and stop.
-- [ ] 7. A GATE row whose items landed, even with reviews out. A repo with
-         `tools/rolling-gate.sh` and no `tools/gate.sh` gates on its host as its target moves: a
-         `bee-haiku` reads `tools/rolling-gate.sh status <the SHA of its last covered landing or fix>`
-         — exit 0 green; exit 1: apply the repo's gate rule. A qualifying backlog red counts green
-         only with the gate SHA and qualifying row IDs logged; a red caused by this plan becomes its
-         Fixes line, naming the gate's backlog row, then read status for the repaired SHA; any other
-         red is a `## Blocked` line; exit 2 not reached: a wait recorded in the status file, rechecked
-         next hand-back or round, never a polling bee; exit 3 no answer or a stuck gate: a
-         `## Blocked` line, even over a recorded green.
-         A repo still holding `tools/gate.sh`: a `bee-haiku` run of the full suites on its target
-         SHA. Red → Fixes line `GATE-<n> · red at <sha> · <failing tests>`, fix unit
-         `GATE-<n>-fix<m>`, rerun on the repaired tip.
-         Check it off only when green on a SHA after which no covered fix landed,
-         every covered item and fix unit has a `review:` line, and no open Critical or Major
-         Fixes line names one. Final gate green, or counted green as
-         "Round" step 3 allows → "Plan close".
+- [ ] 7. Close once every covered item and fix unit has landed with a `review:` line and no
+         open Critical or Major Fixes line names one. A repo whose gate rule keeps its gate out
+         of plans (nono4u PROC-11) has no GATE row: its plan closes on that alone → "Plan close".
+         A repo holding `tools/gate.sh` adds a GATE row, run once its items landed, even with
+         reviews out: a `bee-haiku` run of the full suites on its target SHA. Red → Fixes line
+         `GATE-<n> · red at <sha> · <failing tests>`, fix unit `GATE-<n>-fix<m>`, rerun on the
+         repaired tip; check it off only when green on a SHA after which no covered fix landed.
+         That gate green, or counted green as "Round" step 3 allows, → "Plan close".
 - [ ] 8. Context hook fired → reference/handoff.md, at the first safe point.
 ```
 
@@ -143,11 +135,11 @@ A round (a repo's `/autopilot`) plans and runs the repo's delegated work with no
    whose Description holds `Plan: <plan>.md`, naming a `ready`
    plan, brings that plan into the round (step 3). None → step 5.
 3. **Plan** them as one plan (plan-lifecycle "Planning a plan"), a delegated plan, then run it
-   through "Lifecycle" 5–8 to its green final gate and "Plan close". A plan a row brought skips
+   through "Lifecycle" 5–8 to its close (step 7) and "Plan close". A plan a row brought skips
    planning: commit its `Stage: running` before its first dispatch, so no other round takes it, and
    run it through "Lifecycle" 5–8 beside the new one. Any unit the round cannot complete — three
    reds, a question with no default, a blocker nothing in the round clears, a missing capability —
-   **defers**, so one stuck item never holds its plan's gate; a fix unit defers its item. Collect
+   **defers**, so one stuck item never holds its plan's close; a fix unit defers its item. Collect
    the item and its dependents. Undo their landed work and fixes in reverse landing order across
    the set, preserving plan, status, log and backlog bookkeeping. For each deferred item, restore
    its backlog row if landing deleted it, or add one if it had none; set its State `deferred` and
@@ -159,13 +151,13 @@ A round (a repo's `/autopilot`) plans and runs the repo's delegated work with no
    cannot be reused.
    **A plan never stops; it closes on what landed.** Past its budget it starts no new sub-item or
    fix unit, lets in-flight work hand back, defers every item still needing implementation or a
-   blocking fix, then runs its final gate on what landed. A gate red on the same check three times
-   with no unit to defer: run that check on the plan's base SHA — red there → reuse the backlog row
+   blocking fix, then closes on what landed, after its final gate where it has one. A gate red on
+   the same check three times with no unit to defer: run that check on the plan's base SHA — red there → reuse the backlog row
    naming that failure, or file a `BUG` row with the check and its output; the gate counts green
    bar that check only where the repo's gate rule allows, naming the qualifying row in its gate
-   line (nono4u PROC-11: a row open when the plan started). Otherwise, or green on the base since
+   line. Otherwise, or green on the base since
    this plan broke it → an `owner:` question, and the plan stays open.
-4. **A round selects once**, sees its plans through their gates, Fixes and "Plan close", then
+4. **A round selects once**, sees its plans through their Fixes, any gates and "Plan close", then
    stops; the repo starts the next, so two rounds never compete for lanes and usage.
 5. **Stop** when nothing is eligible, at the Claude usage limit (no new unit; in-flight units land),
    or once every plan is closed or waits on an `owner:` question; then print
@@ -179,7 +171,8 @@ Step 3 first splits the selected rows: a **small row** — one area, 2 points or
 says. The batch plan holds a `Rows:` line, committed before any dispatch so it reserves them; a
 checklist; one `### <ID> · <title>` item per row, quoting the row's Item and Description verbatim
 when created, since landing deletes the row before its review, with `**Covers:** <its rule IDs> ·
-<row>`; `Stage: ready`; a log; and one `GATE-1` depending on every item. It has no brief,
+<row>`; `Stage: ready`; a log; and, where the repo gates in plans, one `GATE-1` depending on every
+item. It has no brief,
 expansion or plan review: the implementor diagnoses, fixes and reports its verification list,
 which you accept under the `plan` skill's "Test budget" before landing; each item lands and is
 reviewed as usual, against its quoted row and the rules its Covers cites, and the gate, Fixes and

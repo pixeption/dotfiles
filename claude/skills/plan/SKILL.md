@@ -189,7 +189,7 @@ read output the other changes.
   takes on a `Rows:` line. It has no Requirements, coverage table, brief review, expansion or plan
   review: the session writes the checklist and items itself, starts at `Stage: running`, and
   reshapes items as measurements come in. Items still land on green as one commit each and are
-  reviewed after landing, and it still ends on a green final gate. The full lifecycle runs only
+  reviewed after landing, and it closes as "Review, landing and the gate" says. The full lifecycle runs only
   when the owner asks for a plan, or a round selects the work (bees "Round").
 
 ## Review, landing and the gate
@@ -200,15 +200,14 @@ Review and landing are never their own rows. Plan, status and log edits ride in 
 or a docs-only commit when the session stops (bees "Status and acceptance"); log lines are never
 committed alone.
 
-Every plan ends with a final `GATE-<n>` row (1 pt, `Depends` listing every item ID). In a plan of
+Where the repo runs its gate in plans (its checkout holds `tools/gate.sh`), a plan ends with a
+final `GATE-<n>` row (1 pt, `Depends` listing every item ID). In a plan of
 large items the planner may place more `GATE-<n>` rows between items, each depending on the items
 before it, so a break is caught while it is a few commits old. A gate's section is only a checklist;
 the final gate's closes the plan, so it cannot close on a green suite alone:
 
-If the checkout still contains tools/gate.sh, replace only the first box with: - [ ] Full suites green on the named target SHA, or counted green under bees "Round" step 3; counts logged.
-
 ```text
-- [ ] A gate green on the host at or after the plan's last landed SHA; counts logged
+- [ ] Full suites green on the named target SHA, or counted green under bees "Round" step 3; counts logged
 - [ ] Every covered item's review verdict, or `review: skipped, codex unavailable`, in the log
 - [ ] No open Critical or Major Fixes line
 - [ ] Every must requirement's Check holds for retained work; each prefer is met or its deviation recorded; the close report names the deferred row (bees "Round" step 3) for each requirement left unmet
@@ -217,8 +216,9 @@ If the checkout still contains tools/gate.sh, replace only the first box with: -
 Done when: the close report is sent.
 ```
 
-With tools/gate.sh, a red gate becomes a Fixes line (bees "Fixes"), then a rerun on the repaired SHA. With the rolling gate, route the result under the repo's gate rule (bees "Lifecycle" step 7). The plan closes
-once, when the final gate meets the checklist above.
+A red gate becomes a Fixes line (bees "Fixes"), then a rerun on the repaired SHA. A repo whose gate
+rule keeps its gate out of plans (nono4u PROC-11) has no GATE row; its plan closes on this checklist
+without the first box (bees "Lifecycle" step 7). The plan closes once, when it meets the checklist.
 
 ## Sources and snippets
 
