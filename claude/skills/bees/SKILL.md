@@ -102,14 +102,18 @@ later is an `escape` line.
 - [ ] 7. A GATE row whose items landed, even with reviews out. A repo with
          `tools/rolling-gate.sh` and no `tools/gate.sh` gates on its host as its target moves: a
          `bee-haiku` reads `tools/rolling-gate.sh status <the SHA of its last covered landing or fix>`
-         — exit 0 green, 1 red (the repo's gate rule says when it still counts green), 2 not
-         reached: a wait recorded in the status file, rechecked next hand-back or round, never a
-         polling bee; 3 no answer or a stuck gate: a `## Blocked` line, even over a recorded green.
+         — exit 0 green; exit 1: apply the repo's gate rule. A qualifying backlog red counts green
+         only with the gate SHA and qualifying row IDs logged; a red caused by this plan becomes its
+         Fixes line, naming the gate's backlog row, then read status for the repaired SHA; any other
+         red is a `## Blocked` line; exit 2 not reached: a wait recorded in the status file, rechecked
+         next hand-back or round, never a polling bee; exit 3 no answer or a stuck gate: a
+         `## Blocked` line, even over a recorded green.
          A repo still holding `tools/gate.sh`: a `bee-haiku` run of the full suites on its target
-         SHA. Check it off only when green on a SHA after which no covered fix landed,
+         SHA. Red → Fixes line `GATE-<n> · red at <sha> · <failing tests>`, fix unit
+         `GATE-<n>-fix<m>`, rerun on the repaired tip.
+         Check it off only when green on a SHA after which no covered fix landed,
          every covered item and fix unit has a `review:` line, and no open Critical or Major
-         Fixes line names one. Red → Fixes line `GATE-<n> · red at <sha> · <failing tests>`, fix unit
-         `GATE-<n>-fix<m>`, rerun on the repaired tip. Final gate green, or counted green as
+         Fixes line names one. Final gate green, or counted green as
          "Round" step 3 allows → "Plan close".
 - [ ] 8. Context hook fired → reference/handoff.md, at the first safe point.
 ```

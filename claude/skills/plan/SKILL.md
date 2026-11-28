@@ -205,8 +205,10 @@ large items the planner may place more `GATE-<n>` rows between items, each depen
 before it, so a break is caught while it is a few commits old. A gate's section is only a checklist;
 the final gate's closes the plan, so it cannot close on a green suite alone:
 
+If the checkout still contains tools/gate.sh, replace only the first box with: - [ ] Full suites green on the named target SHA, or counted green under bees "Round" step 3; counts logged.
+
 ```text
-- [ ] A gate green on the host at or after the plan's last landed SHA; counts logged (a repo still holding `tools/gate.sh`: full suites green on the named target SHA, or counted green under bees "Round" step 3)
+- [ ] A gate green on the host at or after the plan's last landed SHA; counts logged
 - [ ] Every covered item's review verdict, or `review: skipped, codex unavailable`, in the log
 - [ ] No open Critical or Major Fixes line
 - [ ] Every must requirement's Check holds for retained work; each prefer is met or its deviation recorded; the close report names the deferred row (bees "Round" step 3) for each requirement left unmet
@@ -215,7 +217,7 @@ the final gate's closes the plan, so it cannot close on a green suite alone:
 Done when: the close report is sent.
 ```
 
-A red gate becomes a Fixes line (bees "Fixes"), then a green at or after the repaired SHA. The plan closes
+With tools/gate.sh, a red gate becomes a Fixes line (bees "Fixes"), then a rerun on the repaired SHA. With the rolling gate, route the result under the repo's gate rule (bees "Lifecycle" step 7). The plan closes
 once, when the final gate meets the checklist above.
 
 ## Sources and snippets
