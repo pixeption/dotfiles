@@ -2,8 +2,8 @@ Brief draft (`plan` skill "The brief: requirements"; copy `cat ~/.claude/skills/
 from the plan the owner named, or the rows a round selected, write the plan's `## Requirements`
 table: each thing the owner wants as one row — `R<n>`, must or prefer, the requirement in plain
 words, a one-line why, and a Check naming its evidence (existing coverage, `test`, `command`,
-`device:` or `review: owner`); a check an agent can observe on a phone is `device:`, never
-`review: owner`, since the owner's queue is for judgment only. No items, scores, code references or Tests: the owner says what and expand works
+`device:` or `review: owner`); `device:` only for what nothing else can see (a real app kill, a native picker), never `review: owner`,
+since the owner's queue is for judgment only; what a player finds by playing is no Check but the area's playtest journeys. No items, scores, code references or Tests: the owner says what and expand works
 out how, from the code. Draw each requirement from the owner's words or an eligible backlog row,
 citing the repo rules it must respect; never copy a requirement into the repo's rules. Read code only
 to tell whether a want is feasible. Return the section under `Expanded`; the orchestrator writes it

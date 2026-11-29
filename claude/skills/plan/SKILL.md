@@ -122,7 +122,7 @@ planner works out how.
 | strength | `must` or `prefer` |
 | `Requirement` | what the owner wants, in plain words; it may cite the repo rules it must respect. One about state that must survive failure (saves, ads, purchases, sync) names the failures it covers, e.g. "a kill mid-ad: yes; two taps inside one save: no", so review has a bar |
 | `Why` | one line |
-| `Check` | its evidence: existing coverage, `test`, `command` (the invocation and its passing result), `device: <phone> — <what to observe>` (the item's implementor observes it through the repo's device harness before landing; shots and transcript are its evidence) or `review: owner`, kept for what only the owner can judge — intent, taste, feel, sound, or whether text says what they meant |
+| `Check` | its evidence: existing coverage, `test`, `command` (the invocation and its passing result, a render gate included), `device: <phone> — <what to observe>` (the item's implementor observes it through the repo's device harness before landing, only for what nothing else can see — a platform API such as a real app kill or a native picker; shots and transcript are its evidence) or `review: owner`, kept for what only the owner can judge — intent, taste, feel, sound, or whether text says what they meant. What a player finds by playing — reach, scrolling, a tap, Back, a whole flow — is no plan Check: it goes to the area's playtest journeys (nono4u `docs/rules/<area>.journeys.md`), since playtesters and auditors play it |
 
 - **Requirements stay in the plan** and end with it; they are never copied into the repo's rules
   folder (nono4u `docs/rules/`), because a plan's wants are temporary and the rules are the
@@ -284,4 +284,7 @@ A plan is never deleted at its close: it stays, `Stage: closed`, until the owner
 because its log and results are the record of what it measured and decided.
 "Delete a plan" means the plan **and every file that travels with it**: `<plan>.md`,
 `<plan>.log.md`, `<plan>.status.md`, any other `<plan>.*` beside it, and the gitignored `.work/` — without asking about
-each one. List what you deleted and say that `.work/` is not recoverable, since it is gitignored.
+each one. First search the repo, outside the plans being deleted, for their stems: a plan that an
+open backlog entry, finding, owner question or other plan still cites waits for the owner's decision,
+since its `.work/` evidence cannot be recovered. List what you deleted and say that `.work/` is not
+recoverable, since it is gitignored.
