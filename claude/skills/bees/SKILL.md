@@ -107,7 +107,7 @@ later is an `escape` line.
          `GATE-<n> · red at <sha> · <failing tests>`, fix unit `GATE-<n>-fix<m>`, rerun on the
          repaired tip; check it off only when green on a SHA after which no covered fix landed.
          That gate green, or counted green as "Round" step 3 allows, → "Plan close".
-- [ ] 8. Context hook fired → reference/handoff.md, at the first safe point.
+- [ ] 8. Context hook fired → reference/handoff.md "When to hand off".
 ```
 
 ## Round

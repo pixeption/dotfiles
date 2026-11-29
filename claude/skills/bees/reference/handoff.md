@@ -7,17 +7,17 @@ Read when the context hook fires.
 The orchestrator pays its context every turn like any agent, and compaction's summary is lossy in
 ways nobody chose. It hands off to a fresh orchestrator — one role, chained — only when its
 context runs out, when the context hook fires: the global `PostToolUse` hook (handoff skill's
-`scripts/context-nudge`) injects "Context at <n>k: … hand off" once per session. Finish the step in hand (a landing, a
-dispatch, a consult) and start nothing new, but hand off only at the safe point the "Checklist"
-names; running units keep running. The hook reads the transcript,
-which can lag a turn: if it lags, act on the next.
+`scripts/context-nudge`) injects "Context at <n>k: … hand off" once per session. The hook reads
+the transcript, which can lag a turn: if it lags, act on the next.
+
+**When to hand off.** Finish the step in hand (a landing, a dispatch, a consult) and start nothing
+new; running Claude bees and codex rounds keep running in this session. Then keep accepting
+hand-backs until either a unit becomes startable — a `ready` item or fix unit with a free lane and
+room under the agent cap: hand off then, before starting it — or every unit is done: hand off with
+nothing `in flight`. Never hand off while every remaining unit waits on in-flight work, since the
+successor could only wait and the relay pays every report twice.
 
 ## Checklist
-
-Start nothing new; running Claude bees and codex rounds keep running in this session. Hand off at
-the first safe point where a unit could start — a `ready` item or fix unit with a free lane and room
-under the agent cap — since only then does a lane idle waiting on this session; until then keep
-accepting hand-backs as usual. Every unit done and none startable: hand off with nothing `in flight`.
 
 ```text
 - [ ] Every gap a report listed since the last handoff has been routed through bees "Intake".
