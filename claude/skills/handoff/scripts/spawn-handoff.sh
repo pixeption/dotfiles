@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # spawn-handoff.sh — one-shot handoff to a fresh Claude session.
 #
-# Spawns a new interactive Claude session in a kitty tab and delivers the handoff
+# Spawns a new interactive Claude session in a terminal tab (rex inside Rex, else kitty) and delivers the handoff
 # in a SINGLE step: the handoff text becomes the new session's first prompt, so it
 # starts working immediately. No process-wait, no ListAgents, no SendMessage round
 # trip. Only the message text crosses — this is not context/file transfer.
@@ -19,8 +19,8 @@
 #                environment, and the CLI default would silently land the handoff on another model
 #     --effort   reasoning effort: low|medium|high|xhigh|max; defaults to $CLAUDE_EFFORT, the
 #                spawning session's own effort
-#     --os-window  open a separate OS window instead of a tab
-#     --dry-run  print what would run, spawn nothing (still needs kitty, to pick the name)
+#     --os-window  open a separate OS window instead of a tab (kitty only)
+#     --dry-run  print what would run, spawn nothing (still needs the terminal, to pick the name)
 #   Name precedence: --name (verbatim) > the calling tab's own handoff name (numbered) > --task
 #   (slug, a trailing "continued" dropped, numbered) > handoff (numbered).
 #
@@ -36,15 +36,31 @@ slugify() {
     | cut -c1-40 | sed -E 's/-+$//'
 }
 
-# Names of the live handoff sessions, read from the kitty user var each launch sets (claude rewrites
-# its own argv, so --name cannot be read back from the process).
+# Inside Rex, $REX_BLOCK names the calling pane; anywhere else the tab opens in kitty.
+if [ -n "${REX_BLOCK:-}" ] && command -v rex >/dev/null; then term=rex; else term=kitty; fi
+
+# Rex tabs carry no user vars, so a handoff tab is known by its slug label; Rex's own default
+# labels ("Window 1a2b3c4d") never match.
+slug_labels() { grep -E '^[a-z0-9]+(-[a-z0-9]+)*$' || true; }
+
+# Names of the live handoff sessions: kitty's handoff_name user var each launch sets, or Rex's tab
+# labels (claude rewrites its own argv, so --name cannot be read back from the process).
 live_session_names() {
-  kitty @ ls | jq -r '.[].tabs[].windows[].user_vars.handoff_name // empty'
+  case $term in
+    rex)   rex window ls --json | jq -r '.windows[].label' | slug_labels ;;
+    kitty) kitty @ ls | jq -r '.[].tabs[].windows[].user_vars.handoff_name // empty' ;;
+  esac
 }
 
 # The calling window's own handoff name, so a handoff of a handoff continues its numbering.
 own_session_name() {
-  kitty @ ls | jq -r --arg id "${KITTY_WINDOW_ID:-}" '.[].tabs[].windows[] | select((.id | tostring) == $id) | .user_vars.handoff_name // empty'
+  case $term in
+    rex)
+      local wid; wid="$(rex block inspect "$REX_BLOCK" --json | jq -r '.block.window_id')"
+      rex window ls --json | jq -r --arg id "$wid" '.windows[] | select(.window_id == $id) | .label' | slug_labels ;;
+    kitty)
+      kitty @ ls | jq -r --arg id "${KITTY_WINDOW_ID:-}" '.[].tabs[].windows[] | select((.id | tostring) == $id) | .user_vars.handoff_name // empty' ;;
+  esac
 }
 
 # A "continued" suffix only restates that this is a handoff; the number already says it.
@@ -85,11 +101,12 @@ while [ $# -gt 0 ]; do
 done
 
 [ -n "$model" ] || { echo "--model is required: pass the spawning session's exact model id" >&2; exit 2; }
+[ "$term" = kitty ] || [ "$wtype" = tab ] || { echo "--os-window needs kitty; Rex opens tabs only" >&2; exit 2; }
 
-# kitty launches the child with kitty's own environment, not ours, so a non-default config dir
+# The terminal launches the child with its own environment, not ours, so a non-default config dir
 # (e.g. CLAUDE_CONFIG_DIR=~/.claude_work) would silently revert to ~/.claude. Forward it.
-env_args=()
-[ -n "${CLAUDE_CONFIG_DIR:-}" ] && env_args=(--env "CLAUDE_CONFIG_DIR=$CLAUDE_CONFIG_DIR")
+config_env=()
+[ -n "${CLAUDE_CONFIG_DIR:-}" ] && config_env=("CLAUDE_CONFIG_DIR=$CLAUDE_CONFIG_DIR")
 
 case "$effort" in
   low|medium|high|xhigh|max) ;;
@@ -106,21 +123,25 @@ if [ "$#" -ge 1 ] && [ -n "${1:-}" ]; then cat -- "$1" > "$msgfile"; else cat > 
 # claude is often not on a non-login PATH; fall back to a login shell's resolution.
 claude_bin="$(command -v claude 2>/dev/null || zsh -lic 'command -v claude' 2>/dev/null || true)"
 [ -n "$claude_bin" ] || { echo "claude binary not found on PATH or in a login shell" >&2; exit 3; }
-command -v jq >/dev/null || { echo "jq not found; it reads live session names from kitty: brew install jq" >&2; exit 3; }
+command -v jq >/dev/null || { echo "jq not found; it reads live session names from $term: brew install jq" >&2; exit 3; }
 
 # kitty answers remote control from a main loop paced by the display. An unattended Mac idles into
 # DarkWake (Claude's caffeinate -i keeps processes running, not the display), kitty's display link
 # stalls and every `kitty @` call times out. Declaring user activity brings it back to full wake for
 # the spawn. The probe still retries with backoff while the display comes up; only the idempotent
 # probe retries: a launch whose reply is lost may still have opened the tab.
-caffeinate -u -t 60 </dev/null >/dev/null 2>&1 &
-tries=0
-until kitty @ ls >/dev/null 2>"$errfile"; do
-  tries=$((tries + 1))
-  [ "$tries" -lt 4 ] || { echo "kitty @ ls failed $tries times: $(cat "$errfile")" >&2
-    echo "if this persists, check allow_remote_control + listen_on in kitty.conf" >&2; exit 3; }
-  sleep $((2 ** tries))
-done
+if [ "$term" = rex ]; then
+  rex whoami >/dev/null 2>"$errfile" || { echo "rex whoami failed: $(cat "$errfile")" >&2; exit 3; }
+else
+  caffeinate -u -t 60 </dev/null >/dev/null 2>&1 &
+  tries=0
+  until kitty @ ls >/dev/null 2>"$errfile"; do
+    tries=$((tries + 1))
+    [ "$tries" -lt 4 ] || { echo "kitty @ ls failed $tries times: $(cat "$errfile")" >&2
+      echo "if this persists, check allow_remote_control + listen_on in kitty.conf" >&2; exit 3; }
+    sleep $((2 ** tries))
+  done
+fi
 
 # Name: an explicit --name wins verbatim (sanitized); else the --task slug, else "handoff", numbered
 # past the live sessions sharing its stem (fix-ui, fix-ui-2, fix-ui-3, ...) so each stays mentionable.
@@ -132,7 +153,25 @@ else
   name="$(next_free_name "${base:-handoff}")"
 fi
 
+# The message is expanded here by THIS shell into a single argv element, so the terminal never
+# tokenizes it — newlines/quotes/$/backticks in the handoff are all safe. The new session accepts
+# inbound messages unattended so a follow-up needs no approval.
+claude_cmd=("$claude_bin" --name "$name" --model "$model" --effort "$effort"
+  --settings '{"crossSessionInbound":"accept"}' "$(cat "$msgfile")")
+
+launch() {
+  case $term in
+    rex)
+      rex window new "$name" -c "$cwd" --json -- env ${config_env[@]+"${config_env[@]}"} "${claude_cmd[@]}" \
+        | jq -r '.window_id' ;;
+    kitty)
+      kitty @ launch --type="$wtype" ${config_env[@]+--env "${config_env[@]}"} --cwd="$cwd" --title="$name" \
+        --var "handoff_name=$name" -- "${claude_cmd[@]}" ;;
+  esac
+}
+
 if [ "$dry" -eq 1 ]; then
+  echo "term:    $term"
   echo "claude:  $claude_bin"
   echo "name:    $name"
   echo "model:   $model"
@@ -141,17 +180,10 @@ if [ "$dry" -eq 1 ]; then
   echo "cwd:     $cwd"
   echo "wtype:   $wtype"
   echo "message: $(wc -c < "$msgfile") bytes, $(wc -l < "$msgfile") lines"
-  echo "would run: kitty @ launch --type=$wtype ${CLAUDE_CONFIG_DIR:+--env CLAUDE_CONFIG_DIR=$CLAUDE_CONFIG_DIR} --cwd=$cwd --title=$name --var handoff_name=$name -- $claude_bin --name $name --model $model --effort $effort --settings {\"crossSessionInbound\":\"accept\"} <message>"
   exit 0
 fi
 
-# The message is expanded here by THIS shell into a single argv element, so kitty
-# never tokenizes it — newlines/quotes/$/backticks in the handoff are all safe. The
-# new session accepts inbound messages unattended so a follow-up needs no approval.
-wid="$(kitty @ launch --type="$wtype" ${env_args[@]+"${env_args[@]}"} --cwd="$cwd" --title="$name" \
-  --var "handoff_name=$name" -- \
-  "$claude_bin" --name "$name" --model "$model" --effort "$effort" \
-  --settings '{"crossSessionInbound":"accept"}' "$(cat "$msgfile")")"
+wid="$(launch)"
 
 echo "NAME=$name"
 echo "WINDOW=$wid"

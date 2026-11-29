@@ -1,6 +1,6 @@
 # Manual handoff (fallback)
 
-What `spawn-handoff.sh` automates, step by step — use it only when the script cannot find the `claude` binary. It needs kitty remote control as much as the script does, so it cannot help when `kitty @` fails.
+What `spawn-handoff.sh` automates, step by step — use it only when the script cannot find the `claude` binary. It needs the same terminal access the script does (Rex, or kitty remote control), so it cannot help when `rex` or `kitty @` fails.
 
 1. **Compose the handoff message first**, before spawning anything, with the structure in SKILL.md's "Compose the message".
 
@@ -9,7 +9,7 @@ What `spawn-handoff.sh` automates, step by step — use it only when the script 
    name="handoff-$(date +%H%M%S)"
    ```
 
-3. **Spawn the new session in a kitty tab**, in the current repo, accepting inbound messages unattended so the handoff lands without an approval dialog:
+3. **Spawn the new session in a new tab** (inside Rex, the `rex` form below; else kitty), in the current repo, accepting inbound messages unattended so the handoff lands without an approval dialog:
    ```bash
    cwd="$(pwd)"
    wid=$(kitty @ launch --type=tab --env "CLAUDE_CONFIG_DIR=${CLAUDE_CONFIG_DIR:-$HOME/.claude}" \
@@ -18,7 +18,13 @@ What `spawn-handoff.sh` automates, step by step — use it only when the script 
      --settings '{"crossSessionInbound":"accept"}')
    echo "spawned window=$wid name=$name"
    ```
-   The `--env` forwards a non-default config dir; kitty doesn't inherit it. Capture both `$name` and `$wid` — you need `$name` to message it, and `$wid` to close it later if the user asks. Use `--type=os-window` instead of `--type=tab` if the user prefers a separate window.
+   Inside Rex instead:
+   ```bash
+   wid=$(rex window new "$name" -c "$cwd" --json -- env "CLAUDE_CONFIG_DIR=${CLAUDE_CONFIG_DIR:-$HOME/.claude}" \
+     claude --name "$name" --model '<exact current model id>' --effort "$CLAUDE_EFFORT" \
+     --settings '{"crossSessionInbound":"accept"}' | jq -r .window_id)
+   ```
+   The `--env` (or `env`) forwards a non-default config dir; the new tab doesn't inherit it. Capture both `$name` and `$wid` — you need `$name` to message it, and `$wid` to close it later if the user asks. Use `--type=os-window` instead of `--type=tab` if the user prefers a separate window.
 
 4. **Wait for it to register**, then confirm with `ListAgents`. A fresh session takes a few seconds to boot and bind its inbox socket:
    ```bash

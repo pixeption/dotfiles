@@ -1,12 +1,12 @@
 ---
 name: handoff
 description: >-
-  Spawns a fresh Claude Code session in a new kitty tab and hands it the current work as its first prompt, instead of writing a handoff document; this session stays open. Use when the user mentions a "handoff" or wants to "hand off", "continue in a new/fresh session", "start a clean session and keep going" or "pass this to another session", or when the context hook says to hand off.
+  Spawns a fresh Claude Code session in a new Rex or kitty tab and hands it the current work as its first prompt, instead of writing a handoff document; this session stays open. Use when the user mentions a "handoff" or wants to "hand off", "continue in a new/fresh session", "start a clean session and keep going" or "pass this to another session", or when the context hook says to hand off.
 ---
 
 # Handoff to a fresh session
 
-Spawn a new interactive Claude Code session in a kitty tab whose first prompt is the handoff
+Spawn a new interactive Claude Code session in a new terminal tab whose first prompt is the handoff
 message, so it starts working at once. The user takes over the new tab; **this session stays open**
 as a fallback.
 
@@ -20,9 +20,10 @@ user already chose this. A bees orchestrator follows bees reference/handoff.md "
 ## Prerequisites
 
 - `claude --version` ≥ 2.1.224 (cross-session messaging).
-- kitty remote control is live: `kitty @ ls >/dev/null 2>&1` succeeds and `$KITTY_LISTEN_ON` is
-  set. If not, tell the user to enable `allow_remote_control yes` + a listen socket in kitty.conf,
-  or to open the tab themselves and give you the session name.
+- A terminal the script can open tabs in. Inside Rex (`$REX_BLOCK` set, `rex` on PATH) it opens a
+  tab in this Rex session; anywhere else it needs kitty remote control: `kitty @ ls` succeeds and
+  `$KITTY_LISTEN_ON` is set. If neither, tell the user to enable `allow_remote_control yes` + a
+  listen socket in kitty.conf, or to open the tab themselves and give you the session name.
 
 ## Compose the message
 
@@ -60,14 +61,16 @@ Write the message to a file (or pipe it on stdin) and run:
 - **A handoff from a handoff tab** takes that tab's own name as its base and ignores `--task`, so
   `fix-ui-2` hands off to `fix-ui-3`; a trailing `continued` in `--task` is dropped, since the number
   already says it.
-- `--os-window` opens a separate window; `--dry-run` previews without spawning.
+- `--os-window` opens a separate window (kitty only); `--dry-run` previews without spawning and
+  prints which terminal (`term:`) it would use.
 
-The script resolves `claude` even off a non-login PATH, forwards `CLAUDE_CONFIG_DIR` (kitty children
-get kitty's env, not yours), and launches `claude --name <name> --settings
+The script resolves `claude` even off a non-login PATH, forwards `CLAUDE_CONFIG_DIR` (the new tab
+gets the terminal's env, not yours), and launches `claude --name <name> --settings
 '{"crossSessionInbound":"accept"}' "<message>"` with the message as one argv element, so newlines,
 quotes, `$` and backticks are safe. It prints `NAME=<name>` and `WINDOW=<id>`; capture both.
 
-The script retries kitty's remote-control probe itself, so exit 3 with `kitty @ ls failed` means
+Under Rex, exit 3 with `rex whoami failed` means the Rex server did not answer: give the user its
+error and the message file. Under kitty, the script retries the remote-control probe itself, so exit 3 with `kitty @ ls failed` means
 kitty did not answer after four tries: run the script once more, and if it fails again give the user
 kitty's error and the message file — the manual fallback needs remote control too. Only when the
 `claude` binary is missing, read [reference/manual-fallback.md](reference/manual-fallback.md) and
