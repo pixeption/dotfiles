@@ -40,6 +40,8 @@ alias nv=nvim
 alias bu="brew upgrade"
 alias cc=claude
 alias cc2="CLAUDE_CONFIG_DIR=~/.claude-2 claude"
+alias ccn="cd ~/code/nono4u && claude"
+alias cc2n="cd ~/code/nono4u && CLAUDE_CONFIG_DIR=~/.claude-2 claude"
 alias ocs="~/.config/sh/opencode-sessions --attach"
 bindkey "^U" backward-kill-line
 # bindkey '^I' autosuggest-accept
@@ -52,3 +54,7 @@ case ":${PATH}:" in
   *) export PATH="$HOME/.local/bin:$PATH" ;;
 esac
 export PATH="$PATH:/Users/vbnn2/.unity/bin"
+
+# Unity CLI
+if [ -f "/Users/vbnn2/.unity/env" ]; then . "/Users/vbnn2/.unity/env"; fi
+export PATH="/opt/homebrew/opt/python@3.12/libexec/bin:$PATH"
