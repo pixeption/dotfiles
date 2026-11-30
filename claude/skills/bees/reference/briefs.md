@@ -98,14 +98,14 @@ the decision. A unit blocked again after an advised way through gets an `owner:`
 
 The rule part appears only when the answer binds later work; a do-it-or-drop-it question has none, since a row needs no rule to run. With an active plan, `Q<n>` is the status file's next free number. Before asking, search `docs/rules/`, the open `Q`
 lines and the open DESIGN rows: a matching answer is reused, a matching open question is
-referenced, never asked again. Without an active plan the question becomes a DESIGN row in this shape, where `intake.md`
+referenced, never asked again. A question that reopens an answered one names the rule it reopens and why. Without an active plan the question becomes a DESIGN row in this shape, where `intake.md`
 puts it.
 
 **Answering** (with an active plan): the owner replies `Q<n> yes`, `Q<n> B` or edited wording. The orchestrator edits the
 rule in place, merging what it overlaps. Commit the rule change, deletion of the `owner:` line, and updates to every entry citing the question together, by path, as `docs(rules): <ID> — <summary>` with
 body `Q<n>: <question>` / `Answer: <answer>`; then log
 `- <date> [<ID>] decision: <plain sentence> — owner-answer Q<n>, rule <ID>, <sha>`, so the digest
-still counts the answer. A must rule is only ever written from such an answer. Every answer that binds later work is written as a new rule, an edit, or an Except in the rule on the same subject; one commit writes the rule, closes the question and updates every entry citing it. A question that reopens an answered one names the rule it reopens and why.
+still counts the answer. A must rule is only ever written from such an answer. Every answer that binds later work is written as a new rule, an edit, or an Except in the rule on the same subject; one commit writes the rule, closes the question and updates every entry citing it.
 
 **Without an active plan**, use the DESIGN row's ID in place of `Q<n>` and `no implementation` in
 place of the item disposition. The owner answers `DESIGN-<n> yes`, `DESIGN-<n> B` or edited wording.
