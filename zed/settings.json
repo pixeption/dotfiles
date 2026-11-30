@@ -1,0 +1,70 @@
+// Zed settings — see `zed: open default settings` for all options.
+{
+  "vim_mode": true,
+
+  "buffer_font_family": "JetBrains Mono",
+  "buffer_font_size": 13.0,
+  "ui_font_size": 16,
+  "terminal": {
+    "font_family": "JetBrains Mono",
+    "font_size": 12.0
+  },
+  "theme": {
+    "mode": "system",
+    "light": "One Light",
+    "dark": "JetBrains Islands Dark"
+  },
+
+  "selection_highlight": true,
+  "lsp_highlight_debounce": 75,
+  "theme_overrides": {
+    "One Dark": {
+      "editor.document_highlight.read_background": "#7f848e44",
+      "editor.document_highlight.write_background": "#7f848e66"
+    },
+    "One Light": {
+      "editor.document_highlight.read_background": "#38383826",
+      "editor.document_highlight.write_background": "#38383840"
+    }
+  },
+
+  "status_bar": { "experimental.show": false },
+  "tab_bar": { "show": false },
+  "title_bar": {
+    "show": "never",
+    "show_branch_name": false,
+    "show_project_items": false,
+    "show_onboarding_banner": false,
+    "show_user_picture": false,
+    "show_sign_in": false,
+    "show_menus": false
+  },
+  "toolbar": {
+    "breadcrumbs": false,
+    "quick_actions": false,
+    "selections_menu": false,
+    "agent_review": false,
+    "code_actions": false
+  },
+  "scrollbar": { "show": "never" },
+  "minimap": { "show": "never" },
+  "gutter": {
+    "line_numbers": true,
+    "runnables": false,
+    "breakpoints": false,
+    "folds": false,
+    "code_actions": false
+  },
+  "git": { "inline_blame": { "enabled": false } },
+  "relative_line_numbers": "enabled",
+  "show_wrap_guides": false,
+  "show_edit_predictions": false,
+
+  "project_panel": { "button": false, "dock": "left", "starts_open": false },
+  "outline_panel": { "button": false },
+  "git_panel": { "button": false },
+  "collaboration_panel": { "button": false },
+  "notification_panel": { "button": false },
+  "agent": { "button": false },
+  "debugger": { "button": false }
+}
