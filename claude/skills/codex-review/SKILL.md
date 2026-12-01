@@ -73,8 +73,8 @@ runs or is skipped is bees `reference/plan-lifecycle.md` "Planning a plan":
 - **Plan review** of the expansion (bees `reference/review.md` "Once per unit"). It checks coverage
   both ways — every requirement has an item, every non-GATE item serves a requirement, else High —
   against the coverage table and each item's Covers (`plan` skill "Expand: items from the
-  requirements and the code"); then each item's Tests proving its requirements' Checks, a duplicate
-  or inadmissible test flagged as hard as a missing one; Approach against the source and the repo
+  requirements and the code"); then each item's Tests proving its requirements' Checks, within the
+  `plan` skill's "Test budget"; Approach against the source and the repo
   rules; and scores and splits — an item scored 8 or 13 without sub-items, or a sub-item over 5, is
   High (`plan` skill "Scoring"). A legacy plan's expansion is checked against its approved brief
   fields instead.
@@ -140,8 +140,8 @@ Required correction: put those operations in the documented atomic ordering.
   prompt at `~/.claude/skills/bees/templates/standing-rules-reviewer.txt`. For a bees brief or
   plan review, use that template only for rule-file selection, the written `Deviation:` check
   and the journey check, where applicable; do not use its severity rules. Use "Planning
-  reviews under bees" for scope and the `plan` skill's "Test budget" when reviewing the
-  expansion. Use this section's High / Med / Low report and verdict.
+  reviews under bees" for scope. Apply the `plan` skill's "Test budget" when reviewing any
+  plan's items, an ad-hoc or task plan's included. Use this section's High / Med / Low report and verdict.
 - **Ask for a findings list**: stable id (F1, F2, …, continuing across rounds); **severity** — High
   / Med / Low for a plan, design or document, Critical / Major / Minor / Nit for a diff under
   bees; the claim; **why, citing file:line**; the **fix as exact replacement text or a diff**. Ask

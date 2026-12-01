@@ -156,8 +156,14 @@ stating what a plain test cannot observe), or a command where no test fits. A re
 combines kinds only when they observe different behaviour. The Tests field lists every planned
 addition: an implementor proposes an unlisted one in its report instead of adding it, and only the
 orchestrator amends the list or the one-test budget, logging the reason as `decision:`, for a
-concrete uncovered behaviour defect or a repo-required check — fix units included. Plan review
-flags a duplicate or inadmissible test as hard as a missing one.
+concrete uncovered behaviour defect or a repo-required check — fix units included.
+
+The budget covers live checks too: a render gate, a harness or Play Mode check, a device run or a
+measurement. An item names one only for a behaviour it changes that its filter cannot observe, or
+where a repo rule requires one for that change, because each one costs a lane far more than a
+filter. Whole player journeys, checks that span items and before/after timings run once, in one
+final end-to-end item, or in the plan's GATE where the repo has one. Plan review flags a duplicate
+or inadmissible test, or a check outside its item's own change, as hard as a missing one.
 
 No field restates a requirement. Plan review (codex-review "Planning reviews under bees") checks
 coverage both ways, each item's Tests against its requirements' Checks, Approach against the source
