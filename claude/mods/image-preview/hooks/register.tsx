@@ -57,13 +57,14 @@ const withPreviews = async ($: EngineInterface, e: TerminalRender, own: RenderEl
   const found = (await Promise.all(paths.map(p => preview($, p)))).filter(p => p !== null)
   const unique = [...new Map(found.map(p => [p.path, p])).values()].slice(0, MAX_PER_MESSAGE)
   if (unique.length === 0) return own
-  const { Box, Button, Image } = $.ui.resolve(e)
+  const { Box, Button, Text, Image } = $.ui.resolve(e)
   return (
     <Box flexDirection="column">
       {own}
       {unique.map(p => (
         <Box key={p.path} flexDirection="column" marginLeft={2}>
           <Image source={{ file: p.png, format: 'png' }} columns={p.columns} rows={p.rows} alt={p.path} />
+          <Text dimColor>{p.path}</Text>
           <Button key={`open:${p.path}`} label={`open ${p.path.split('/').pop()} ↗`} onPress={() => $.process.run(['open', p.path])} />
         </Box>
       ))}
