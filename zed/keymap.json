@@ -12,7 +12,8 @@
     "bindings": {
       "space e": "project_panel::ToggleFocus",
       "ctrl-h": "workspace::ActivatePaneLeft",
-      "ctrl-l": "workspace::ActivatePaneRight"
+      "ctrl-l": "workspace::ActivatePaneRight",
+      "ctrl-e": "project_panel::ToggleFocus"
     }
   },
   {
@@ -20,13 +21,20 @@
     "bindings": {
       "space e": "workspace::ToggleLeftDock",
       "ctrl-h": "workspace::ActivatePaneLeft",
-      "ctrl-l": "workspace::ActivatePaneRight"
+      "ctrl-l": "workspace::ActivatePaneRight",
+      "ctrl-e": "workspace::ToggleLeftDock",
+      "a": "project_panel::NewFile",
+      "shift-a": "project_panel::NewDirectory",
+      "d": "project_panel::Delete",
+      "y": "workspace::CopyPath",
+      "c": "project_panel::Cut"
     }
   },
   {
     "context": "Editor",
     "bindings": {
-      "cmd-l": "editor::SelectAllMatches"
+      "cmd-l": "editor::SelectAllMatches",
+      "ctrl-e": "project_panel::ToggleFocus"
     }
   }
 ]
