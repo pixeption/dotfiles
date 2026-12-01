@@ -7,6 +7,8 @@
 #               [--repo <dir>]... [-m openai/gpt-6.2-sol] [-e medium] [-s <session> | --fresh <reason>]
 #               [--no-subagents] [--title <t>] [--port 4096|--url <url>]
 #   codex-round tester --role <playtester|auditor> --lane <lane> -C <dir> -p <prompt-file> -o <out-file> …
+#   codex-round draw -C <lane> -p <prompt-file> -o <out-file> [--add-dir <dir>]… [-m …] [-e …]
+#   codex-round read -C <dir> -p <prompt-file> -o <out-file> -i <image>… [-m …] [-e …]
 #
 # Jobs: review must end in APPROVE/CHANGES_REQUIRED (agent review-discovery, review-followup with
 # --no-subagents: scouts only; CLI read-only).
@@ -15,6 +17,10 @@
 # for that agent (tester_probes), prepends <dir>/.claude/agents/<role>.md's body (the Claude tester's
 # agent definition) to the prompt, binds role and lane into <dir>/.agent/tester-run.json for tester-exec
 # to read (removed when the round ends), and refuses rather than run unguarded: never the CLI.
+# draw and read are the level pipeline's codex drawer and blind reader (level-batch "Models"), CLI
+# only, since OpenCode takes no image, and never resumed. Both send the brief as given, with no
+# preamble. draw runs `--sandbox workspace-write` with network, -C and each --add-dir writable; read
+# runs `--sandbox read-only` with each -i attached and must end in exactly one line.
 # -o is taken verbatim and refused when it already holds a round. -u labels the failed-round
 # `BEES: results=<unit>:blocked:-` line. --repo is a sibling the round touches outside -C, checked
 # against the server's fence. -e is OpenCode's --variant and the CLI's model_reasoning_effort.
@@ -104,16 +110,16 @@ stop_round() {
 job="${1:-}"; [ $# = 0 ] || shift
 [ "$job" != stop ] || { [ $# = 1 ] || die 2 "usage: codex-round stop <out-file>"; stop_round "$1"; }
 case "$job" in
-  review|tester) ;;
+  review|tester|draw|read) ;;
   -h|--help) grep '^#' "$0" | sed '1d; s/^# \{0,1\}//'; exit 0 ;;
-  *) die 2 "usage: codex-round <review|tester> -C <dir> -p <prompt-file> -o <out-file> … (see --help)" ;;
+  *) die 2 "usage: codex-round <review|tester|draw|read> -C <dir> -p <prompt-file> -o <out-file> … (see --help)" ;;
 esac
 
 model="openai/gpt-6.2-sol"
 fast="${CODEX_ROUND_FAST:-0}"   # the fast-mode switch: 1 = priority tier, 0 = standard
 effort="medium"
 workdir=""; promptfile=""; outfile=""; session=""; fresh=""; port="4096"; url=""; title=""; subagents=1
-tester_role=""; lane=""; units=(); repos=()
+tester_role=""; lane=""; units=(); repos=(); images=(); add_dirs=()
 while [ $# -gt 0 ]; do
   case "$1" in
     -m|--model)       model="$2"; shift 2 ;;
@@ -131,6 +137,8 @@ while [ $# -gt 0 ]; do
     --no-subagents)   subagents=""; shift ;;
     --role)           tester_role="$2"; shift 2 ;;
     --lane)           lane="$2"; shift 2 ;;
+    -i|--image)       images+=(-i "$2"); shift 2 ;;
+    --add-dir)        add_dirs+=(--add-dir "$2"); shift 2 ;;
     *) die 2 "unknown arg '$1'" ;;
   esac
 done
@@ -140,6 +148,10 @@ case "$fast:$model" in 1:openai/*) run_model="${model}-fast" ;; *) run_model="$m
 [ -n "$outfile" ] || die 2 "need -o <out-file>"
 [ -z "$session" ] || [ -z "$fresh" ] || die 2 "-s and --fresh exclude each other"
 [ "$job" = tester ] || [ -z "$tester_role$lane" ] || die 2 "--role and --lane are for tester"
+[ "$job" = read ] || [ ${#images[@]} = 0 ] || die 2 "-i is for read"
+[ "$job" != read ] || [ ${#images[@]} != 0 ] || die 2 "read needs -i <image>"
+[ "$job" = draw ] || [ ${#add_dirs[@]} = 0 ] || die 2 "--add-dir is for draw"
+case "$job" in draw|read) [ -z "$session$fresh" ] || die 2 "$job is never resumed: drop -s/--fresh" ;; esac
 command -v jq >/dev/null 2>&1 || die 1 "'jq' not on PATH (brew install jq)"
 if [ -n "$url" ]; then port="${url##*:}"; port="${port%%/*}"; else url="http://127.0.0.1:${port}"; fi
 
@@ -153,12 +165,14 @@ case "$job" in
     agent=review-followup; [ -z "$subagents" ] || agent=review-discovery
     continue_line=120000      # a review resume rereads findings, not the repo: past the tester's 100k
     [ -n "$subagents" ] || continue_line=150000 ;;   # only scouts to brief, so the session may grow further
+  draw) sandbox=workspace-write ;;
+  read) sandbox=read-only ;;
 esac
 
 outfile="$(mkdir -p "$(dirname "$outfile")" && cd "$(dirname "$outfile")" && pwd -P)/$(basename "$outfile")"
 [ ! -e "$outfile" ] && [ ! -e "$outfile.log" ] || die 2 "$outfile already holds a round; pick a new -o"
 workdir="$(cd "$workdir" && pwd -P)"
-[ -n "$title" ] || { title="$(basename "$outfile")"; [ "$job" = tester ] || title="review $title"; }
+[ -n "$title" ] || { title="$(basename "$outfile")"; [ "$job" != review ] || title="review $title"; }
 logfile="${outfile}.log"; usagefile="${outfile}.usage"
 
 prev_round() { # prev_round <out-file>: review-<unit>-r<N-1>.txt for a review-<unit>-r<N>.txt with N > 1
@@ -217,11 +231,12 @@ if [ "$job" = tester ]; then
   bound_pid="$(jq -r '.pid // empty' "$run_state" 2>/dev/null)"
   [ -z "$bound_pid" ] || ! kill -0 "$bound_pid" 2>/dev/null || die 1 "tester: round $bound_pid already holds $run_state"
 fi
-case "$session" in
-  "") preflight; rc=$?
+case "$job:$session" in
+  draw:*|read:*) channel=cli ;;
+  *:) preflight; rc=$?
       [ "$job" != tester ] || [ "$rc" != 3 ] || die 3 "codex unavailable: no OpenCode server, and tester mode never falls back to the codex CLI"
       case "$rc" in 0) channel=opencode ;; 3) channel=cli; say "no OpenCode server — using the codex CLI" ;; *) exit 1 ;; esac ;;
-  ses_*) channel=opencode; (opencode_resume_checks) || resume_refused $?
+  *:ses_*) channel=opencode; (opencode_resume_checks) || resume_refused $?
          preflight; rc=$?; [ "$rc" = 0 ] || exit $(( rc == 3 ? 3 : 1 )) ;;
   *) channel=cli; (cli_resume_checks) || resume_refused $? ;;
 esac
@@ -238,11 +253,11 @@ if [ "$job" = tester ]; then
   preamble="You are the ${tester_role} of lane ${lane}. Every command you run is one Bash call of the form \`tools/agents/tester-exec ${tester_role} ${lane} -- <command>\`, run from ${workdir}; nothing else is allowed, and a refused command is refused for good. Your role's instructions, which the Claude tester gets as its agent definition, follow; read their hook as tester-exec.
 
 $(awk 'n >= 2; /^---$/ { n++ }' "$tester_agent_file")"
-else
+elif [ "$job" = review ]; then
   preamble="You are a READ-ONLY reviewer: raise findings, never edit files. Before reviewing, read ~/.claude/CLAUDE.md and $workdir/CLAUDE.md. A nearer CLAUDE.md applies to its subtree: read the ones on the path to each file under review, and no others. Follow them as user and repository guidance. Read a skill file only when the brief names it, and only the part it names."
 fi
 prompt="$(cat "$promptfile")"
-[ -n "$session" ] || prompt="${preamble}
+[ -n "$session" ] || [ -z "${preamble:-}" ] || prompt="${preamble}
 
 ---
 
@@ -313,11 +328,17 @@ fi
 round_started
 cli_args=(-m "$cli_model" -c model_reasoning_effort="$effort" -c service_tier="$tier"
   --skip-git-repo-check --json --output-last-message "$outfile")
+# The drawer quotes a public page for the subject card and calls `codex-round read` for its readers,
+# so it needs network and a writable codex home. approval never for both: the sandbox is the only
+# boundary, since an approved escalation would run a command outside it.
+case "$job" in draw|read) cli_args+=(-c approval_policy='"never"') ;; esac
+[ "$job" != draw ] || cli_args+=(-c sandbox_workspace_write.network_access=true
+  -c 'web_search="live"' --add-dir "${CODEX_HOME:-$HOME/.codex}" ${add_dirs[@]+"${add_dirs[@]}"})
 # < /dev/null always: codex exec appends stdin as a block and hangs on an fd that never closes.
 if [ -n "$session" ]; then
   (cd "$workdir" && "$codex" exec --sandbox "$sandbox" resume "$session" "${cli_args[@]}" "$prompt" < /dev/null >> "$logfile" 2>&1)
 else
-  "$codex" exec -C "$workdir" --sandbox "$sandbox" -c 'project_doc_fallback_filenames=["CLAUDE.md"]' \
+  "$codex" exec -C "$workdir" --sandbox "$sandbox" ${images[@]+"${images[@]}"} -c 'project_doc_fallback_filenames=["CLAUDE.md"]' \
     "${cli_args[@]}" "$prompt" < /dev/null >> "$logfile" 2>&1
 fi
 status=$?
@@ -335,6 +356,8 @@ elif [ "$status" != 0 ]; then blocked="Blocked: codex exec exited ${status}${cli
 elif [ ! -s "$outfile" ]; then blocked="Blocked: the round ended without a final message"; fi
 [ -z "$blocked" ] && [ "$job" = review ] && ! ends_in_verdict "$outfile" &&
   blocked="Blocked: the answer does not end in APPROVE or CHANGES_REQUIRED (truncated?)"
+[ -z "$blocked" ] && [ "$job" = read ] && [ "$(grep -c . "$outfile")" != 1 ] &&
+  blocked="Blocked: the reader's answer is not exactly one line"
 if [ -n "$blocked" ]; then
   write_blocked "$outfile" "$blocked (log: ${logfile})" ${units[@]+"${units[@]}"}
   say "$blocked (log: ${logfile})"
