@@ -32,8 +32,9 @@ unguarded, never on the CLI. Launch it only by the line the repo's playtest scri
 (nono4u: `playtest launch <run> <brief-file>`), since that names the run's own role and lane.
 
 `draw -C <lane> -p <brief> -o <out> [--add-dir <dir>]…` runs one unattended drawer on the codex CLI
-in `--sandbox workspace-write` with network, `-C`, `/tmp`, codex's home and each `--add-dir`
-writable, and no approval, so nothing escalates past the sandbox. Name a git repo's `.git` as its own
+in `--sandbox workspace-write` with network, `-C`, `/tmp` and each `--add-dir` writable, under a
+private scratch `CODEX_HOME` holding only a copy of `auth.json` (its nested `read` rounds inherit it;
+removed on exit), never the owner's codex home, and no approval, so nothing escalates past the sandbox. Name a git repo's `.git` as its own
 `--add-dir`: codex keeps it read-only otherwise. `read -C <empty dir> -p <brief> -o <out> -i
 <image>` runs one blind reader read-only with the image attached; its answer must be one line. Both
 send the brief as given and are never resumed. They are product roles a level pipeline launches, not

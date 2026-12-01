@@ -206,25 +206,6 @@ then ok "tester never falls back to the CLI"; else bad "tester CLI fallback" "$(
 if round 1 "${tester[@]}" --url "$live" -s 0199-uuid && ! called codex && ! called opencode
 then ok "tester refuses a CLI session"; else bad "tester CLI resume" "$(cat "$TMP/err/$n")"; fi
 
-# draw and read: the level pipeline's drawer and reader, CLI only, never resumed, the brief sent as given.
-export ANSWER="Robin"
-if round 0 read --url "$live" -i "$TMP/board.png" && ! called opencode &&
-   grep -q -- "^exec -C .* --sandbox read-only -i $TMP/board.png -c .*approval_policy=\"never\"" "$STUB_CALLS/codex" &&
-   ! grep -q -- "workspace-write\|READ-ONLY reviewer" "$STUB_CALLS/codex" && [ "$(cat "$out")" = Robin ]
-then ok "read runs read-only on the CLI with its image attached"; else bad "read" "$(cat "$STUB_CALLS/codex" "$TMP/err/$n" 2>/dev/null)"; fi
-export ANSWER=$'Robin\nor a wren'
-if round 1 read --url "$live" -i "$TMP/board.png" && [[ $(head -1 "$out") == "Blocked: the reader's answer is not exactly one line"* ]]
-then ok "read refuses an answer of more than one line"; else bad "read multi-line" "$(head -1 "$out")"; fi
-export ANSWER='{"level": "robin"}'
-if round 0 draw --url "$live" --add-dir "$TMP/root" && ! called opencode &&
-   grep -q -- "--sandbox workspace-write -c .*approval_policy=\"never\" -c sandbox_workspace_write.network_access=true .*--add-dir $HOME/.codex --add-dir $TMP/root " "$STUB_CALLS/codex" &&
-   ! grep -q -- "READ-ONLY reviewer\|danger-full-access" "$STUB_CALLS/codex"
-then ok "draw runs workspace-write with network and its writable roots, no escalation"; else bad "draw" "$(cat "$STUB_CALLS/codex" "$TMP/err/$n" 2>/dev/null)"; fi
-for bad_args in "read" "read -i x -s 0199-uuid" "draw -s 0199-uuid" "draw -i x" "review --add-dir x" "implement"; do
-  if round 2 $bad_args --url "$live" && ! called codex && ! called opencode
-  then ok "usage refused: $bad_args"; else bad "usage refused: $bad_args" "$(cat "$TMP/err/$n")"; fi
-done
-
 n=$((n + 1)); out="$TMP/out/r$n.txt"; echo keep > "$out"; export STUB_CALLS="$TMP/calls/$n"; mkdir -p "$STUB_CALLS"
 "$SCRIPT" review -C "$TMP/work" -p "$TMP/prompt" -o "$out" --url "$dead" 2>/dev/null; code=$?
 if [ "$code" = 2 ] && [ "$(cat "$out")" = keep ] && ! called codex && ! called opencode

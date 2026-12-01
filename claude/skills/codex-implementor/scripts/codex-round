@@ -19,7 +19,8 @@
 # to read (removed when the round ends), and refuses rather than run unguarded: never the CLI.
 # draw and read are the level pipeline's codex drawer and blind reader (level-batch "Models"), CLI
 # only, since OpenCode takes no image, and never resumed. Both send the brief as given, with no
-# preamble. draw runs `--sandbox workspace-write` with network, -C and each --add-dir writable; read
+# preamble. draw runs `--sandbox workspace-write` with network, -C, each --add-dir and a private
+# scratch CODEX_HOME (removed on exit) writable; read
 # runs `--sandbox read-only` with each -i attached and must end in exactly one line.
 # -o is taken verbatim and refused when it already holds a round. -u labels the failed-round
 # `BEES: results=<unit>:blocked:-` line. --repo is a sibling the round touches outside -C, checked
@@ -329,11 +330,19 @@ round_started
 cli_args=(-m "$cli_model" -c model_reasoning_effort="$effort" -c service_tier="$tier"
   --skip-git-repo-check --json --output-last-message "$outfile")
 # The drawer quotes a public page for the subject card and calls `codex-round read` for its readers,
-# so it needs network and a writable codex home. approval never for both: the sandbox is the only
-# boundary, since an approved escalation would run a command outside it.
+# so it needs network and a writable codex home: a private scratch home holding only the auth, so
+# the unattended drawer never writes the owner's codex config or sessions; its nested reads inherit
+# it. approval never for both: the sandbox is the only boundary, since an approved escalation would
+# run a command outside it.
 case "$job" in draw|read) cli_args+=(-c approval_policy='"never"') ;; esac
-[ "$job" != draw ] || cli_args+=(-c sandbox_workspace_write.network_access=true
-  -c 'web_search="live"' --add-dir "${CODEX_HOME:-$HOME/.codex}" ${add_dirs[@]+"${add_dirs[@]}"})
+if [ "$job" = draw ]; then
+  draw_home="$(mktemp -d /tmp/codex-draw-home.XXXXXX)" || die 1 "draw: cannot make a scratch codex home"
+  trap 'rm -rf "$draw_home"' EXIT
+  cp "${CODEX_HOME:-$HOME/.codex}/auth.json" "$draw_home/" || die 1 "draw: no codex auth.json to copy — run codex login"
+  export CODEX_HOME="$draw_home"
+  cli_args+=(-c sandbox_workspace_write.network_access=true -c 'web_search="live"' --add-dir "$draw_home"
+    ${add_dirs[@]+"${add_dirs[@]}"})
+fi
 # < /dev/null always: codex exec appends stdin as a block and hangs on an fd that never closes.
 if [ -n "$session" ]; then
   (cd "$workdir" && "$codex" exec --sandbox "$sandbox" resume "$session" "${cli_args[@]}" "$prompt" < /dev/null >> "$logfile" 2>&1)
