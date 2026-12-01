@@ -1,6 +1,7 @@
 {
   "env": {
-    "CLAUDE_CODE_PLUGIN_DIRS": "~/.claude/mods/bees-budget:~/.claude/mods/image-preview"
+    "CLAUDE_CODE_PLUGIN_DIRS": "~/.claude/mods/bees-budget:~/.claude/mods/image-preview",
+    "CLAUDE_CODE_FORCE_TERMINAL_IMAGES": "1"
   },
   "attribution": {
     "commit": "",
@@ -10,7 +11,8 @@
   "permissions": {
     "allow": [
       "Edit(~/.claude/skills/**)",
-      "Edit(~/.claude/agents/**)"
+      "Edit(~/.claude/agents/**)",
+      "Bash(osascript -e 'quit app \"Google Chrome\"')"
     ],
     "defaultMode": "auto"
   },
@@ -76,6 +78,9 @@
     },
     "claude-fable-5-2": {
       "effortLevel": "medium"
+    },
+    "claude-haiku-5-5": {
+      "effortLevel": "low"
     }
   },
   "autoCompactWindow": 600000,
