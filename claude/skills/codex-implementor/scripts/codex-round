@@ -26,9 +26,9 @@
 # find (the level pipeline's codex finder) and phase (a pipeline phase run by codex) run a standalone
 # `opencode run --auto`: no server, no preflight, no CLI fallback, never resumed. find alone gets the
 # Playwright MCP, from <out-file>.opencode.json written from templates/opencode-finder.jsonc, with any
-# Playwright entry dropped from an inherited OPENCODE_CONFIG_CONTENT; a Playwright MCP that fails to
-# start, drops or has no extension ends the round at once `Blocked: bridge_unavailable: <detail>`
-# (opencode-round). Every other job runs with OPENCODE_CONFIG unset, so a finder's config never
+# Playwright entry dropped from an inherited OPENCODE_CONFIG_CONTENT, behind scripts/playwright-gate,
+# which forwards no browser call once one has failed; a Playwright MCP that fails to start, drops or
+# has no extension ends the round at once `Blocked: bridge_unavailable: <detail>` (opencode-round). Every other job runs with OPENCODE_CONFIG unset, so a finder's config never
 # reaches a round started inside it. phase also disables, through OPENCODE_CONFIG_CONTENT, every
 # Playwright MCP that `opencode debug config` resolves in -C from the user, project and inline config,
 # and fails `Blocked: cannot resolve phase MCP configuration` when it cannot. review and tester refuse
@@ -310,9 +310,14 @@ round_failed() { # round_failed <reason>: the out-file says why, then the .usage
   write_blocked "$outfile" "$1 (log: ${logfile})" ${units[@]+"${units[@]}"}; : > "$usagefile"
   die 1 "$1 (log: ${logfile})"
 }
+jsonc_to_json() { # OpenCode reads every config layer as JSONC: drop comments and trailing commas outside strings
+  python3 -c 'import re, sys
+strip = lambda pattern, s: re.sub(r"\"(?:\\.|[^\"\\])*\"|" + pattern, lambda m: m[0] if m[0][0] == "\"" else "", s)
+print(strip(r",(?=\s*[]}])", strip(r"//[^\n]*|/\*[\s\S]*?\*/", sys.stdin.read())))'
+}
 inline_config() { # inline_config <jq-filter> [jq-args]…: OPENCODE_CONFIG_CONTENT with <jq-filter> applied, the caller's settings kept
   local inline="${OPENCODE_CONFIG_CONTENT:-}"; [ -n "$inline" ] || inline='{}'
-  jq -c "$@" <<<"$inline"
+  jsonc_to_json <<<"$inline" | jq -c "$@"
 }
 server_has_playwright() {
   local d
@@ -330,8 +335,8 @@ if [ "$channel" = standalone ]; then
   logs=()
   if [ "$job" = find ]; then
     export OPENCODE_CONFIG="${outfile}.opencode.json"
-    jq --arg title "$title" --arg dir "$workdir" \
-      'walk(if type == "string" then gsub("@TITLE@"; $title) | gsub("@WORKDIR@"; $dir) else . end)' \
+    jq --arg title "$title" --arg dir "$workdir" --arg gate "$here/playwright-gate" --arg notify "${outfile}.bridge" \
+      'walk(if type == "string" then gsub("@TITLE@"; $title) | gsub("@WORKDIR@"; $dir) | gsub("@GATE@"; $gate) | gsub("@NOTIFY@"; $notify) else . end)' \
       "$here/../templates/opencode-finder.jsonc" > "$OPENCODE_CONFIG" || round_failed "Blocked: cannot write $OPENCODE_CONFIG"
     OPENCODE_CONFIG_CONTENT="$(inline_config '.mcp |= ((. // {}) | with_entries(select(.key | test("playwright"; "i") | not)))')" ||
       round_failed "Blocked: cannot read OPENCODE_CONFIG_CONTENT"

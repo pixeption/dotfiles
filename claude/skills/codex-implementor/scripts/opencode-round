@@ -6,12 +6,12 @@
 #   opencode-round -C <dir> --role find|phase -o <out-file> [-u <unit>]... -- <standalone opencode run …>
 #
 # A standalone run (no --url) has no server to ask: only the start timeout below watches it, and its
-# final parts come from `opencode export`. For find (run with --print-logs), the log is scanned every
-# second for the Playwright MCP going down: its startup refusal (`server unavailable` key=playwright,
-# which OpenCode only logs) or a playwright_* tool whose error, or `### Error` output, is an MCP
-# transport loss or Playwright's extension not connecting. The first one ends the run and its process
-# tree at once and fails the round as `Blocked: bridge_unavailable: <detail>`, whatever the answer
-# and even with no session; the same scan runs once more after the run exits.
+# final parts come from `opencode export`. For find (run with --print-logs), the Playwright MCP going
+# down is watched every second: its startup refusal (`server unavailable` key=playwright, which
+# OpenCode only logs) and, as it happens, the detail playwright-gate streams into the FIFO
+# <out-file>.bridge when it latches on a lost bridge. The first one writes the out-file
+# `Blocked: bridge_unavailable: <detail>`, then stops the run and its process tree, whatever the
+# answer and even with no session; both are checked once more after the run exits.
 #
 # While an attached run lives, a pending permission ask for its session in -C (both spellings; /permission
 # is scoped per directory) is rejected and the run stopped — with the fence loaded, nobody headless
@@ -89,24 +89,24 @@ stalled() {
   still=$((still + poll)); [ "$still" -ge $((stall_min * 60)) ]
 }
 
-bridge_failure() { # the first sign in the log that find's Playwright MCP is down, as its detail
-  grep -i playwright "$logfile" 2>/dev/null | jq -rR '
-    def lost: test("MCP error -32000|Connection closed|Playwright extension did not connect|Extension (dis|not )connected");
-    if test("message=\"server unavailable\" key=playwright( |$)") then "playwright MCP failed to start"
-    else fromjson? | select(.type == "tool_use" and (.part.tool // "" | startswith("playwright_"))) | .part as $p |
-      [($p.state.error | strings), ($p.state.output | strings | select(startswith("### Error")))] | map(select(lost)) |
-      .[0] // empty | "\($p.tool): \(gsub("\\s+"; " "))" end' 2>/dev/null | head -1
+if [ "$role" = find ]; then
+  rm -f "${outfile}.bridge"; mkfifo "${outfile}.bridge" && exec 9<>"${outfile}.bridge" || { echo "opencode-round: cannot open ${outfile}.bridge" >&2; exit 1; }
+fi
+bridge_down() { # bridge_down <wait-sec>: find's Playwright MCP is down, its detail in $lost; otherwise waits <wait-sec>
+  [ "$role" = find ] || { sleep "$1"; return 1; }
+  IFS= read -r -t "$1" -u 9 lost && return 0
+  grep -q 'message="server unavailable" key=playwright\( \|$\)' "$logfile" 2>/dev/null && lost="playwright MCP failed to start"
 }
-bridge_down() { [ "$role" = find ] && lost="$(bridge_failure)" && [ -n "$lost" ]; }
 
 "$@" < /dev/null >> "$logfile" 2>&1 &
 runpid=$!
 blocked=""; unsafe=""
 tick=0
 while kill -0 "$runpid" 2>/dev/null; do
-  sleep 1; tick=$((tick + 1))
-  if bridge_down; then
-    blocked="Blocked: bridge_unavailable: ${lost}"; kill_tree "$runpid"; break
+  tick=$((tick + 1))
+  if bridge_down 1; then
+    blocked="Blocked: bridge_unavailable: ${lost}"
+    write_blocked "$outfile" "$blocked (log: ${logfile})" ${units[@]+"${units[@]}"}; kill_tree "$runpid"; break
   fi
   [ $((tick % poll)) = 0 ] || continue
   sid="$(session_id)"
@@ -169,7 +169,8 @@ final_message_is_latest() {
 }
 final_finished() { [ -n "$final_msg" ] && final_message_is_latest && final_step_stopped "$final_msg"; }
 unavailable=""
-[ -z "$blocked" ] && bridge_down && blocked="Blocked: bridge_unavailable: ${lost}"
+[ -z "$blocked" ] && bridge_down 0.1 && blocked="Blocked: bridge_unavailable: ${lost}"
+[ "$role" != find ] || rm -f "${outfile}.bridge"
 [ -z "$blocked" ] && [ -n "$apierr" ] && is_usage_limit "$apierr" && unavailable=1 && blocked="Blocked: codex unavailable: opencode ${apierr}"
 [ -z "$blocked" ] && [ -n "$apierr" ] && blocked="Blocked: opencode ${apierr}"
 [ -z "$blocked" ] && [ "$status" != 0 ] && blocked="Blocked: opencode run exited ${status}"

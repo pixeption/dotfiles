@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+# A stdio gate between OpenCode and find's Playwright MCP, so no browser call goes out once the
+# bridge is down.
+#
+#   playwright-gate <notify-path> -- <playwright mcp command>…
+#
+# tools/call requests reach the server one at a time. The first answer that is an MCP transport loss
+# or Playwright's extension not connecting latches the gate: its detail line goes to <notify-path>
+# (opencode-round's FIFO) before the answer goes back, and every queued or later call is refused
+# without being forwarded. The server exiting after it answered anything latches it too; exiting
+# before that ends the gate with the server's status, so OpenCode reports the MCP failed to start.
+import json, os, queue, re, subprocess, sys, threading
+
+LOST = re.compile(r"MCP error -32000|Connection closed|Playwright extension did not connect|Extension (dis|not )connected")
+notify_path, server = sys.argv[1], subprocess.Popen(sys.argv[3:], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+lock, out_lock, calls, answers = threading.Lock(), threading.Lock(), queue.Queue(), queue.Queue()
+state = {"latched": "", "pending": None, "spoke": False, "gone": False}
+
+
+def send(line):
+    with out_lock:
+        sys.stdout.write(line if line.endswith("\n") else line + "\n"); sys.stdout.flush()
+
+
+def to_server(line):
+    try:
+        server.stdin.write(line.encode()); server.stdin.flush(); return True
+    except (BrokenPipeError, ValueError):
+        return False
+
+
+def latch(detail):
+    with lock:
+        if state["latched"]: return
+        state["latched"] = detail
+    try:
+        fd = os.open(notify_path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NONBLOCK)
+        os.write(fd, (detail + "\n").encode()); os.close(fd)
+    except OSError:
+        pass
+
+
+def lost_detail(call, answer):
+    if "error" in answer:
+        texts = ["MCP error %s: %s" % (answer["error"].get("code"), answer["error"].get("message", ""))]
+    else:
+        result = answer.get("result") or {}
+        texts = [c.get("text", "") for c in result.get("content") or [] if c.get("type") == "text"]
+        texts = [t for t in texts if result.get("isError") or t.startswith("### Error")]
+    hit = next((t for t in texts if LOST.search(t)), None)
+    return hit and "playwright_%s: %s" % (call.get("params", {}).get("name", "?"), " ".join(hit.split()))
+
+
+def refusal(call):
+    text = "### Error\nbridge_unavailable: %s; the finder is stopping." % state["latched"]
+    return json.dumps({"jsonrpc": "2.0", "id": call["id"], "result": {"content": [{"type": "text", "text": text}], "isError": True}})
+
+
+def run_calls():
+    while (call := calls.get()) is not None:
+        if state["latched"]:
+            send(refusal(call)); continue
+        with lock:
+            sent = not state["gone"]
+            if sent:
+                state["pending"] = call["id"]; sent = to_server(json.dumps(call) + "\n")
+                if not sent: state["pending"] = None
+        answer = answers.get() if sent else None
+        if answer is None:
+            answer = {"jsonrpc": "2.0", "id": call["id"], "error": {"code": -32000, "message": "Connection closed"}}
+        detail = lost_detail(call, answer)
+        if detail: latch(detail)
+        send(json.dumps(answer))
+
+
+def read_server():
+    for raw in server.stdout:
+        line = raw.decode()
+        try: message = json.loads(line)
+        except ValueError: message = {}
+        with lock:
+            state["spoke"] = True
+            mine = "method" not in message and message.get("id") is not None and message.get("id") == state["pending"]
+            if mine: state["pending"] = None
+        if mine: answers.put(message)
+        else: send(line)
+    with lock:
+        state["gone"], cut = True, state["pending"] is not None
+        if cut: state["pending"] = None; answers.put(None)
+    if not state["spoke"]: os._exit(server.wait() or 1)
+    if not cut: latch("playwright MCP exited (status %s)" % server.wait())
+
+
+threading.Thread(target=run_calls, daemon=True).start()
+threading.Thread(target=read_server, daemon=True).start()
+for line in sys.stdin:
+    try: message = json.loads(line)
+    except ValueError: message = {}
+    if message.get("method") == "tools/call" and "id" in message: calls.put(message)
+    else: to_server(line)
+calls.put(None)
+try: server.stdin.close()
+except OSError: pass
+server.wait()

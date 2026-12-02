@@ -49,7 +49,8 @@ Wikipedia and Wikimedia origins blocked; `PLAYWRIGHT_MCP_EXTENSION_TOKEN` passes
 Every other job runs with `OPENCODE_CONFIG` unset, so a round started inside a finder never inherits
 the Bridge; `phase` also disables any Playwright MCP the user or project config adds, and `review`
 and `tester` refuse a server that exposes Playwright. A Bridge that fails to start, drops or has no
-extension connected ends `find` at once as `Blocked: bridge_unavailable: <detail>`: retry it once the
+extension connected ends `find` at once as `Blocked: bridge_unavailable: <detail>`, and
+`scripts/playwright-gate` forwards no browser call after the first failed one: retry it once the
 Bridge is back, never on another browser.
 
 ## Models and effort

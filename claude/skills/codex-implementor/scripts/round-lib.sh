@@ -55,4 +55,4 @@ terminate() { # TERM, then KILL after 5 s
   for _ in $(seq 50); do alive "$1" || return 0; sleep 0.1; done
   kill -KILL "$1" 2>/dev/null; sleep 0.2
 }
-kill_tree() { local p; for p in $(descendants "$1") "$1"; do terminate "$p"; done; }
+kill_tree() { local p kids; kids="$(descendants "$1")"; for p in "$1" $kids; do terminate "$p"; done; }

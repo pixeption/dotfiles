@@ -5,7 +5,7 @@
       "type": "local",
       "enabled": true,
       "command": [
-        "npx", "-y", "@playwright/mcp@0.0.86", "--extension", "--profile-dir-name", "Default",
+        "@GATE@", "@NOTIFY@", "--", "npx", "-y", "@playwright/mcp@0.0.86", "--extension", "--profile-dir-name", "Default",
         "--session-name", "@TITLE@", "--output-dir", "@WORKDIR@",
         "--blocked-origins", "https://wikipedia.org;https://www.wikipedia.org;https://en.wikipedia.org;https://en.m.wikipedia.org;https://wikimedia.org;https://www.wikimedia.org;https://commons.wikimedia.org;https://commons.m.wikimedia.org;https://upload.wikimedia.org"
       ]

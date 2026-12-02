@@ -61,9 +61,10 @@ STUB
 cat > "$TMP/srv/model.py" <<'STUB'
 # A scripted OpenAI-compatible model: runs the prompt's `RUN: <cmd> :END` once with bash, calls
 # playwright_browser_tabs once when it is advertised, then answers "Done." and APPROVE; after a
-# failed browser call it hangs instead, as a finder that keeps going would.
+# failed browser call it calls it once more at once, then hangs, as a finder that keeps going would.
 import json, os, re, time, http.server
-def called(msgs, name): return any(c["function"]["name"] == name for m in msgs for c in m.get("tool_calls") or [])
+def calls(msgs, name): return sum(c["function"]["name"] == name for m in msgs for c in m.get("tool_calls") or [])
+def called(msgs, name): return calls(msgs, name) > 0
 def text(c): return c if isinstance(c, str) else "".join(p.get("text", "") for p in c or [])
 class H(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
@@ -72,11 +73,12 @@ class H(http.server.BaseHTTPRequestHandler):
         prompt = "\n".join(text(m.get("content")) for m in msgs if m["role"] == "user")
         open(os.environ["MODEL_LOG"], "a").write(json.dumps({"prompt": prompt, "tools": tools}) + "\n")
         run = re.search(r"RUN: (.*?) :END", prompt)
-        call = lambda name, args: {"tool_calls": [{"index": 0, "id": name, "type": "function", "function": {"name": name, "arguments": json.dumps(args)}}]}
+        failed = msgs[-1]["role"] == "tool" and "error" in text(msgs[-1].get("content")).lower()
+        call = lambda name, args: {"tool_calls": [{"index": 0, "id": f"{name}-{len(msgs)}", "type": "function", "function": {"name": name, "arguments": json.dumps(args)}}]}
         if run and "bash" in tools and not called(msgs, "bash"): delta = call("bash", {"command": run.group(1), "description": "nested round"})
-        elif "playwright_browser_tabs" in tools and not called(msgs, "playwright_browser_tabs"): delta = call("playwright_browser_tabs", {})
+        elif "playwright_browser_tabs" in tools and calls(msgs, "playwright_browser_tabs") < (2 if failed else 1): delta = call("playwright_browser_tabs", {})
         else: delta = {"content": "Done.\n\nAPPROVE"}
-        if msgs[-1]["role"] == "tool" and "error" in text(msgs[-1].get("content")).lower(): time.sleep(60)
+        if failed and "content" in delta: time.sleep(60)
         self.send_response(200); self.send_header("content-type", "text/event-stream"); self.end_headers()
         for c in [{"delta": {"role": "assistant", **delta}}, {"delta": {}, "finish_reason": "tool_calls" if "tool_calls" in delta else "stop"}]:
             chunk = {"id": "x", "object": "chat.completion.chunk", "model": "m", "choices": [{"index": 0, **c}],
@@ -303,7 +305,8 @@ for c in "find -m scripted/m||run call,run start" "phase -m scripted/m|nested|ch
          "draw||" "read -i $TMP/prompt||"; do
   IFS='|' read -r args setup want <<<"$c"
   [ "$setup" != project ] || echo "$project" > "$TMP/work/opencode.json"
-  if PROMPT="$( [ "$setup" = nested ] && echo "$TMP/nested")" round 0 $args && [ "$(fixture)" = "$want" ]
+  inline="$( [ "$setup" = nested ] && printf '{ // the caller settings\n  "username": "a // b, }",\n}')"
+  if OPENCODE_CONFIG_CONTENT="$inline" PROMPT="$( [ "$setup" = nested ] && echo "$TMP/nested")" round 0 $args && [ "$(fixture)" = "$want" ]
   then ok "playwright for $args ${setup}: ${want:-never started}"; else bad "playwright for $args $setup" "$(fixture); $(tail -2 "$TMP/err/$n")"; fi
   rm -f "$TMP/work/opencode.json"
 done
@@ -320,7 +323,9 @@ for c in "fail|playwright MCP failed to start" "die|playwright_browser_tabs: MCP
   IFS='|' read -r mode want <<<"$c"
   start=$SECONDS
   if MCP_FIXTURE=$mode round 1 find -m scripted/m && [ -e "$out.usage" ] && [[ $(head -1 "$out") == "Blocked: bridge_unavailable: $want (log:"* ]] &&
-     [ "$(tail -n 1 "$out")" = "BEES: results=U-1:blocked:-" ] && [ $((SECONDS - start)) -lt 30 ] && ! pgrep -f "opencode run --print-logs|$TMP/bin/npx" > /dev/null
+     [ "$(tail -n 1 "$out")" = "BEES: results=U-1:blocked:-" ] && [ $((SECONDS - start)) -lt 30 ] &&
+     ! pgrep -f "opencode run --print-logs .*--dir $(cd "$TMP/work" && pwd -P) |$TMP/bin/npx" > /dev/null &&
+     { [ "$mode" != noext ] || [ "$(grep -c 'run call' "$STUB_CALLS/fixture")" = 1 ]; }
   then ok "find whose Playwright MCP $mode is bridge_unavailable"; else bad "find with the bridge $mode" "$(head -1 "$out" 2>/dev/null; cat "$TMP/err/$n")"; fi
 done
 kill -KILL $serves 2>/dev/null; for e in "$HOME/.config/opencode/opencode.json" "$TMP/real"; do rm -rf "$e"; done
