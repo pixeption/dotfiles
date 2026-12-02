@@ -46,10 +46,11 @@ pipeline phase, each as a standalone `opencode run --auto` that never touches th
 is never resumed; `stop` ends it by its `.pid`. Only `find` gets the Playwright MCP Bridge, through
 `<out>.opencode.json` from `templates/opencode-finder.jsonc` (owner's Chrome Default profile,
 Wikipedia and Wikimedia origins blocked; `PLAYWRIGHT_MCP_EXTENSION_TOKEN` passes through when set),
-checked connected before the prompt. Every other job runs with `OPENCODE_CONFIG` unset, so a round
-started inside a finder never inherits the Bridge, and `review` and `tester` refuse a server that
-exposes Playwright. A Bridge that fails to start or drops ends `find` as
-`Blocked: bridge_unavailable: <detail>`: retry it once the Bridge is back, never on another browser.
+Every other job runs with `OPENCODE_CONFIG` unset, so a round started inside a finder never inherits
+the Bridge; `phase` also disables any Playwright MCP the user or project config adds, and `review`
+and `tester` refuse a server that exposes Playwright. A Bridge that fails to start, drops or has no
+extension connected ends `find` at once as `Blocked: bridge_unavailable: <detail>`: retry it once the
+Bridge is back, never on another browser.
 
 ## Models and effort
 

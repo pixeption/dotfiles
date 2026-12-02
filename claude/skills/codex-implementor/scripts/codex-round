@@ -25,11 +25,14 @@
 # runs `--sandbox read-only` with each -i attached and must end in exactly one line.
 # find (the level pipeline's codex finder) and phase (a pipeline phase run by codex) run a standalone
 # `opencode run --auto`: no server, no preflight, no CLI fallback, never resumed. find alone gets the
-# Playwright MCP, from <out-file>.opencode.json written from templates/opencode-finder.jsonc, and
-# checks it connects before the prompt; a Playwright MCP that fails to start or drops ends the round
-# `Blocked: bridge_unavailable: <detail>`. Every other job runs with OPENCODE_CONFIG unset, so a
-# finder's config never reaches a round started inside it, and review and tester refuse a server
-# whose config or MCP status names playwright.
+# Playwright MCP, from <out-file>.opencode.json written from templates/opencode-finder.jsonc, with any
+# Playwright entry dropped from an inherited OPENCODE_CONFIG_CONTENT; a Playwright MCP that fails to
+# start, drops or has no extension ends the round at once `Blocked: bridge_unavailable: <detail>`
+# (opencode-round). Every other job runs with OPENCODE_CONFIG unset, so a finder's config never
+# reaches a round started inside it. phase also disables, through OPENCODE_CONFIG_CONTENT, every
+# Playwright MCP that `opencode debug config` resolves in -C from the user, project and inline config,
+# and fails `Blocked: cannot resolve phase MCP configuration` when it cannot. review and tester refuse
+# a server whose config or MCP status names playwright.
 # -o is taken verbatim and refused when it already holds a round. -u labels the failed-round
 # `BEES: results=<unit>:blocked:-` line. --repo is a sibling the round touches outside -C, checked
 # against the server's fence. -e is OpenCode's --variant and the CLI's model_reasoning_effort.
@@ -74,19 +77,6 @@ die() { say "$2"; exit "$1"; }
 session_idle() { # session_idle <url> <directory> <session> <timeout-s>
   curl -sfG -m "$4" "$1/session/status" --data-urlencode "directory=$2" 2>/dev/null |
     jq -e --arg s "$3" 'type == "object" and (.[$s].type // "idle") == "idle"' >/dev/null 2>&1
-}
-descendants() { # descendants <pid>: every descendant process, deepest first
-  ps -A -o pid= -o ppid= | awk -v root="$1" '
-    { parent[NR] = $2; pid[NR] = $1 }
-    END { n = 1; tree[1] = root
-          for (i = 1; i <= n; i++) for (j = 1; j <= NR; j++) if (parent[j] == tree[i]) tree[++n] = pid[j]
-          for (i = n; i > 1; i--) print tree[i] }'
-}
-alive() { local stat; stat="$(ps -o stat= -p "$1" 2>/dev/null)" && [[ $stat != Z* ]]; }
-terminate() { # TERM, then KILL after 5 s
-  kill -TERM "$1" 2>/dev/null
-  for _ in $(seq 50); do alive "$1" || return 0; sleep 0.1; done
-  kill -KILL "$1" 2>/dev/null; sleep 0.2
 }
 stop_round() {
   local out=$1 root sid url cwd p tree=() left=()
@@ -320,13 +310,9 @@ round_failed() { # round_failed <reason>: the out-file says why, then the .usage
   write_blocked "$outfile" "$1 (log: ${logfile})" ${units[@]+"${units[@]}"}; : > "$usagefile"
   die 1 "$1 (log: ${logfile})"
 }
-finder_bridge_down() { # prints why find's Playwright MCP is not connected; fails when it is
-  local list detail
-  list="$(cd "$workdir" && opencode mcp list 2>&1 | sed $'s/\e\\[[0-9;]*m//g')"
-  printf '%s\n' "$list" >> "$logfile"
-  grep -q '✓ playwright connected' <<<"$list" && return 1
-  detail="$(grep -A1 -E '[✓✗] playwright ' <<<"$list" | sed -E 's/^(│|●|[[:space:]])*//' | paste -sd ' ' -)"
-  echo "${detail:-opencode mcp list does not list playwright}"
+inline_config() { # inline_config <jq-filter> [jq-args]…: OPENCODE_CONFIG_CONTENT with <jq-filter> applied, the caller's settings kept
+  local inline="${OPENCODE_CONFIG_CONTENT:-}"; [ -n "$inline" ] || inline='{}'
+  jq -c "$@" <<<"$inline"
 }
 server_has_playwright() {
   local d
@@ -341,15 +327,24 @@ server_has_playwright() {
 
 if [ "$channel" = standalone ]; then
   round_started
+  logs=()
   if [ "$job" = find ]; then
     export OPENCODE_CONFIG="${outfile}.opencode.json"
     jq --arg title "$title" --arg dir "$workdir" \
       'walk(if type == "string" then gsub("@TITLE@"; $title) | gsub("@WORKDIR@"; $dir) else . end)' \
       "$here/../templates/opencode-finder.jsonc" > "$OPENCODE_CONFIG" || round_failed "Blocked: cannot write $OPENCODE_CONFIG"
-    if down="$(finder_bridge_down)"; then round_failed "Blocked: bridge_unavailable: $down"; fi
+    OPENCODE_CONFIG_CONTENT="$(inline_config '.mcp |= ((. // {}) | with_entries(select(.key | test("playwright"; "i") | not)))')" ||
+      round_failed "Blocked: cannot read OPENCODE_CONFIG_CONTENT"
+    logs=(--print-logs --log-level WARN)
+  else
+    mcp="$(cd "$workdir" && opencode debug config 2>/dev/null | jq -ce '.mcp // {}')" &&
+      OPENCODE_CONFIG_CONTENT="$(inline_config --argjson mcp "$mcp" \
+        '.mcp += ($mcp | with_entries(select(tostring | test("playwright"; "i")) | .value = {enabled: false}))')" ||
+      round_failed "Blocked: cannot resolve phase MCP configuration"
   fi
+  export OPENCODE_CONFIG_CONTENT
   "$here/opencode-round" -C "$workdir" --role "$job" -o "$outfile" ${unit_args[@]+"${unit_args[@]}"} -- \
-    opencode run --dir "$workdir" --auto -m "$run_model" --variant "$effort" --title "$title" --format json "$prompt"
+    opencode run ${logs[@]+"${logs[@]}"} --dir "$workdir" --auto -m "$run_model" --variant "$effort" --title "$title" --format json "$prompt"
   rc=$?
   say "$job via standalone OpenCode $( [ "$rc" = 0 ] && echo done || echo FAILED ) -> $outfile; session $(cat "${outfile}.session" 2>/dev/null || echo unknown); usage $usagefile"
   exit $(( rc == 0 || rc == 3 ? rc : 1 ))
