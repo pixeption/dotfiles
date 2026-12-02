@@ -1,10 +1,15 @@
 #!/usr/bin/env bash
-# Run one `opencode run --attach` round for codex-round, watch it, and finish its files, so both
+# Run one `opencode run` round for codex-round, watch it, and finish its files, so both
 # channels fail a round the same way.
 #
-#   opencode-round --url <url> -C <dir> --role review|tester -o <out-file> [-u <unit>]... -- <opencode run …>
+#   opencode-round --url <url> -C <dir> --role review|tester -o <out-file> [-u <unit>]... -- <opencode run --attach …>
+#   opencode-round -C <dir> --role find|phase -o <out-file> [-u <unit>]... -- <standalone opencode run …>
 #
-# While the run lives, a pending permission ask for its session in -C (both spellings; /permission
+# A standalone run (no --url) has no server to ask: only the start timeout below watches it, and its
+# final parts come from `opencode export`. For find, a playwright_* tool failing with an MCP transport
+# error fails the round as `Blocked: bridge_unavailable: <tool>: <error>`, whatever the answer.
+#
+# While an attached run lives, a pending permission ask for its session in -C (both spellings; /permission
 # is scoped per directory) is rejected and the run stopped — with the fence loaded, nobody headless
 # can answer it; a /permission query or a reject that fails stops the run and aborts its session
 # (or the Blocked line says it is still pending and must not be resumed). A busy session whose model
@@ -42,8 +47,8 @@ while [ $# -gt 0 ]; do
     *) echo "opencode-round: unknown arg '$1'" >&2; exit 2 ;;
   esac
 done
-[ -n "$url" ] && [ -d "$workdir" ] && [ -n "$outfile" ] && [ $# -gt 0 ] &&
-  { [ "$role" = review ] || [ "$role" = tester ]; } || { echo "opencode-round: usage: see the header" >&2; exit 2; }
+[ -d "$workdir" ] && [ -n "$outfile" ] && [ $# -gt 0 ] &&
+  case "$role" in review|tester) [ -n "$url" ] ;; find|phase) [ -z "$url" ] ;; *) false ;; esac || { echo "opencode-round: usage: see the header" >&2; exit 2; }
 
 here="$(dirname "$0")"
 . "$here/round-lib.sh"
@@ -92,6 +97,7 @@ while kill -0 "$runpid" 2>/dev/null; do
     blocked="Blocked: the run never started — no session after ${start_sec} s; the server is likely wedged (opencode-preflight restarts it once no round is attached)."
     kill "$runpid" 2>/dev/null; break
   fi
+  [ -n "$url" ] || continue
   if ! ask="$(pending_ask "$sid")"; then
     unsafe="Could not read /permission for session ${sid}"
   elif [ -n "$ask" ]; then
@@ -114,11 +120,15 @@ done
 wait "$runpid"; status=$?
 
 sid="$(session_id)"
+last_message() {
+  if [ -n "$url" ]; then curl -sfG -m 10 "${url}/session/${sid}/message" --data-urlencode "directory=${dirs[0]}" --data-urlencode limit=1
+  else opencode export "$sid"; fi 2>/dev/null
+}
 recover_final_parts() {
   local seen
   seen="$(jq -cnR '[inputs | fromjson? | .part.id // empty]' "$logfile")"
-  curl -sfG -m 10 "${url}/session/${sid}/message" --data-urlencode "directory=${dirs[0]}" --data-urlencode limit=1 2>/dev/null |
-    jq -c --arg s "$sid" --argjson seen "$seen" '.[] | select(.info.role == "assistant") | .parts[] |
+  last_message |
+    jq -c --arg s "$sid" --argjson seen "$seen" '(.messages? // .) | last | select(.info.role == "assistant") | .parts[] |
       select((.type == "text" and .time.end != null) or .type == "step-finish") | select(.id | IN($seen[]) | not) |
       {type: (if .type == "text" then "text" else "step_finish" end), sessionID: $s, source: "server", part: .}' 2>/dev/null
 }
@@ -140,7 +150,12 @@ final_message_is_latest() {
   ' "$logfile" >/dev/null 2>&1
 }
 final_finished() { [ -n "$final_msg" ] && final_message_is_latest && final_step_stopped "$final_msg"; }
+bridge_lost() {
+  jq -rR 'fromjson? | select(.type == "tool_use" and (.part.tool // "" | startswith("playwright_")) and .part.state.status == "error"
+    and (.part.state.error // "" | test("MCP error -32000|Connection closed"))) | "\(.part.tool): \(.part.state.error)"' "$logfile" 2>/dev/null | head -1
+}
 unavailable=""
+[ -z "$blocked" ] && [ "$role" = find ] && lost="$(bridge_lost)" && [ -n "$lost" ] && blocked="Blocked: bridge_unavailable: ${lost}"
 [ -z "$blocked" ] && [ -n "$apierr" ] && is_usage_limit "$apierr" && unavailable=1 && blocked="Blocked: codex unavailable: opencode ${apierr}"
 [ -z "$blocked" ] && [ -n "$apierr" ] && blocked="Blocked: opencode ${apierr}"
 [ -z "$blocked" ] && [ "$status" != 0 ] && blocked="Blocked: opencode run exited ${status}"

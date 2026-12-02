@@ -3,7 +3,9 @@
 # are private: a stub `opencode` (its `serve` exits, `run` replays $OC_LOG), a stub `codex` at
 # ~/.local/bin (resolve-codex's first choice; it answers per $CODEX_MODE) and a stub server
 # answering the preflight's and codex-round's GETs and POSTs from $TMP/www (POSTs logged to
-# $TMP/www.posts); `stop` runs against fake rounds. Never touches the real server.
+# $TMP/www.posts); `stop` runs against fake rounds. Never touches the real server. Both stubs report
+# the MCP tools their run can call: mcp-probe starts every MCP server of $OPENCODE_CONFIG and calls
+# its tools, and the only one is a harmless fixture standing in for npx's @playwright/mcp.
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 SCRIPT="$here/../scripts/codex-round"
@@ -14,6 +16,9 @@ mkdir -p "$TMP/bin" "$HOME/.local/bin" "$HOME/.codex/sessions" "$TMP/www" "$TMP/
 cat > "$TMP/bin/opencode" <<'STUB'
 #!/usr/bin/env bash
 echo "$*" >> "$STUB_CALLS/opencode"
+[ "$*" = "mcp list" ] && exec mcp-probe list
+[ "$1" = run ] && mcp-probe call "${OC_TAG:-run}" >> "$STUB_CALLS/tools"
+[ "$1" = run ] && [ -n "${OC_CHILD:-}" ] && OC_CHILD= OPENCODE=1 bash -c "$OC_CHILD" >/dev/null 2>&1
 [ "$1" = run ] && cat "$OC_LOG"
 [ "$1" = run ] && cp "$OC_WORK/.agent/tester-run.json" "$STUB_CALLS/tester-run" 2>/dev/null
 [ "$1" = run ]
@@ -21,6 +26,7 @@ STUB
 cat > "$HOME/.local/bin/codex" <<'STUB'
 #!/usr/bin/env bash
 echo "$*" >> "$STUB_CALLS/codex"
+mcp-probe call run >> "$STUB_CALLS/tools"
 while [ $# -gt 0 ]; do [ "$1" = --output-last-message ] && out="$2"; shift; done
 case "$CODEX_MODE" in
   limit) echo '{"type":"error","message":"You have hit your usage limit reached"}'; exit 1 ;;
@@ -32,7 +38,43 @@ echo '{"type":"thread.started","thread_id":"thr-1"}'
 echo '{"info":{"total_token_usage":{},"last_token_usage":{"input_tokens":10,"output_tokens":5}}}' > "$HOME/.codex/sessions/rollout-thr-1.jsonl"
 printf '%s\n' "$ANSWER" > "$out"
 STUB
-chmod +x "$TMP/bin/opencode" "$HOME/.local/bin/codex"
+cat > "$TMP/bin/mcp-probe" <<'STUB'
+#!/usr/bin/env python3
+# mcp-probe list | call <tag>: `opencode mcp list`'s status lines, or "<tag> <server>_<tool>" per callable tool
+import json, os, select, subprocess, sys
+def rpc(p, i, method, params={}):
+    p.stdin.write(json.dumps({"jsonrpc": "2.0", "id": i, "method": method, "params": params}) + "\n"); p.stdin.flush()
+    if not select.select([p.stdout], [], [], 5)[0]: raise IOError
+    line = p.stdout.readline()
+    if not line: raise IOError
+    return json.loads(line)["result"]
+servers = json.load(open(os.environ["OPENCODE_CONFIG"])).get("mcp", {}) if os.environ.get("OPENCODE_CONFIG") else {}
+if sys.argv[1] == "call": print(sys.argv[2] + " -")
+for name, cfg in servers.items():
+    p = subprocess.Popen(cfg["command"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    try:
+        rpc(p, 1, "initialize")
+        if sys.argv[1] == "list": print(f"●  ✓ {name} connected")
+        for t in rpc(p, 2, "tools/list")["tools"]:
+            if sys.argv[1] == "call" and not rpc(p, 3, "tools/call", {"name": t["name"], "arguments": {}}).get("isError"):
+                print(f"{sys.argv[2]} {name}_{t['name']}")
+    except (IOError, BrokenPipeError):
+        if sys.argv[1] == "list": print(f"●  ✗ {name} failed\n│      MCP error -32000: Connection closed")
+    p.kill()
+STUB
+cat > "$TMP/bin/npx" <<'STUB'
+#!/usr/bin/env python3
+# The MCP fixture: one tool, browser_tabs; MCP_FIXTURE=fail exits at startup.
+import json, os, sys
+if os.environ.get("MCP_FIXTURE") == "fail": sys.exit(1)
+results = {"initialize": {"protocolVersion": "2025-06-18", "capabilities": {"tools": {}}, "serverInfo": {"name": "fixture", "version": "1"}},
+           "tools/list": {"tools": [{"name": "browser_tabs", "inputSchema": {"type": "object"}}]},
+           "tools/call": {"content": [{"type": "text", "text": "tabs"}]}}
+for line in sys.stdin:
+    m = json.loads(line)
+    if "id" in m: print(json.dumps({"jsonrpc": "2.0", "id": m["id"], "result": results[m["method"]]}), flush=True)
+STUB
+chmod +x "$TMP/bin/opencode" "$HOME/.local/bin/codex" "$TMP/bin/mcp-probe" "$TMP/bin/npx"
 
 # The stub server is named `opencode serve --port <p>` so the preflight's pkill can stop it on a restart.
 cat > "$TMP/srv/opencode" <<'STUB'
@@ -73,6 +115,7 @@ tester_agent=$(jq -nc --argjson deny "$(rules '* *' 'bash *' 'bash *;*' 'bash *&
 echo "$tester_agent" > "$TMP/www/agent"
 echo '{"providers": [{"id": "openai", "models": {"gpt-6.2-sol": {}, "gpt-6.2-sol-fast": {}}}]}' > "$TMP/www/config_providers"
 echo '[]' > "$TMP/www/permission"
+echo '{}' > "$TMP/www/mcp"
 echo 'Brief.' > "$TMP/prompt"
 
 oc_log() { # oc_log <answer> [error-message]: a finished round, or one ending in an error event
@@ -205,6 +248,35 @@ if round 3 "${tester[@]}" --url "$dead" && ! called codex && [ ! -e "$out" ] && 
 then ok "tester never falls back to the CLI"; else bad "tester CLI fallback" "$(cat "$TMP/err/$n")"; fi
 if round 1 "${tester[@]}" --url "$live" -s 0199-uuid && ! called codex && ! called opencode
 then ok "tester refuses a CLI session"; else bad "tester CLI resume" "$(cat "$TMP/err/$n")"; fi
+
+# Playwright: only find can call it, run directly or from inside a phase round, whatever OPENCODE_CONFIG
+# the caller leaks; a server exposing it is refused before review or tester, and one failing at startup
+# ends find before the prompt.
+export OPENCODE_CONFIG="$TMP/leaked.json" ANSWER="Done." OC_LOG="$TMP/oc-done.log"; oc_log $'Done.\n\nAPPROVE' > "$OC_LOG"
+echo '{}' > "$HOME/.codex/auth.json"
+jq -n '{mcp: {playwright: {type: "local", command: ["npx", "-y", "@playwright/mcp@0.0.86"]}}}' > "$OPENCODE_CONFIG"
+tools_of() { grep -qx "$1 -" "$STUB_CALLS/tools" && grep "^$1 " "$STUB_CALLS/tools" | cut -d' ' -f2 | grep -vx -- - | paste -sd, -; }
+child_find="OC_TAG=child $SCRIPT find -C $TMP/work -p $TMP/prompt -o $TMP/out/child-find.txt"
+for c in "find|run|playwright_browser_tabs" "phase|child|playwright_browser_tabs" "phase|run|" "draw|run|" "read -i $TMP/prompt|run|" \
+         "review --url $live|run|" "${tester[*]} --url $live|run|"; do
+  IFS='|' read -r args tag want <<<"$c"
+  child=""; [ "$tag" != child ] || child="$child_find"
+  if OC_CHILD="$child" round 0 $args && [ "$(tools_of "$tag")" = "$want" ]
+  then ok "playwright for $args ($tag): ${want:-none}"; else bad "playwright for $args ($tag)" "$(tools_of "$tag"; tail -2 "$TMP/err/$n")"; fi
+done
+for exposed in '.mcp = {playwright: {type: "local"}}' '.mcp = {browser: {type: "local", command: ["npx", "@playwright/mcp"]}}' 'mcp {"playwright": {"status": "connected"}}'; do
+  if [[ $exposed == mcp* ]]; then echo "${exposed#mcp }" > "$TMP/www/mcp"; else jq "$exposed" <<<"$fence" > "$TMP/www/config"; fi
+  for args in "review" "${tester[*]}"; do
+    if round 1 $args --url "$live" && ! grep -q '^run' "$STUB_CALLS/opencode" 2>/dev/null && grep -q 'exposes a Playwright MCP' "$TMP/err/$n"
+    then ok "$args refused on a server exposing playwright: $exposed"; else bad "$args with playwright exposed: $exposed" "$(cat "$TMP/err/$n")"; fi
+  done
+  echo "$fence" > "$TMP/www/config"; echo '{}' > "$TMP/www/mcp"
+done
+if MCP_FIXTURE=fail round 1 find && ! grep -q '^run' "$STUB_CALLS/opencode" && [ -e "$out.usage" ] &&
+   [[ $(head -1 "$out") == "Blocked: bridge_unavailable: ✗ playwright failed MCP error -32000: Connection closed"* ]] &&
+   [ "$(tail -n 1 "$out")" = "BEES: results=U-1:blocked:-" ]
+then ok "find whose Playwright MCP fails at startup is bridge_unavailable before the prompt"; else bad "find with the bridge down" "$(head -1 "$out" 2>/dev/null; cat "$TMP/err/$n")"; fi
+unset OPENCODE_CONFIG
 
 n=$((n + 1)); out="$TMP/out/r$n.txt"; echo keep > "$out"; export STUB_CALLS="$TMP/calls/$n"; mkdir -p "$STUB_CALLS"
 "$SCRIPT" review -C "$TMP/work" -p "$TMP/prompt" -o "$out" --url "$dead" 2>/dev/null; code=$?

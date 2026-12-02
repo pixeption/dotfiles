@@ -1,14 +1,15 @@
 ---
 name: codex-implementor
 description: >-
-  Hosts codex-round, the one script codex-family jobs run through over OpenCode: codex-review's review rounds, which may fall back to the codex CLI, the codex tester of /playtest, and the level pipeline's codex drawer and blind reader. Use when launching or stopping a codex round, stopping the OpenCode server, or changing codex-round. For a review use codex-review.
+  Hosts codex-round, the one script codex-family jobs run through over OpenCode: codex-review's review rounds, which may fall back to the codex CLI, the codex tester of /playtest, and the level pipeline's codex finder, phase runner, drawer and blind reader. Use when launching or stopping a codex round, stopping the OpenCode server, or changing codex-round. For a review use codex-review.
 ---
 
 # Codex implementor
 
 `codex-round` runs one codex job per call, per bees "Routing": `review` (driven by codex-review) or
-`tester` (driven by `/playtest`), or `draw` and `read` (driven by a level-batch skill's "Models").
-Only a review falls back to the codex CLI; `draw` and `read` run only on it.
+`tester` (driven by `/playtest`), or `find`, `phase`, `draw` and `read` (driven by a level-batch skill's
+"Models"). Only a review falls back to the codex CLI; `draw` and `read` run only on it, `find` and
+`phase` only on a standalone `opencode run`.
 
 ## Run it
 
@@ -39,6 +40,16 @@ removed on exit), never the owner's codex home, and no approval, so nothing esca
 <image>` runs one blind reader read-only with the image attached; its answer must be one line. Both
 send the brief as given and are never resumed. They are product roles a level pipeline launches, not
 development work, which bees "Routing" keeps off codex.
+
+`find -C <dir> -p <brief> -o <out>` runs one codex finder and `phase -C <dir> -p <brief> -o <out>` one
+pipeline phase, each as a standalone `opencode run --auto` that never touches the shared server and
+is never resumed; `stop` ends it by its `.pid`. Only `find` gets the Playwright MCP Bridge, through
+`<out>.opencode.json` from `templates/opencode-finder.jsonc` (owner's Chrome Default profile,
+Wikipedia and Wikimedia origins blocked; `PLAYWRIGHT_MCP_EXTENSION_TOKEN` passes through when set),
+checked connected before the prompt. Every other job runs with `OPENCODE_CONFIG` unset, so a round
+started inside a finder never inherits the Bridge, and `review` and `tester` refuse a server that
+exposes Playwright. A Bridge that fails to start or drops ends `find` as
+`Blocked: bridge_unavailable: <detail>`: retry it once the Bridge is back, never on another browser.
 
 ## Models and effort
 
