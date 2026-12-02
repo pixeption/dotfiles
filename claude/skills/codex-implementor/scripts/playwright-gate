@@ -7,8 +7,9 @@
 # tools/call requests reach the server one at a time. The first answer that is an MCP transport loss
 # or Playwright's extension not connecting latches the gate: its detail line goes to <notify-path>
 # (opencode-round's FIFO) before the answer goes back, and every queued or later call is refused
-# without being forwarded. The server exiting after it answered anything latches it too; exiting
-# before that ends the gate with the server's status, so OpenCode reports the MCP failed to start.
+# without being forwarded. The server exiting before it said anything ends the gate with the
+# server's status, so OpenCode reports the MCP failed to start; exiting later, while idle, is
+# classified only if a subsequent call needs the server, which then answers `Connection closed`.
 import json, os, queue, re, subprocess, sys, threading
 
 LOST = re.compile(r"MCP error -32000|Connection closed|Playwright extension did not connect|Extension (dis|not )connected")
@@ -88,7 +89,6 @@ def read_server():
         state["gone"], cut = True, state["pending"] is not None
         if cut: state["pending"] = None; answers.put(None)
     if not state["spoke"]: os._exit(server.wait() or 1)
-    if not cut: latch("playwright MCP exited (status %s)" % server.wait())
 
 
 threading.Thread(target=run_calls, daemon=True).start()

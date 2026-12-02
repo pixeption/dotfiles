@@ -169,7 +169,7 @@ final_message_is_latest() {
 }
 final_finished() { [ -n "$final_msg" ] && final_message_is_latest && final_step_stopped "$final_msg"; }
 unavailable=""
-[ -z "$blocked" ] && bridge_down 0.1 && blocked="Blocked: bridge_unavailable: ${lost}"
+[ "$role" = find ] && [ -z "$blocked" ] && bridge_down 1 && blocked="Blocked: bridge_unavailable: ${lost}"
 [ "$role" != find ] || rm -f "${outfile}.bridge"
 [ -z "$blocked" ] && [ -n "$apierr" ] && is_usage_limit "$apierr" && unavailable=1 && blocked="Blocked: codex unavailable: opencode ${apierr}"
 [ -z "$blocked" ] && [ -n "$apierr" ] && blocked="Blocked: opencode ${apierr}"

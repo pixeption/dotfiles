@@ -61,10 +61,9 @@ STUB
 cat > "$TMP/srv/model.py" <<'STUB'
 # A scripted OpenAI-compatible model: runs the prompt's `RUN: <cmd> :END` once with bash, calls
 # playwright_browser_tabs once when it is advertised, then answers "Done." and APPROVE; after a
-# failed browser call it calls it once more at once, then hangs, as a finder that keeps going would.
+# failed browser call it hangs instead, as a finder that keeps going would.
 import json, os, re, time, http.server
-def calls(msgs, name): return sum(c["function"]["name"] == name for m in msgs for c in m.get("tool_calls") or [])
-def called(msgs, name): return calls(msgs, name) > 0
+def called(msgs, name): return any(c["function"]["name"] == name for m in msgs for c in m.get("tool_calls") or [])
 def text(c): return c if isinstance(c, str) else "".join(p.get("text", "") for p in c or [])
 class H(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
@@ -73,12 +72,11 @@ class H(http.server.BaseHTTPRequestHandler):
         prompt = "\n".join(text(m.get("content")) for m in msgs if m["role"] == "user")
         open(os.environ["MODEL_LOG"], "a").write(json.dumps({"prompt": prompt, "tools": tools}) + "\n")
         run = re.search(r"RUN: (.*?) :END", prompt)
-        failed = msgs[-1]["role"] == "tool" and "error" in text(msgs[-1].get("content")).lower()
-        call = lambda name, args: {"tool_calls": [{"index": 0, "id": f"{name}-{len(msgs)}", "type": "function", "function": {"name": name, "arguments": json.dumps(args)}}]}
+        call = lambda name, args: {"tool_calls": [{"index": 0, "id": name, "type": "function", "function": {"name": name, "arguments": json.dumps(args)}}]}
         if run and "bash" in tools and not called(msgs, "bash"): delta = call("bash", {"command": run.group(1), "description": "nested round"})
-        elif "playwright_browser_tabs" in tools and calls(msgs, "playwright_browser_tabs") < (2 if failed else 1): delta = call("playwright_browser_tabs", {})
+        elif "playwright_browser_tabs" in tools and not called(msgs, "playwright_browser_tabs"): delta = call("playwright_browser_tabs", {})
         else: delta = {"content": "Done.\n\nAPPROVE"}
-        if failed and "content" in delta: time.sleep(60)
+        if msgs[-1]["role"] == "tool" and "error" in text(msgs[-1].get("content")).lower(): time.sleep(60)
         self.send_response(200); self.send_header("content-type", "text/event-stream"); self.end_headers()
         for c in [{"delta": {"role": "assistant", **delta}}, {"delta": {}, "finish_reason": "tool_calls" if "tool_calls" in delta else "stop"}]:
             chunk = {"id": "x", "object": "chat.completion.chunk", "model": "m", "choices": [{"index": 0, **c}],
@@ -88,6 +86,20 @@ class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
 s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
 open(os.environ["PORTFILE"], "w").write(str(s.server_address[1])); s.serve_forever()
+STUB
+cat > "$TMP/srv/gate-probe.py" <<'STUB'
+# Drives playwright-gate and the MCP fixture over stdio with no supervisor: initialize, then browser
+# calls 2 and 3 back to back; --idle-exit SIGTERMs the server between them, after call 2 is answered,
+# as OpenCode's MCP shutdown does. Prints the answer to call 3.
+import json, signal, subprocess, sys, time
+signal.alarm(30)
+gate, notify, idle = sys.argv[1], sys.argv[2], sys.argv[3:] == ["--idle-exit"]
+p = subprocess.Popen([gate, notify, "--", "npx"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+def ask(i, method): p.stdin.write(json.dumps({"jsonrpc": "2.0", "id": i, "method": method, "params": {"name": "browser_tabs"}}) + "\n"); p.stdin.flush()
+def answer(i): return next(m for m in map(json.loads, p.stdout) if m.get("id") == i)
+ask(1, "initialize"); answer(1); ask(2, "tools/call")
+if idle: answer(2); subprocess.run(["pkill", "-TERM", "-P", str(p.pid)]); time.sleep(1)
+ask(3, "tools/call"); print(json.dumps(answer(3))); p.stdin.close(); p.wait(10)
 STUB
 chmod +x "$TMP/bin/opencode" "$HOME/.local/bin/codex" "$TMP/bin/npx"
 
@@ -318,6 +330,13 @@ for exposed in '.mcp = {browser: {type: "local", command: ["npx", "@playwright/m
   done
   echo "$fence" > "$TMP/www/config"; echo '{}' > "$TMP/www/mcp"
 done
+gate_probe() { # gate_probe <MCP_FIXTURE> [--idle-exit]: the answer to call 3, the notify file in $TMP/gate.notify
+  rm -f "$TMP/gate.notify" "$STUB_CALLS/fixture"; MCP_FIXTURE=$1 OC_TAG=gate python3 "$TMP/srv/gate-probe.py" "$here/../scripts/playwright-gate" "$TMP/gate.notify" ${2:+"$2"}
+}
+gate_refuses_queued_call() {
+  gate_probe noext | jq -e '.result.isError and (.result.content[0].text | contains("bridge_unavailable"))' > /dev/null &&
+    [ "$(grep -c 'gate call' "$STUB_CALLS/fixture")" = 1 ]
+}
 for c in "fail|playwright MCP failed to start" "die|playwright_browser_tabs: MCP error -32000: Connection closed" \
          "noext|playwright_browser_tabs: ### Error Error: Playwright extension did not connect within 5000ms."; do
   IFS='|' read -r mode want <<<"$c"
@@ -325,9 +344,12 @@ for c in "fail|playwright MCP failed to start" "die|playwright_browser_tabs: MCP
   if MCP_FIXTURE=$mode round 1 find -m scripted/m && [ -e "$out.usage" ] && [[ $(head -1 "$out") == "Blocked: bridge_unavailable: $want (log:"* ]] &&
      [ "$(tail -n 1 "$out")" = "BEES: results=U-1:blocked:-" ] && [ $((SECONDS - start)) -lt 30 ] &&
      ! pgrep -f "opencode run --print-logs .*--dir $(cd "$TMP/work" && pwd -P) |$TMP/bin/npx" > /dev/null &&
-     { [ "$mode" != noext ] || [ "$(grep -c 'run call' "$STUB_CALLS/fixture")" = 1 ]; }
+     { [ "$mode" != noext ] || gate_refuses_queued_call; }
   then ok "find whose Playwright MCP $mode is bridge_unavailable"; else bad "find with the bridge $mode" "$(head -1 "$out" 2>/dev/null; cat "$TMP/err/$n")"; fi
 done
+if gate_probe ok --idle-exit | jq -e '.error.message == "Connection closed"' > /dev/null &&
+   [ "$(cat "$TMP/gate.notify")" = "playwright_browser_tabs: MCP error -32000: Connection closed" ]
+then ok "the gate classifies a Playwright MCP's idle exit only when a later call needs it"; else bad "gate after an idle exit" "$(cat "$TMP/gate.notify" 2>/dev/null)"; fi
 kill -KILL $serves 2>/dev/null; for e in "$HOME/.config/opencode/opencode.json" "$TMP/real"; do rm -rf "$e"; done
 export PATH="${PATH#"$TMP/real:"}"; unset OPENCODE_CONFIG OPENCODE_DISABLE_MODELS_FETCH OPENCODE_DISABLE_AUTOUPDATE
 
