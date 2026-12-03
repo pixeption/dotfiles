@@ -7,9 +7,6 @@
 #               [--repo <dir>]... [-m openai/gpt-6.2-sol] [-e medium] [-s <session> | --fresh <reason>]
 #               [--no-subagents] [--title <t>] [--port 4096|--url <url>]
 #   codex-round tester --role <playtester|auditor> --lane <lane> -C <dir> -p <prompt-file> -o <out-file> …
-#   codex-round draw -C <lane> -p <prompt-file> -o <out-file> [--add-dir <dir>]… [-m …] [-e …]
-#   codex-round read -C <dir> -p <prompt-file> -o <out-file> -i <image>… [-m …] [-e …]
-#   codex-round find|phase -C <dir> -p <prompt-file> -o <out-file> [-u <unit>]... [-m …] [-e …] [--title <t>]
 #
 # Jobs: review must end in APPROVE/CHANGES_REQUIRED (agent review-discovery, review-followup with
 # --no-subagents: scouts only; CLI read-only).
@@ -18,21 +15,8 @@
 # for that agent (tester_probes), prepends <dir>/.claude/agents/<role>.md's body (the Claude tester's
 # agent definition) to the prompt, binds role and lane into <dir>/.agent/tester-run.json for tester-exec
 # to read (removed when the round ends), and refuses rather than run unguarded: never the CLI.
-# draw and read are the level pipeline's codex drawer and blind reader (level-batch "Models"), CLI
-# only, since OpenCode takes no image, and never resumed. Both send the brief as given, with no
-# preamble. draw runs `--sandbox workspace-write` with network, -C, each --add-dir and a private
-# scratch CODEX_HOME (removed on exit) writable; read
-# runs `--sandbox read-only` with each -i attached and must end in exactly one line.
-# find (the level pipeline's codex finder) and phase (a pipeline phase run by codex) run a standalone
-# `opencode run --auto`: no server, no preflight, no CLI fallback, never resumed. find alone gets the
-# Playwright MCP, from <out-file>.opencode.json written from templates/opencode-finder.jsonc, with any
-# Playwright entry dropped from an inherited OPENCODE_CONFIG_CONTENT, behind scripts/playwright-gate,
-# which forwards no browser call once one has failed; a Playwright MCP that fails to start, drops or
-# has no extension ends the round at once `Blocked: bridge_unavailable: <detail>` (opencode-round). Every other job runs with OPENCODE_CONFIG unset, so a finder's config never
-# reaches a round started inside it. phase also disables, through OPENCODE_CONFIG_CONTENT, every
-# Playwright MCP that `opencode debug config` resolves in -C from the user, project and inline config,
-# and fails `Blocked: cannot resolve phase MCP configuration` when it cannot. review and tester refuse
-# a server whose config or MCP status names playwright.
+# Every job runs with OPENCODE_CONFIG unset, and review and tester refuse a server whose config or
+# MCP status names playwright.
 # -o is taken verbatim and refused when it already holds a round. -u labels the failed-round
 # `BEES: results=<unit>:blocked:-` line. --repo is a sibling the round touches outside -C, checked
 # against the server's fence. -e is OpenCode's --variant and the CLI's model_reasoning_effort.
@@ -109,9 +93,9 @@ stop_round() {
 job="${1:-}"; [ $# = 0 ] || shift
 [ "$job" != stop ] || { [ $# = 1 ] || die 2 "usage: codex-round stop <out-file>"; stop_round "$1"; }
 case "$job" in
-  review|tester|draw|read|find|phase) ;;
+  review|tester) ;;
   -h|--help) grep '^#' "$0" | sed '1d; s/^# \{0,1\}//'; exit 0 ;;
-  *) die 2 "usage: codex-round <review|tester|draw|read|find|phase> -C <dir> -p <prompt-file> -o <out-file> … (see --help)" ;;
+  *) die 2 "usage: codex-round <review|tester> -C <dir> -p <prompt-file> -o <out-file> … (see --help)" ;;
 esac
 unset OPENCODE_CONFIG
 
@@ -119,7 +103,7 @@ model="openai/gpt-6.2-sol"
 fast="${CODEX_ROUND_FAST:-0}"   # the fast-mode switch: 1 = priority tier, 0 = standard
 effort="medium"
 workdir=""; promptfile=""; outfile=""; session=""; fresh=""; port="4096"; url=""; title=""; subagents=1
-tester_role=""; lane=""; units=(); repos=(); images=(); add_dirs=()
+tester_role=""; lane=""; units=(); repos=()
 while [ $# -gt 0 ]; do
   case "$1" in
     -m|--model)       model="$2"; shift 2 ;;
@@ -137,8 +121,6 @@ while [ $# -gt 0 ]; do
     --no-subagents)   subagents=""; shift ;;
     --role)           tester_role="$2"; shift 2 ;;
     --lane)           lane="$2"; shift 2 ;;
-    -i|--image)       images+=(-i "$2"); shift 2 ;;
-    --add-dir)        add_dirs+=(--add-dir "$2"); shift 2 ;;
     *) die 2 "unknown arg '$1'" ;;
   esac
 done
@@ -148,10 +130,6 @@ case "$fast:$model" in 1:openai/*) run_model="${model}-fast" ;; *) run_model="$m
 [ -n "$outfile" ] || die 2 "need -o <out-file>"
 [ -z "$session" ] || [ -z "$fresh" ] || die 2 "-s and --fresh exclude each other"
 [ "$job" = tester ] || [ -z "$tester_role$lane" ] || die 2 "--role and --lane are for tester"
-[ "$job" = read ] || [ ${#images[@]} = 0 ] || die 2 "-i is for read"
-[ "$job" != read ] || [ ${#images[@]} != 0 ] || die 2 "read needs -i <image>"
-[ "$job" = draw ] || [ ${#add_dirs[@]} = 0 ] || die 2 "--add-dir is for draw"
-case "$job" in draw|read|find|phase) [ -z "$session$fresh" ] || die 2 "$job is never resumed: drop -s/--fresh" ;; esac
 command -v jq >/dev/null 2>&1 || die 1 "'jq' not on PATH (brew install jq)"
 if [ -n "$url" ]; then port="${url##*:}"; port="${port%%/*}"; else url="http://127.0.0.1:${port}"; fi
 
@@ -165,8 +143,6 @@ case "$job" in
     agent=review-followup; [ -z "$subagents" ] || agent=review-discovery
     continue_line=120000      # a review resume rereads findings, not the repo: past the tester's 100k
     [ -n "$subagents" ] || continue_line=150000 ;;   # only scouts to brief, so the session may grow further
-  draw) sandbox=workspace-write ;;
-  read) sandbox=read-only ;;
 esac
 
 outfile="$(mkdir -p "$(dirname "$outfile")" && cd "$(dirname "$outfile")" && pwd -P)/$(basename "$outfile")"
@@ -234,9 +210,6 @@ if [ "$job" = tester ]; then
   [ -z "$bound_pid" ] || ! kill -0 "$bound_pid" 2>/dev/null || die 1 "tester: round $bound_pid already holds $run_state"
 fi
 case "$job:$session" in
-  draw:*|read:*) channel=cli ;;
-  find:*|phase:*) channel=standalone
-     command -v opencode >/dev/null 2>&1 || die 3 "codex unavailable: no opencode on PATH, and $job never falls back to the codex CLI" ;;
   *:) preflight; rc=$?
       [ "$job" != tester ] || [ "$rc" != 3 ] || die 3 "codex unavailable: no OpenCode server, and tester mode never falls back to the codex CLI"
       case "$rc" in 0) channel=opencode ;; 3) channel=cli; say "no OpenCode server — using the codex CLI" ;; *) exit 1 ;; esac ;;
@@ -306,19 +279,6 @@ bind_tester_run() { # the role and lane tester-exec admits, for as long as this 
 }
 
 unit_args=(); for u in ${units[@]+"${units[@]}"}; do unit_args+=(-u "$u"); done
-round_failed() { # round_failed <reason>: the out-file says why, then the .usage that marks it finished
-  write_blocked "$outfile" "$1 (log: ${logfile})" ${units[@]+"${units[@]}"}; : > "$usagefile"
-  die 1 "$1 (log: ${logfile})"
-}
-jsonc_to_json() { # OpenCode reads every config layer as JSONC: drop comments and trailing commas outside strings
-  python3 -c 'import re, sys
-strip = lambda pattern, s: re.sub(r"\"(?:\\.|[^\"\\])*\"|" + pattern, lambda m: m[0] if m[0][0] == "\"" else "", s)
-print(strip(r",(?=\s*[]}])", strip(r"//[^\n]*|/\*[\s\S]*?\*/", sys.stdin.read())))'
-}
-inline_config() { # inline_config <jq-filter> [jq-args]…: OPENCODE_CONFIG_CONTENT with <jq-filter> applied, the caller's settings kept
-  local inline="${OPENCODE_CONFIG_CONTENT:-}"; [ -n "$inline" ] || inline='{}'
-  jsonc_to_json <<<"$inline" | jq -c "$@"
-}
 server_has_playwright() {
   local d
   for d in "${workdir_spellings[@]}"; do
@@ -330,34 +290,9 @@ server_has_playwright() {
   return 1
 }
 
-if [ "$channel" = standalone ]; then
-  round_started
-  logs=()
-  if [ "$job" = find ]; then
-    export OPENCODE_CONFIG="${outfile}.opencode.json"
-    jq --arg title "$title" --arg dir "$workdir" --arg gate "$here/playwright-gate" --arg notify "${outfile}.bridge" \
-      'walk(if type == "string" then gsub("@TITLE@"; $title) | gsub("@WORKDIR@"; $dir) | gsub("@GATE@"; $gate) | gsub("@NOTIFY@"; $notify) else . end)' \
-      "$here/../templates/opencode-finder.jsonc" > "$OPENCODE_CONFIG" || round_failed "Blocked: cannot write $OPENCODE_CONFIG"
-    OPENCODE_CONFIG_CONTENT="$(inline_config '.mcp |= ((. // {}) | with_entries(select(.key | test("playwright"; "i") | not)))')" ||
-      round_failed "Blocked: cannot read OPENCODE_CONFIG_CONTENT"
-    logs=(--print-logs --log-level WARN)
-  else
-    mcp="$(cd "$workdir" && opencode debug config 2>/dev/null | jq -ce '.mcp // {}')" &&
-      OPENCODE_CONFIG_CONTENT="$(inline_config --argjson mcp "$mcp" \
-        '.mcp += ($mcp | with_entries(select(tostring | test("playwright"; "i")) | .value = {enabled: false}))')" ||
-      round_failed "Blocked: cannot resolve phase MCP configuration"
-  fi
-  export OPENCODE_CONFIG_CONTENT
-  "$here/opencode-round" -C "$workdir" --role "$job" -o "$outfile" ${unit_args[@]+"${unit_args[@]}"} -- \
-    opencode run ${logs[@]+"${logs[@]}"} --dir "$workdir" --auto -m "$run_model" --variant "$effort" --title "$title" --format json "$prompt"
-  rc=$?
-  say "$job via standalone OpenCode $( [ "$rc" = 0 ] && echo done || echo FAILED ) -> $outfile; session $(cat "${outfile}.session" 2>/dev/null || echo unknown); usage $usagefile"
-  exit $(( rc == 0 || rc == 3 ? rc : 1 ))
-fi
-
 if [ "$channel" = opencode ]; then
   server_has_playwright &&
-    die 1 "server at ${url} exposes a Playwright MCP to ${workdir}: only codex-round find may use it; restart opencode serve without it and rerun"
+    die 1 "server at ${url} exposes a Playwright MCP to ${workdir}; restart opencode serve without it and rerun"
   # The edit tool must be denied by the live server's agent (every sub-agent but scout too for
   # review-followup): a server started before the config change would otherwise let a reviewer edit.
   if [ "$job" = tester ]; then
@@ -383,25 +318,11 @@ fi
 round_started
 cli_args=(-m "$cli_model" -c model_reasoning_effort="$effort" -c service_tier="$tier"
   --skip-git-repo-check --json --output-last-message "$outfile")
-# The drawer quotes a public page for the subject card and calls `codex-round read` for its readers,
-# so it needs network and a writable codex home: a private scratch home holding only the auth, so
-# the unattended drawer never writes the owner's codex config or sessions; its nested reads inherit
-# it. approval never for both: the sandbox is the only boundary, since an approved escalation would
-# run a command outside it.
-case "$job" in draw|read) cli_args+=(-c approval_policy='"never"') ;; esac
-if [ "$job" = draw ]; then
-  draw_home="$(mktemp -d /tmp/codex-draw-home.XXXXXX)" || die 1 "draw: cannot make a scratch codex home"
-  trap 'rm -rf "$draw_home"' EXIT
-  cp "${CODEX_HOME:-$HOME/.codex}/auth.json" "$draw_home/" || die 1 "draw: no codex auth.json to copy — run codex login"
-  export CODEX_HOME="$draw_home"
-  cli_args+=(-c sandbox_workspace_write.network_access=true -c 'web_search="live"' --add-dir "$draw_home"
-    ${add_dirs[@]+"${add_dirs[@]}"})
-fi
 # < /dev/null always: codex exec appends stdin as a block and hangs on an fd that never closes.
 if [ -n "$session" ]; then
   (cd "$workdir" && "$codex" exec --sandbox "$sandbox" resume "$session" "${cli_args[@]}" "$prompt" < /dev/null >> "$logfile" 2>&1)
 else
-  "$codex" exec -C "$workdir" --sandbox "$sandbox" ${images[@]+"${images[@]}"} -c 'project_doc_fallback_filenames=["CLAUDE.md"]' \
+  "$codex" exec -C "$workdir" --sandbox "$sandbox" -c 'project_doc_fallback_filenames=["CLAUDE.md"]' \
     "${cli_args[@]}" "$prompt" < /dev/null >> "$logfile" 2>&1
 fi
 status=$?
@@ -419,8 +340,6 @@ elif [ "$status" != 0 ]; then blocked="Blocked: codex exec exited ${status}${cli
 elif [ ! -s "$outfile" ]; then blocked="Blocked: the round ended without a final message"; fi
 [ -z "$blocked" ] && [ "$job" = review ] && ! ends_in_verdict "$outfile" &&
   blocked="Blocked: the answer does not end in APPROVE or CHANGES_REQUIRED (truncated?)"
-[ -z "$blocked" ] && [ "$job" = read ] && [ "$(grep -c . "$outfile")" != 1 ] &&
-  blocked="Blocked: the reader's answer is not exactly one line"
 if [ -n "$blocked" ]; then
   write_blocked "$outfile" "$blocked (log: ${logfile})" ${units[@]+"${units[@]}"}
   say "$blocked (log: ${logfile})"

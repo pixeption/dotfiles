@@ -41,7 +41,7 @@ write_blocked() {
   printf '%s\n\n%s%s\n' "$reason" "$partial" "${results:+${partial:+$'\n\n'}BEES: results=${results%;}}" > "$out"
 }
 
-# A round's process tree, ended deepest first and its root last (codex-round stop, a failed find).
+# A round's process tree, ended deepest first and its root last (codex-round stop).
 descendants() { # descendants <pid>: every descendant process, deepest first
   ps -A -o pid= -o ppid= | awk -v root="$1" '
     { parent[NR] = $2; pid[NR] = $1 }
@@ -55,4 +55,3 @@ terminate() { # TERM, then KILL after 5 s
   for _ in $(seq 50); do alive "$1" || return 0; sleep 0.1; done
   kill -KILL "$1" 2>/dev/null; sleep 0.2
 }
-kill_tree() { local p kids; kids="$(descendants "$1")"; for p in "$1" $kids; do terminate "$p"; done; }

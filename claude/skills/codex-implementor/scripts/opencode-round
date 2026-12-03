@@ -3,15 +3,6 @@
 # channels fail a round the same way.
 #
 #   opencode-round --url <url> -C <dir> --role review|tester -o <out-file> [-u <unit>]... -- <opencode run --attach …>
-#   opencode-round -C <dir> --role find|phase -o <out-file> [-u <unit>]... -- <standalone opencode run …>
-#
-# A standalone run (no --url) has no server to ask: only the start timeout below watches it, and its
-# final parts come from `opencode export`. For find (run with --print-logs), the Playwright MCP going
-# down is watched every second: its startup refusal (`server unavailable` key=playwright, which
-# OpenCode only logs) and, as it happens, the detail playwright-gate streams into the FIFO
-# <out-file>.bridge when it latches on a lost bridge. The first one writes the out-file
-# `Blocked: bridge_unavailable: <detail>`, then stops the run and its process tree, whatever the
-# answer and even with no session; both are checked once more after the run exits.
 #
 # While an attached run lives, a pending permission ask for its session in -C (both spellings; /permission
 # is scoped per directory) is rejected and the run stopped — with the fence loaded, nobody headless
@@ -51,8 +42,8 @@ while [ $# -gt 0 ]; do
     *) echo "opencode-round: unknown arg '$1'" >&2; exit 2 ;;
   esac
 done
-[ -d "$workdir" ] && [ -n "$outfile" ] && [ $# -gt 0 ] &&
-  case "$role" in review|tester) [ -n "$url" ] ;; find|phase) [ -z "$url" ] ;; *) false ;; esac || { echo "opencode-round: usage: see the header" >&2; exit 2; }
+[ -d "$workdir" ] && [ -n "$outfile" ] && [ -n "$url" ] && [ $# -gt 0 ] &&
+  case "$role" in review|tester) ;; *) false ;; esac || { echo "opencode-round: usage: see the header" >&2; exit 2; }
 
 here="$(dirname "$0")"
 . "$here/round-lib.sh"
@@ -89,25 +80,13 @@ stalled() {
   still=$((still + poll)); [ "$still" -ge $((stall_min * 60)) ]
 }
 
-if [ "$role" = find ]; then
-  rm -f "${outfile}.bridge"; mkfifo "${outfile}.bridge" && exec 9<>"${outfile}.bridge" || { echo "opencode-round: cannot open ${outfile}.bridge" >&2; exit 1; }
-fi
-bridge_down() { # bridge_down <wait-sec>: find's Playwright MCP is down, its detail in $lost; otherwise waits <wait-sec>
-  [ "$role" = find ] || { sleep "$1"; return 1; }
-  IFS= read -r -t "$1" -u 9 lost && return 0
-  grep -q 'message="server unavailable" key=playwright\( \|$\)' "$logfile" 2>/dev/null && lost="playwright MCP failed to start"
-}
-
 "$@" < /dev/null >> "$logfile" 2>&1 &
 runpid=$!
 blocked=""; unsafe=""
 tick=0
 while kill -0 "$runpid" 2>/dev/null; do
   tick=$((tick + 1))
-  if bridge_down 1; then
-    blocked="Blocked: bridge_unavailable: ${lost}"
-    write_blocked "$outfile" "$blocked (log: ${logfile})" ${units[@]+"${units[@]}"}; kill_tree "$runpid"; break
-  fi
+  sleep 1
   [ $((tick % poll)) = 0 ] || continue
   sid="$(session_id)"
   if [ -z "$sid" ]; then
@@ -115,7 +94,6 @@ while kill -0 "$runpid" 2>/dev/null; do
     blocked="Blocked: the run never started — no session after ${start_sec} s; the server is likely wedged (opencode-preflight restarts it once no round is attached)."
     kill "$runpid" 2>/dev/null; break
   fi
-  [ -n "$url" ] || continue
   if ! ask="$(pending_ask "$sid")"; then
     unsafe="Could not read /permission for session ${sid}"
   elif [ -n "$ask" ]; then
@@ -139,14 +117,13 @@ wait "$runpid"; status=$?
 
 sid="$(session_id)"
 last_message() {
-  if [ -n "$url" ]; then curl -sfG -m 10 "${url}/session/${sid}/message" --data-urlencode "directory=${dirs[0]}" --data-urlencode limit=1
-  else opencode export "$sid"; fi 2>/dev/null
+  curl -sfG -m 10 "${url}/session/${sid}/message" --data-urlencode "directory=${dirs[0]}" --data-urlencode limit=1 2>/dev/null
 }
 recover_final_parts() {
   local seen
   seen="$(jq -cnR '[inputs | fromjson? | .part.id // empty]' "$logfile")"
   last_message |
-    jq -c --arg s "$sid" --argjson seen "$seen" '(.messages? // .) | last | select(.info.role == "assistant") | .parts[] |
+    jq -c --arg s "$sid" --argjson seen "$seen" 'last | select(.info.role == "assistant") | .parts[] |
       select((.type == "text" and .time.end != null) or .type == "step-finish") | select(.id | IN($seen[]) | not) |
       {type: (if .type == "text" then "text" else "step_finish" end), sessionID: $s, source: "server", part: .}' 2>/dev/null
 }
@@ -169,8 +146,6 @@ final_message_is_latest() {
 }
 final_finished() { [ -n "$final_msg" ] && final_message_is_latest && final_step_stopped "$final_msg"; }
 unavailable=""
-[ "$role" = find ] && [ -z "$blocked" ] && bridge_down 1 && blocked="Blocked: bridge_unavailable: ${lost}"
-[ "$role" != find ] || rm -f "${outfile}.bridge"
 [ -z "$blocked" ] && [ -n "$apierr" ] && is_usage_limit "$apierr" && unavailable=1 && blocked="Blocked: codex unavailable: opencode ${apierr}"
 [ -z "$blocked" ] && [ -n "$apierr" ] && blocked="Blocked: opencode ${apierr}"
 [ -z "$blocked" ] && [ "$status" != 0 ] && blocked="Blocked: opencode run exited ${status}"

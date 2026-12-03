@@ -1,15 +1,13 @@
 ---
 name: codex-implementor
 description: >-
-  Hosts codex-round, the one script codex-family jobs run through over OpenCode: codex-review's review rounds, which may fall back to the codex CLI, the codex tester of /playtest, and the level pipeline's codex finder, phase runner, drawer and blind reader. Use when launching or stopping a codex round, stopping the OpenCode server, or changing codex-round. For a review use codex-review.
+  Hosts codex-round, the one script codex-family jobs run through over OpenCode: codex-review's review rounds, which may fall back to the codex CLI, and the codex tester of /playtest. Use when launching or stopping a codex round, stopping the OpenCode server, or changing codex-round. For a review use codex-review.
 ---
 
 # Codex implementor
 
 `codex-round` runs one codex job per call, per bees "Routing": `review` (driven by codex-review) or
-`tester` (driven by `/playtest`), or `find`, `phase`, `draw` and `read` (driven by a level-batch skill's
-"Models"). Only a review falls back to the codex CLI; `draw` and `read` run only on it, `find` and
-`phase` only on a standalone `opencode run`.
+`tester` (driven by `/playtest`). Only a review falls back to the codex CLI.
 
 ## Run it
 
@@ -32,26 +30,7 @@ Claude tester has it; it binds the role and lane for that script and refuses rat
 unguarded, never on the CLI. Launch it only by the line the repo's playtest script prints
 (nono4u: `playtest launch <run> <brief-file>`), since that names the run's own role and lane.
 
-`draw -C <lane> -p <brief> -o <out> [--add-dir <dir>]…` runs one unattended drawer on the codex CLI
-in `--sandbox workspace-write` with network, `-C`, `/tmp` and each `--add-dir` writable, under a
-private scratch `CODEX_HOME` holding only a copy of `auth.json` (its nested `read` rounds inherit it;
-removed on exit), never the owner's codex home, and no approval, so nothing escalates past the sandbox. Name a git repo's `.git` as its own
-`--add-dir`: codex keeps it read-only otherwise. `read -C <empty dir> -p <brief> -o <out> -i
-<image>` runs one blind reader read-only with the image attached; its answer must be one line. Both
-send the brief as given and are never resumed. They are product roles a level pipeline launches, not
-development work, which bees "Routing" keeps off codex.
-
-`find -C <dir> -p <brief> -o <out>` runs one codex finder and `phase -C <dir> -p <brief> -o <out>` one
-pipeline phase, each as a standalone `opencode run --auto` that never touches the shared server and
-is never resumed; `stop` ends it by its `.pid`. Only `find` gets the Playwright MCP Bridge, through
-`<out>.opencode.json` from `templates/opencode-finder.jsonc` (owner's Chrome Default profile,
-Wikipedia and Wikimedia origins blocked; `PLAYWRIGHT_MCP_EXTENSION_TOKEN` passes through when set),
-Every other job runs with `OPENCODE_CONFIG` unset, so a round started inside a finder never inherits
-the Bridge; `phase` also disables any Playwright MCP the user or project config adds, and `review`
-and `tester` refuse a server that exposes Playwright. A Bridge that fails to start, drops or has no
-extension connected ends `find` at once as `Blocked: bridge_unavailable: <detail>`, and
-`scripts/playwright-gate` forwards no browser call after the first failed one: retry it once the
-Bridge is back, never on another browser.
+`review` and `tester` run with `OPENCODE_CONFIG` unset and refuse a server that exposes Playwright.
 
 ## Models and effort
 
