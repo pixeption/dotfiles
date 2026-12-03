@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# The real bees-watch and bees-brief entry points against fixture repos through the skill's work
+# wrapper and a pinned tool: a second-stage pin routes plans through the tool, a first-stage pin
+# keeps them on the legacy files, an unmigrated repo runs without the tool. The tool is a clone of
+# BEES_WORK_REPO's main (default ~/code/bees-work); HOME, the launcher cache and the tool repo all
+# live in a throwaway directory, so nothing outside it changes.
+set -uo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+SCRIPTS="$here/../scripts"
+SRC="${BEES_WORK_REPO:-$HOME/code/bees-work}"
+TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
+export HOME="$TMP/home" XDG_CACHE_HOME="$TMP/cache" BEES_WORK_REPO="$TMP/tool" GIT_CONFIG_GLOBAL=/dev/null
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
+fail=0
+ok() { echo "ok   $1"; }
+bad() { echo "FAIL $1"; fail=1; }
+check() { if eval "$2"; then ok "$1"; else bad "$1: $3"; fi; }
+
+git clone -q --branch main "$SRC" "$BEES_WORK_REPO" || { echo "FAIL cannot clone $SRC"; exit 1; }
+mkdir -p "$HOME"; "$BEES_WORK_REPO/tools/install.sh"
+second=$(git -C "$BEES_WORK_REPO" rev-parse HEAD)
+
+PLAN=$'# Plan\n\n| ID | Item | Status |\n|---|---|---|\n| [X](#x) | Reviewed | ☐ |\n\n## Requirements\n\n| R1 | must |\n\n## Items\n\n### U-01 · first\n\nSECTION-BODY\n'
+fixture() { # fixture <dir> [init]: a repo with one commit, its work store initialised when asked
+  git init -q -b main "$1" && git -C "$1" commit -q --allow-empty -m init
+  [ $# -eq 1 ] || (cd "$1" && "$BEES_WORK_REPO/bin/work" init --project fixture >/dev/null)
+}
+pin() { # pin <repo> <sha>: sets tool.commit in the config file init committed
+  local cfg; cfg="$1/$(git -C "$1" ls-files | grep 'config\.json$')"
+  python3 -I -c 'import json, sys; c = json.load(open(sys.argv[1])); c["tool"]["commit"] = sys.argv[2]; json.dump(c, open(sys.argv[1], "w"))' "$cfg" "$2"
+  git -C "$1" commit -qam pin
+}
+legacy_plan() { printf '%s' "$PLAN" > "$1/plan.md"; }
+brief() { (cd "$1" && shift && printf 'Objective: test.\n' | "$SCRIPTS/bees-brief" "$@" 2>&1); }
+watch() { (cd "$1" && shift && "$SCRIPTS/bees-watch" "$@" --url http://127.0.0.1:9 2>&1); }
+
+S2="$TMP/second"; fixture "$S2" init; pin "$S2" "$second"
+S1="$TMP/first"; fixture "$S1" init
+U="$TMP/unmigrated"; fixture "$U"
+
+modules=$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); from worktool.stages import STAGES
+print(" ".join(f"worktool/{m}.py" for s in STAGES[1:] for m in s.modules))' "$BEES_WORK_REPO")
+git -C "$BEES_WORK_REPO" rm -q $modules && git -C "$BEES_WORK_REPO" commit -qm "first stage only"
+first=$(git -C "$BEES_WORK_REPO" rev-parse HEAD)
+pin "$S1" "$first"
+
+check route-per-stage '[ "$(cd "$S2" && "$SCRIPTS/bees-route" plan) $(cd "$S1" && "$SCRIPTS/bees-route" plan) $(cd "$U" && "$SCRIPTS/bees-route" plan)" == "tool unsupported unmigrated" ]' \
+  "want tool unsupported unmigrated"
+
+# Second stage: the plan and its rounds live in the tool.
+W="$TMP/in"; mkdir -p "$W"; printf '%s' "$PLAN" > "$W/plan.md"
+(cd "$S2" && "$SCRIPTS/work" plan new p >/dev/null && "$SCRIPTS/work" plan doc put p --from "$W/plan.md" >/dev/null)
+: > "$W/review-X-r1.txt"; echo '{}' > "$W/review-X-r1.txt.usage"; : > "$W/review-X-r1.txt.log"
+for f in review-X-r1.txt review-X-r1.txt.usage review-X-r1.txt.log; do (cd "$S2" && "$SCRIPTS/work" plan work put p "$W/$f"); done
+head=$(git -C "$S2" rev-parse HEAD)
+out=$(brief "$S2" --plan p --units U-01 --kind impl); code=$?
+listed=$(cd "$S2" && "$SCRIPTS/work" plan work list p)
+check tool-brief-stored '[ $code == 0 ] && grep -qx brief-U-01-impl-r1.txt <<<"$listed"' "exit $code: $out"
+(cd "$S2" && "$SCRIPTS/work" plan work get p brief-U-01-impl-r1.txt --out "$W/brief.txt")
+section=$(grep -m1 "plan show p --doc | sed -En '/^### U-01" "$W/brief.txt")
+check tool-brief-points-through-tool '[ -n "$section" ] && (cd "$S2" && eval "$section") | grep -q SECTION-BODY' "pointer: ${section:-none}"
+out=$(watch "$S2" --plan p); code=$?
+check tool-watch-flags-unreviewed '[ $code == 1 ] && grep -q "^review-X-r1.txt: failed" <<<"$out"' "exit $code: $out"
+check tool-read-adds-no-commit '[ "$(git -C "$S2" rev-parse HEAD)" == "$head" ]' "HEAD moved"
+(cd "$S2" && "$SCRIPTS/work" plan review p X --sha "$head" --verdict clean --file review-X-r1.txt >/dev/null) || bad "plan review X"
+out=$(watch "$S2" --plan p); code=$?
+check tool-watch-hides-reviewed '[ $code == 0 ] && grep -q hidden <<<"$out"' "exit $code: $out"
+legacy_plan "$S2"
+out=$(brief "$S2" --plan plan.md --units U-01 --kind impl); code=$?
+check tool-refuses-legacy-path '[ $code == 1 ] && grep -q "plans are on the tool" <<<"$out"' "exit $code: $out"
+out=$(watch "$S2" --dir "$S2/plan.work"); code=$?
+check tool-watch-refuses-dir '[ $code == 2 ] && grep -q "plans are on the tool" <<<"$out"' "exit $code: $out"
+
+# First stage and unmigrated: plans stay on the legacy files, and a stem says why it cannot route.
+for case in "S1:the pinned tool has no plan commands" "U:this repo is not on the tool"; do
+  name=${case%%:*}; repo=${!name}; why=${case#*:}
+  legacy_plan "$repo"; head=$(git -C "$repo" rev-parse HEAD)
+  out=$(brief "$repo" --plan plan.md --units U-01 --kind impl); code=$?
+  check "$name-legacy-brief" '[ $code == 0 ] && grep -q SECTION-BODY <(eval "$(grep -m1 "sed -En .*U-01" "$repo/plan.work/brief-U-01-impl-r1.txt")")' "exit $code: $out"
+  : > "$repo/plan.work/review-X-r1.txt"; echo '{}' > "$repo/plan.work/review-X-r1.txt.usage"; : > "$repo/plan.work/review-X-r1.txt.log"
+  echo '- [X] review: abc clean' > "$repo/plan.log.md"
+  out=$(watch "$repo" --dir "$repo/plan.work"); code=$?
+  check "$name-legacy-watch" '[ $code == 0 ] && grep -q hidden <<<"$out"' "exit $code: $out"
+  check "$name-no-commit" '[ "$(git -C "$repo" rev-parse HEAD)" == "$head" ]' "HEAD moved"
+  out=$(brief "$repo" --plan p --units U-01 --kind impl); code=$?
+  check "$name-brief-stem-says-why" '[ $code == 1 ] && grep -qF "$why" <<<"$out"' "exit $code: $out"
+  out=$(watch "$repo" --plan p); code=$?
+  check "$name-watch-stem-says-why" '[ $code == 2 ] && grep -qF "$why" <<<"$out"' "exit $code: $out"
+done
+
+exit $fail

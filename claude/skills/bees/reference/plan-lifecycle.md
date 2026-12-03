@@ -116,11 +116,12 @@ after any gate runner has handed back and exited:
 3. Stop the OpenCode server with `opencode-preflight --stop`, which stops only an idle one;
    otherwise record why it remains running.
 4. Send the report.
-5. Make the one close commit by path: the status file's `Stage: closed` and the report under its
+5. On the work tool, `work plan close <stem> --target <sha>` makes the close commit ("plan" skill
+   "Review, landing and the gate"). Elsewhere, make the one close commit by path: the status file's `Stage: closed` and the report under its
    `## Report`, the report in the body too. Subject: `docs(plans): close <plan> — <one clause>`.
 
-The plan's files and its `.work/` stay until the owner asks to delete them (`plan` skill "Deleting
-a plan"). Before step 5, Now names the next unfinished close step; after it no close action remains, and
+In a repo not on the work tool, the plan's files and its `.work/` stay until the owner asks to
+delete them; on it, the close deletes them (`plan` skill "Deleting a plan"). Before step 5, Now names the next unfinished close step; after it no close action remains, and
 the close commit is the durable completion record.
 
 The report (about 10 lines) comes from the checklist, the status file and the log: the items

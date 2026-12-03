@@ -28,7 +28,7 @@ Right under the title:
 ```
 
 `Method` only when something was actually verified. Stage lives only in `<plan>.status.md` (bees
-"Status and acceptance"). `Brief approved` appears once the owner approves the brief and never
+"Status and acceptance"), or on the work tool in `work plan show <stem> --state`. `Brief approved` appears once the owner approves the brief and never
 changes after: the brief is the only owner-approved part of a plan and is frozen from then on. A
 plan the owner shaped in conversation records that provenance in its header; a direct
 request for one task is a task plan ("Other plan formats"), with no brief to approve.
@@ -202,15 +202,20 @@ read output the other changes.
 
 An item lands on green as **one commit** whose subject names its id (and whose body lists its
 sub-items), found with `git log --grep '<ID>'`; its landed commit is then reviewed (bees "Status and acceptance").
-Review and landing are never their own rows. Plan, status and log edits ride in an item's landing
+Review and landing are never their own rows. In a repo not on the work tool, plan, status and log edits ride in an item's landing
 or a docs-only commit when the session stops (bees "Status and acceptance"); log lines are never
 committed alone.
 
 Where the repo runs its gate in plans (its checkout holds `tools/gate.sh`), a plan ends with a
 final `GATE-<n>` row (1 pt, `Depends` listing every item ID). In a plan of
 large items the planner may place more `GATE-<n>` rows between items, each depending on the items
-before it, so a break is caught while it is a few commits old. A gate's section is only a checklist;
-the final gate's closes the plan, so it cannot close on a green suite alone:
+before it, so a break is caught while it is a few commits old.
+
+On the work tool (bees "Repos on the work tool"), `work plan close <stem> --target <sha>` enforces
+the close checklist and refuses, naming each missing piece, a close that fails it, so it is not
+restated; record the pieces with `work plan gate`, `plan review`, `plan fix`, `plan defer`,
+`plan requirement` and `plan alignment`. In a repo not on the tool, a gate's section is only a
+checklist; the final gate's closes the plan, so it cannot close on a green suite alone:
 
 ```text
 - [ ] Full suites green on the named target SHA, or counted green under bees "Round" step 3; counts logged
@@ -233,6 +238,12 @@ without the first box (bees "Lifecycle" step 7). The plan closes once, when it m
 - Code in a plan uses a language-tagged fence (` ```csharp `, ` ```sh `), never a bare one.
 
 ## Status file and log (plans that span sessions)
+
+On the work tool, a plan's state and log are the tool's, and this section and its Log apply only to
+repos not on it: read them with `work plan show <stem> --state` or `--events`, set the stage with
+`work plan stage`, write unfinished work and Rules with `work plan state put`, and log with the
+transition that records the event (`work land`, `plan review`, `plan gate`, `plan defer`) or
+`work plan log <kind>` for the rest; the tool stamps the time and never rewrites an event.
 
 A fresh session resumes from the checklist, `<plan>.status.md` and `tools/workspace.sh list`, and
 reads nothing else. The status file (bees "Status and acceptance") holds the stage, unfinished work
@@ -286,7 +297,13 @@ Take times from `date '+%F %H:%M'`, never from memory. Old lines are never rewri
 
 ## Deleting a plan
 
-A plan is never deleted at its close: it stays, `Stage: closed`, until the owner asks to delete it,
+On the work tool a plan is deleted at its close, since git keeps its history: `work plan close`
+makes the closing commit that removes the plan's tracked files, then removes its local `.work/`.
+It first lists every open entry that relies on the plan (`--preview`) and refuses until each has a
+handover (`work plan handover <id> --note <what it needs> [--attach <.work file>]`), then repoints
+the remaining links at the last commit that holds the plan. Do not delete a plan by hand there.
+
+In a repo not on the tool, a plan is never deleted at its close: it stays, `Stage: closed`, until the owner asks to delete it,
 because its log and results are the record of what it measured and decided.
 "Delete a plan" means the plan **and every file that travels with it**: `<plan>.md`,
 `<plan>.log.md`, `<plan>.status.md`, any other `<plan>.*` beside it, and the gitignored `.work/` — without asking about

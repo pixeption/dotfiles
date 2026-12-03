@@ -12,7 +12,7 @@ brief's work, a **round** one wrapper call; context × turns is the cost the rul
 
 ## Setup (every new bees session)
 
-Read, in order, nothing else: each plan the owner names with its `<plan>.status.md`, whole (`plan`
+Read, in order, nothing else: each plan the owner names with its `<plan>.status.md` (on the work tool, `work plan show <stem>`), whole (`plan`
 skill "Checklist"), then `tools/workspace.sh list`: the whole state, committed at every landing and every stop, so any
 machine resumes from it. Open a unit's section (`sed -En '/^### <unit> ·/,/^#{1,3} /p'`) only when
 a decision of yours turns on it. The status file's Rules override the defaults. Every decision takes the first row that fits;
@@ -112,7 +112,9 @@ later is an `escape` line.
 
 ## Round
 
-A round (a repo's `/autopilot`) plans and runs the repo's delegated work with no owner step, until usage runs out:
+A round (a repo's `/autopilot`) plans and runs the repo's delegated work with no owner step, until usage runs out. Its backlog,
+status and log edits, deferral and landing, step 2's selection and the batch plan below are for
+unmigrated repos; on the tool, "Repos on the work tool" replaces them:
 
 1. **Sort**: brief the repo's designer `sort feedback` over every `unsorted` backlog row; write
    each verdict as the row's Rules — the rule it breaks, `feedback`, or `Q<n>` with a DESIGN row
@@ -134,7 +136,7 @@ A round (a repo's `/autopilot`) plans and runs the repo's delegated work with no
    open row is merged as in step 1, and the next eligible row takes its place. A selected row
    whose Description holds `Plan: <plan>.md`, naming a `ready`
    plan, brings that plan into the round (step 3). None → step 5.
-3. **Plan** them as one plan (plan-lifecycle "Planning a plan"), a delegated plan, then run it
+3. **Plan** them as one plan (on the work tool, one per `next` group) (plan-lifecycle "Planning a plan"), a delegated plan, then run it
    through "Lifecycle" 5–8 to its close (step 7) and "Plan close". A plan a row brought skips
    planning: commit its `Stage: running` before its first dispatch, so no other round takes it, and
    run it through "Lifecycle" 5–8 beside the new one. Any unit the round cannot complete — three
@@ -205,7 +207,7 @@ final even when the harness says it still waits on its own background work: in t
 
 ## Status and acceptance
 
-A plan keeps state in `<plan>.status.md`, a copy of [`templates/status.md`](templates/status.md),
+In an unmigrated repo (else "Repos on the work tool"), a plan keeps state in `<plan>.status.md`, a copy of [`templates/status.md`](templates/status.md),
 and `<plan>.log.md`, committed, nothing derived. The status file holds only unfinished work: a
 line whose work is done is deleted, never struck or marked ✅, because the checklist, the log and
 `git log --grep` already record it and a growing file is reread every session. `Next` lists only
@@ -239,8 +241,9 @@ edit buries the landings in the history.
 
 ## Fixes
 
-Each Critical or Major finding is one status-file line, `- [ ] <id> · <item> · <severity> ·
-<reviewer's exact fix> (<review file>)`, deleted once its fix lands; never a checklist row. Critical and Major take the next free lane before any new item, and a Critical blocks every
+Each Critical or Major finding is one status-file line (unmigrated repos), `- [ ] <id> · <item> · <severity> ·
+<reviewer's exact fix> (<review file>)`, deleted once its fix lands (on the work tool: a `fixes` line
+through `work plan state put`, removed only after `work plan fix <id> --sha` records its commit); never a checklist row. Critical and Major take the next free lane before any new item, and a Critical blocks every
 not-started item depending on the faulty one; a Minor runs only in an idle lane, else is routed
 like any gap ("Intake"); a Nit rides with a fix unit. No exact fix: a diagnosis first.
 One review's lines are one fix unit `<item>-fix<n>`: `reuse <lane> --unit <item>-fix<n> --base
@@ -260,7 +263,7 @@ filter. This is execution state, not a review/gate fix unit: no `--kind fix`, no
 
 ## Intake
 
-Agents report gaps; **only you write** the status files, `docs/backlog.md` and the repo's findings file, since two lanes appending to one table conflict. A commit deleting a backlog row names its ID, so
+Agents report gaps; **only you write** work state — in an unmigrated repo the status files, `docs/backlog.md` and the repo's findings file, else through `scripts/work` ("Repos on the work tool") — since two lanes appending to one table conflict. A commit deleting a backlog row names its ID, so
 `git log --grep <ID>` finds where it went (nono4u's `tools/hooks/commit-msg` refuses one that does not). Route each by
 [`reference/intake.md`](reference/intake.md) at its hand-back and stop; never keep an independent gap queue in a status file. A rule failure enters the backlog through `tools/rules-status.sh <area>` (nono4u): file each of its
 proposals by the same table. Owner questions follow the table's active-plan/no-plan route;
@@ -268,6 +271,33 @@ only the owner starts a plan, bar an item's replan (`plan` skill "Replanning an 
 standing delegation in the repo's rules (nono4u's PROC-09: delegated rows count as confirmed, a plan
 built from them as owner-started), which "Round" runs.
 No row is ever added to a plan already past `ready` ([plan-lifecycle "Planning a plan"](reference/plan-lifecycle.md#planning-a-plan)).
+
+## Repos on the work tool
+
+A repo is on the tool unless `~/.claude/skills/bees/scripts/work` answers `not on the tool`; a
+concern (backlog, specs, plans) is on it when `scripts/bees-route` prints `tool` for its command,
+read from the pinned stage's `work commands`. For a concern on the tool these rules replace the
+text this skill scopes to unmigrated repos — backlog writes, status and log edits, `Q<n>` owner
+questions, deferral and landing — since a rule the tool enforces and a skill restates drifts:
+
+- **Work state only through `scripts/work`**: every read and write of backlog entries, specs,
+  journeys and plan state (`work plan show`, `plan log`, `plan review`, `plan defer`, `defer`,
+  `land`), never a file edit or a storage path, since the tool owns the storage and refuses a
+  transition whose preconditions fail. A refusal states the rule; act on its message.
+- **Shape specs with the owner** on a new project or feature, and offer it unprompted when work
+  first reaches an area where `work list specs --area <area>` is empty, since rules otherwise
+  arrive only when a decision blocks work. Ask one question at a time, each with your recommended
+  answer and a concrete example (a number, a screen, a player's move). File the specs and the
+  area's journeys as proposals (`work file proposal '<json>'`), show them as one batch with
+  `work proposal show-batch <ids>`, and accept on the owner's yes with `work proposal accept <ids>
+  --batch <token>`.
+- **Owner decisions are proposals**, in place of `Q<n>` lines and DESIGN rows. A skill-home answer
+  is committed to the skill repo (`~/.config`) first and accepted with `--skill-commit <sha>`,
+  since the tool checks that commit makes the edit.
+- **Round** steps 2–3 select by `work overlaps`, each pair settled (`work settle`), then whole
+  `work next --groups` groups in order, one planner per group, replacing the 15–20-row selection
+  and the batch plan. A planner may split its group and drops an entry only with `work plan cover
+  <stem> <item> --remove <id>`, which leaves it unreserved for `next`.
 
 ## What you say to the user
 

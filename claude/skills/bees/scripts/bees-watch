@@ -4,6 +4,7 @@
 #
 #   bees-watch <out-file>...            # the out-file passed to codex-round
 #   bees-watch --dir <plan>.work [--all] # its codex rounds; only running or flagged ones unless --all
+#   bees-watch --plan <stem> [--all]     # the same for a plan on the tool
 #   bees-watch ... --stale-min 20       # mark STALE past this age (default 20)
 #
 # A round is finished once the wrapper wrote .usage; `failed` when its out-file is then empty or
@@ -14,6 +15,9 @@
 # In --dir mode a failed or DEAD round is history, not flagged, once its unit has a newer round or
 # a `[<unit>] review:` line in <plan>.log.md. --dir reads only round logs named
 # review-<units>-r<N>.txt.log, never opencode-serve-<port>.log.
+# --plan reads the rounds from `work plan work path` and the review lines from the plan's events
+# (`work plan show --events --json`); it needs plans on the tool, and --dir is refused once they are
+# (bees-route says which).
 # A quiet BUSY round says whether opencode-activity sees a tool or a model stream; one sample cannot
 # tell a slow stream from a stalled one, so stalls are opencode-round's call (it compares samples).
 # Each server call gives up after BEES_WATCH_TIMEOUT seconds (default 5), so a wedged server makes
@@ -21,10 +25,11 @@
 # Exit 0 when every round is live or finished, 1 when any is STALE, DEAD, failed, has an ask waiting,
 # or its activity cannot be read. Exit 2 on bad usage or a missing opencode-activity (codex-implementor).
 set -uo pipefail
-url="http://127.0.0.1:4096"; stale=20; timeout="${BEES_WATCH_TIMEOUT:-5}"; files=(); dir=""; all=0
+url="http://127.0.0.1:4096"; stale=20; timeout="${BEES_WATCH_TIMEOUT:-5}"; files=(); dir=""; plan=""; all=0
 while [ $# -gt 0 ]; do
   case "$1" in
-    --dir) dir="${2%/}"; for l in "$dir"/review-*-r[0-9]*.txt.log; do f="${l%.log}"; [ -e "$f" ] || [ -e "$l" ] && files+=("$f"); done; shift 2 ;;
+    --dir) dir="${2%/}"; shift 2 ;;
+    --plan) plan="$2"; shift 2 ;;
     --all) all=1; shift ;;
     --stale-min) stale="$2"; shift 2 ;;
     --url) url="$2"; shift 2 ;;
@@ -32,6 +37,17 @@ while [ $# -gt 0 ]; do
     *) files+=("${1%.log}"); shift ;;
   esac
 done
+scripts="$(dirname "$0")"
+if [ -n "$dir$plan" ]; then
+  route="$("$scripts/bees-route" plan)" || exit 2
+  case "$route${plan:+ stem}" in
+    tool) echo "bees-watch: plans are on the tool here; pass --plan <stem>, not --dir" >&2; exit 2 ;;
+    "tool stem") dir="$("$scripts/work" plan work path "$plan")" || exit 2 ;;
+    "unsupported stem") echo "bees-watch: the pinned tool has no plan commands; pass --dir <plan>.work" >&2; exit 2 ;;
+    "unmigrated stem") echo "bees-watch: this repo is not on the tool; pass --dir <plan>.work" >&2; exit 2 ;;
+  esac
+  for l in "$dir"/review-*-r[0-9]*.txt.log; do f="${l%.log}"; [ -e "$f" ] || [ -e "$l" ] && files+=("$f"); done
+fi
 [ "${#files[@]}" -gt 0 ] || { echo "bees-watch: nothing to watch" >&2; exit 2; }
 
 busy_on_server() { curl -sfG -m "$timeout" "$url/session/status" --data-urlencode "directory=$1" 2>/dev/null |
@@ -48,8 +64,14 @@ history() {
     [[ "$m" =~ ^[0-9]+$ ]] && [ "$m" -gt "$n" ] && return 0
   done
   units="${stem#review-}"
-  for u in ${units//+/ }; do grep -qF "[$u] review:" "${dir%.work}.log.md" 2>/dev/null || return 1; done
+  for u in ${units//+/ }; do reviewed "$u" || return 1; done
 }
+reviewed() {
+  if [ -n "$plan" ]; then grep -qxF "$1" <<<"$review_items"
+  else grep -qF "[$1] review:" "${dir%.work}.log.md" 2>/dev/null; fi
+}
+review_items=""
+[ -n "$plan" ] && review_items="$("$scripts/work" plan show "$plan" --events --json | jq -r '.[] | select(.kind == "review") | .item')"
 activity_bin="$(dirname "$0")/../../codex-implementor/scripts/opencode-activity"
 [ -x "$activity_bin" ] || { echo "bees-watch: missing dependency $activity_bin — install the codex-implementor skill beside bees" >&2; exit 2; }
 activity() { "$activity_bin" "$url" "$(cat "$1.cwd" 2>/dev/null)" "$2" 2>/dev/null; }

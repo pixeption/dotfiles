@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Which route a concern takes in the current repo, by the command that carries it on the tool:
+#
+#   bees-route <command>      # e.g. `bees-route plan` for plans
+#
+# Prints `tool` when the pinned tool's `work commands` lists <command>, `unsupported` when the repo
+# is on the tool but its pinned stage lacks <command> (the concern stays on its legacy text), and
+# `unmigrated` when the wrapper answers `not on the tool` or its launcher is not installed.
+# Exit 2 on bad usage or any other wrapper failure, whose message is passed through.
+set -uo pipefail
+[ $# -eq 1 ] || { echo "usage: bees-route <command>" >&2; exit 2; }
+work="$(dirname "$0")/work"
+errf="$(mktemp)"; out="$("$work" commands --json 2>"$errf")"; code=$?; err="$(cat "$errf")"; rm -f "$errf"
+case "$code" in
+  0) jq -e --arg c "$1" '[.[][]] | index($c)' >/dev/null <<<"$out" && echo tool || echo unsupported ;;
+  3|127) echo unmigrated ;;
+  *) echo "bees-route: work commands failed (exit $code): $err" >&2; exit 2 ;;
+esac

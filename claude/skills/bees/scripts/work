@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# The bees skill's only route to work state: the installed bees-work launcher.
+launcher="$HOME/.local/bin/bees-work"
+if [[ ! -x $launcher ]]; then
+  echo "work: $launcher is missing; install it with: ${BEES_WORK_REPO:-$HOME/code/bees-work}/tools/install.sh" >&2
+  exit 127
+fi
+exec "$launcher" "$@"

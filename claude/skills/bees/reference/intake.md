@@ -1,6 +1,6 @@
 # Intake: where a reported gap goes
 
-Read when a report lists a gap or a task found during a run. SKILL.md "Intake" holds who writes
+Read when a report lists a gap or a task found during a run. The files, rows and question lines named here are unmigrated repos' homes; on the work tool the same route files through `scripts/work`, an owner question as a proposal (SKILL.md "Repos on the work tool"). SKILL.md "Intake" holds who writes
 what; this table is the only place gap routing is stated, and the root `CLAUDE.md` links here
 through it. A backlog row's columns and ids are defined once, in the `docs/backlog.md` header.
 
