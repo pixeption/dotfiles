@@ -15,7 +15,9 @@ after their first sentence, and its return contract
 with the report path. --work <dir> replaces --plan when there is no plan section to point at.
 Where plans are on the tool (bees-route plan), --plan and --work take the plan's stem instead: the
 plan is read with `work plan show <stem> --doc`, its sections are pointed at through that command,
-and the brief is stored with `work plan work put`. A stem is refused where plans are not on the
+and the brief is stored with `work plan work put`. The hand-off fetches it with `work plan work get`
+to a scratch file, and the report is written to a scratch file and stored with `work plan work put`,
+both run through the absolute wrapper from the plan repo, so no worker reads a storage path. A stem is refused where plans are not on the
 tool, saying whether the repo is unmigrated or its pinned tool lacks plans, and a path is refused
 where they are.
 --kind run runs the commands stdin names (slot, target SHA, commands): no plan section, only
@@ -108,6 +110,10 @@ def section_lines(unit):
             for d, u in enumerate(ids, 1)]
 
 
+def from_repo(*args):
+    return f"from {shlex.quote(str(pathlib.Path.cwd()))}, run `{shlex.join([str(WORK), *args])}`"
+
+
 def work(*args):
     run = subprocess.run([str(WORK), *args], capture_output=True, text=True)
     if run.returncode:
@@ -187,14 +193,17 @@ if a.plan and a.kind != "run":
     if missing:
         fail(f"{a.plan}: no '### <ID> · ' section for {', '.join(missing)} (one more '#' per sub-item level)")
 role = ROLE[a.kind]
+name = f"{'_'.join(units)}-{a.kind}-r{a.round}"
+brief, report = pathlib.Path(f"brief-{name}.txt"), pathlib.Path(f"report-{name}.md")
 if stem:
-    work_dir = pathlib.Path(work("plan", "work", "path", stem).strip())
     stored = set(work("plan", "work", "list", stem).splitlines())
+    scratch_dir = pathlib.Path(tempfile.mkdtemp(prefix="bees-brief-"))
+    report_file = scratch_dir / report.name
 else:
     work_dir = (a.work or a.plan.with_suffix(".work")).resolve()
     stored = {p.name for p in work_dir.glob("*")}
-name = f"{'_'.join(units)}-{a.kind}-r{a.round}"
-brief, report = work_dir / f"brief-{name}.txt", work_dir / f"report-{name}.md"
+    brief, report = work_dir / brief, work_dir / report
+    report_file = report
 if brief.name in stored:
     fail(f"{brief} exists; a new round takes the next --round")
 if report.name in stored:
@@ -227,9 +236,16 @@ if a.kind in STAGE_BLOCK:
 if role == "runner":
     parts.append(read(RUN_CONTRACT).strip())
 else:
-    parts.append(standing_rules(role).replace("<report>", shlex.quote(str(report))).strip())
+    parts.append(standing_rules(role).replace("<report>", shlex.quote(str(report_file))).strip())
 if role not in ("advisor", "runner"):
-    parts.append(read(TEMPLATES / f"return-{role}.txt").replace("<report>", shlex.quote(str(report))).strip())
+    parts.append(read(TEMPLATES / f"return-{role}.txt").replace("<report>", shlex.quote(str(report_file))).strip())
+if stem and role != "runner":
+    parts.append(f"Write {report_file}, then, before handing back, "
+                 f"{from_repo('plan', 'work', 'put', stem, str(report_file), '--name', report.name)}.")
+    handoff = "handoff-" + report.name.removeprefix("report-")
+    parts.append(f"On `Outcome: Handoff`, also "
+                 f"{from_repo('plan', 'work', 'put', stem, str(scratch_dir / handoff), '--name', handoff)} "
+                 f"and use `{handoff}` in the BEES line.")
 
 text = "\n\n".join(parts) + "\n"
 if stem:
@@ -240,4 +256,9 @@ else:
     work_dir.mkdir(parents=True, exist_ok=True)
     brief.write_text(text)
 print(f"{brief} · {len(text.splitlines())} lines")
-print(f"Hand-off: Read {brief} and do what it says.")
+if stem:
+    out = scratch_dir / brief.name
+    fetch = from_repo("plan", "work", "get", stem, brief.name, "--out", str(out))
+    print(f"Hand-off: Fetch your brief: {fetch}; then read {out} and do what it says.")
+else:
+    print(f"Hand-off: Read {brief} and do what it says.")

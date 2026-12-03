@@ -12,11 +12,14 @@ brief's work, a **round** one wrapper call; context × turns is the cost the rul
 
 ## Setup (every new bees session)
 
-Read, in order, nothing else: each plan the owner names with its `<plan>.status.md` (on the work tool, `work plan show <stem>`), whole (`plan`
-skill "Checklist"), then `tools/workspace.sh list`: the whole state, committed at every landing and every stop, so any
-machine resumes from it. Open a unit's section (`sed -En '/^### <unit> ·/,/^#{1,3} /p'`) only when
-a decision of yours turns on it. The status file's Rules override the defaults. Every decision takes the first row that fits;
-the owner is never asked mid-run, since a question stalls the run on them:
+Read, in order, nothing else: each plan the owner names — if `bees-route plan` prints `tool`,
+`work plan show <stem> --doc` and `work plan show <stem> --state`, its Rules from that state and item
+sections from `--doc`; otherwise the plan and its `<plan>.status.md`, whole (`plan` skill
+"Checklist") — then `tools/workspace.sh list`: the whole state, committed at every landing and every stop, so any
+machine resumes from it. Open a unit's section (`sed -En '/^### <unit> ·/,/^#{1,3} /p'`, over `--doc` on the tool) only when
+a decision of yours turns on it. The plan's Rules override the defaults. Every decision takes the first row that fits;
+on the legacy decision route the owner is never asked mid-run, since a question stalls the run on
+them (on the tool, owner decisions follow "Repos on the work tool"):
 
 | row | do |
 |---|---|
@@ -95,11 +98,13 @@ later is an `escape` line.
 - [ ] 5. Run: score and route ("Routing"); roster resources → slots → order; delegate, continue
          or spawn (reference/briefs.md "Continue or spawn").
 - [ ] 6. Each hand-back: evaluate; schedule the startable units into the free lanes first; then
-         land in the background, reuse its lane, start its review ("Status and acceptance");
+         on the legacy route, land in the background, reuse its lane, start its review ("Status
+         and acceptance"; on the tool, review then land, "Repos on the work tool");
          route every gap ("Intake"); report. Nothing `ready` after rechecking blocks as in
          "Round" step 2, and no in-flight work can clear them → in a round, defer the blocked
          units ("Round" step 3); otherwise report starvation and stop.
-- [ ] 7. Close once every covered item and fix unit has landed with a `review:` line and no
+- [ ] 7. On the tool, close by the plan skill's `work plan close` route → "Plan close". On the
+         legacy route, close once every covered item and fix unit has landed with a `review:` line and no
          open Critical or Major Fixes line names one. A repo whose gate rule keeps its gate out
          of plans (nono4u PROC-11) has no GATE row: its plan closes on that alone → "Plan close".
          A repo holding `tools/gate.sh` adds a GATE row, run once its items landed, even with
@@ -185,8 +190,12 @@ reviewed as usual, against its quoted row and the rules its Covers cites, and th
 `~/.claude/skills/bees/scripts/bees-brief --plan <plan>.md --units <ids> --kind impl --round <N>`
 builds a Claude bee's brief, `--include`-ing the slot block (nono4u
 `.claude/skills/workspaces/templates/lane-brief.txt`) with a `--set` per placeholder; stdin, a
-quoted heredoc, carries only `Piece:`, `Decision:` and `Conflicts:` lines the plan lacks. `reuse`
-the lane first; hand over `Read <brief> and do what it says.` Read
+quoted heredoc, carries only `Piece:`, `Decision:` and `Conflicts:` lines the plan lacks. From the
+plan repo, if `bees-route plan` prints `tool`, pass `--plan <stem>` for a plan-section brief,
+`--work <stem>` for a work-only brief, and `bees-watch --plan <stem>` for plan-wide monitoring.
+Put/fetch plan-owned artifacts through `work plan work`; use a scratch out-file for the round
+wrapper. Otherwise use the paths shown. `reuse` the lane first; hand over the `Hand-off:` line
+bees-brief prints. Read
 [`reference/briefs.md`](reference/briefs.md) for any kind but `impl`, a scout, a blocker or an
 owner question.
 
@@ -198,16 +207,19 @@ yours to judge, never an automatic re-run; `needs-decision` or `blocked` goes to
 ## Watching rounds
 
 A background task is inspected, never waited on. Launch each codex round as its own Bash call with
-`run_in_background: true`, out-file `docs/plans/<plan>.work/review-<unit>-r<N>.txt`, N
-counting up per unit; check it with `~/.claude/skills/bees/scripts/bees-watch <out-file>`
-or `--dir <plan>.work`. Read [`reference/watching.md`](reference/watching.md) on a flag or a
+`run_in_background: true`, its out-file named `review-<unit>-r<N>.txt`, N counting up per unit. On
+the tool route, launch with a scratch out-file and watch the live round with
+`~/.claude/skills/bees/scripts/bees-watch <scratch-out-file>`; put the round output and sidecars with
+`work plan work put <stem> <file>` so `bees-watch --plan <stem>` can inspect them. On the legacy
+route, use `docs/plans/<plan>.work/review-<unit>-r<N>.txt` and watch it by path or with `--dir
+<plan>.work`. Read [`reference/watching.md`](reference/watching.md) on a flag or a
 termination; a stuck round goes to the owner in one line. A bee's hand-back with a BEES line is
 final even when the harness says it still waits on its own background work: in the same turn,
 `TaskStop` it and act on the result, since no later notification is due.
 
 ## Status and acceptance
 
-In an unmigrated repo (else "Repos on the work tool"), a plan keeps state in `<plan>.status.md`, a copy of [`templates/status.md`](templates/status.md),
+Unless `bees-route plan` prints `tool` (then "Repos on the work tool"), a plan keeps state in `<plan>.status.md`, a copy of [`templates/status.md`](templates/status.md),
 and `<plan>.log.md`, committed, nothing derived. The status file holds only unfinished work: a
 line whose work is done is deleted, never struck or marked ✅, because the checklist, the log and
 `git log --grep` already record it and a growing file is reread every session. `Next` lists only
@@ -241,9 +253,9 @@ edit buries the landings in the history.
 
 ## Fixes
 
-Each Critical or Major finding is one status-file line (unmigrated repos), `- [ ] <id> · <item> · <severity> ·
+Each Critical or Major finding is one status-file line on the legacy route, `- [ ] <id> · <item> · <severity> ·
 <reviewer's exact fix> (<review file>)`, deleted once its fix lands (on the work tool: a `fixes` line
-through `work plan state put`, removed only after `work plan fix <id> --sha` records its commit); never a checklist row. Critical and Major take the next free lane before any new item, and a Critical blocks every
+through `work plan state put`, removed only after `work plan fix <stem> <id> --sha <sha>` records its commit); never a checklist row. Critical and Major take the next free lane before any new item, and a Critical blocks every
 not-started item depending on the faulty one; a Minor runs only in an idle lane, else is routed
 like any gap ("Intake"); a Nit rides with a fix unit. No exact fix: a diagnosis first.
 One review's lines are one fix unit `<item>-fix<n>`: `reuse <lane> --unit <item>-fix<n> --base
@@ -252,8 +264,8 @@ hands back, codex `--kind recheck` on `git diff <base>..HEAD` until every id is 
 ([review.md "Once per unit"](reference/review.md#once-per-unit)); then land it
 (nono4u: `workspaces` "Integrate a lane") with the subject `fix(<scope>): <item> <ids> — <summary>`
 and no mark; a rebase conflict returns to the implementor, and its resolution diff is rechecked
-before landing again; then the repository's landing-review rule (nono4u PROC-10). Log each recheck `[<item>-fix<n>] review: <sha> recheck
-<APPROVE | ids open> (<file>)`. A finding closed by evidence or a reasoned disposition, changing
+before landing again; then the repository's landing-review rule (nono4u PROC-10). Legacy: log each recheck as `[<item>-fix<n>] review: <sha> recheck
+<APPROVE | ids open> (<file>)`. Tool: store each pre-landing recheck artifact with `work plan work put <stem> <file>`. After a clean recheck and landing, for each resolved finding run `work plan fix <stem> <finding-id> --sha <landed-fix-sha>`, then record the landing review with `work plan review <stem> <finding-id> --sha <landed-fix-sha> --verdict <clean|findings> --file <review-artifact-name>`, and remove the resolved Fixes line with `work plan state put`. A finding closed by evidence or a reasoned disposition, changing
 nothing in the reviewed artifact, is no fix unit and gets no recheck, since there is no delta to
 check: delete its line and log `[<item>] decision: <id> closed — <the evidence or reason>`.
 
@@ -291,13 +303,24 @@ questions, deferral and landing — since a rule the tool enforces and a skill r
   area's journeys as proposals (`work file proposal '<json>'`), show them as one batch with
   `work proposal show-batch <ids>`, and accept on the owner's yes with `work proposal accept <ids>
   --batch <token>`.
-- **Owner decisions are proposals**, in place of `Q<n>` lines and DESIGN rows. A skill-home answer
-  is committed to the skill repo (`~/.config`) first and accepted with `--skill-commit <sha>`,
-  since the tool checks that commit makes the edit.
+- **Owner decisions are proposals**, in place of `Q<n>` lines and DESIGN rows. File each owner
+  decision as a proposal with its home, Why and default. Show every proposed edit together with
+  `work proposal show-batch <ids>` and accept that batch on the owner's yes. When work needs a
+  decision before then, run `work default use <proposal> --on <entry|stem:item> [--step <step>]`;
+  use the emitted trailers when proceeding, and stop that step if the tool files an owner action or
+  refuses the default. A skill-home answer is committed to the skill repo (`~/.config`) first and
+  accepted with `--skill-commit <sha>`, since the tool checks that commit makes the edit.
+- **Planning and landing on the tool**: update the plan with `work plan doc put <stem> --from
+  <file>` and move it with `work plan stage <stem> <stage>`; record the group in item Covers, not
+  `Rows:`. Start with `work item start <stem> <item> --lane <lane>`; record a clean tip review with
+  `work plan review <stem> <item> --sha <tip> --base <reviewed-base> --verdict clean --file
+  <review-artifact-name>`, then `work land <stem> <item> --from <tip>` and review the landing. Status-file stage moves, `Rows:` reservations and
+  land-before-review are the legacy route.
 - **Round** steps 2–3 select by `work overlaps`, each pair settled (`work settle`), then whole
   `work next --groups` groups in order, one planner per group, replacing the 15–20-row selection
-  and the batch plan. A planner may split its group and drops an entry only with `work plan cover
-  <stem> <item> --remove <id>`, which leaves it unreserved for `next`.
+  and the batch plan. A planner may split its group. Record any planned drops during drafting.
+  Once the plan is approved and before dispatch, remove each covered drop with `work plan cover
+  <stem> <item> --remove <id>`; it returns to `next` unreserved.
 
 ## What you say to the user
 

@@ -6,6 +6,7 @@ set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 SCRIPT="$here/../scripts/bees-watch"
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
+. "$(dirname "$0")/fixtures/unmigrated-home.sh"
 W="$TMP/p.work"; LOG="$TMP/p.log.md"; mkdir "$W"
 fail=0
 

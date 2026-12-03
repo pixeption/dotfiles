@@ -8,6 +8,7 @@ set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 SCRIPT="$here/../scripts/bee-context-nudge"
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
+. "$(dirname "$0")/fixtures/unmigrated-home.sh"
 fail=0
 
 new_case() { # new_case <name>: fresh project dir, session id and TMPDIR

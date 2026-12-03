@@ -15,9 +15,9 @@
 # In --dir mode a failed or DEAD round is history, not flagged, once its unit has a newer round or
 # a `[<unit>] review:` line in <plan>.log.md. --dir reads only round logs named
 # review-<units>-r<N>.txt.log, never opencode-serve-<port>.log.
-# --plan reads the rounds from `work plan work path` and the review lines from the plan's events
-# (`work plan show --events --json`); it needs plans on the tool, and --dir is refused once they are
-# (bees-route says which).
+# --plan fetches the rounds and their sidecars with `work plan work list` and `get` into a scratch
+# directory and reads the review lines from the plan's events (`work plan show --events --json`);
+# it needs plans on the tool, and --dir is refused once they are (bees-route says which).
 # A quiet BUSY round says whether opencode-activity sees a tool or a model stream; one sample cannot
 # tell a slow stream from a stalled one, so stalls are opencode-round's call (it compares samples).
 # Each server call gives up after BEES_WATCH_TIMEOUT seconds (default 5), so a wedged server makes
@@ -38,11 +38,19 @@ while [ $# -gt 0 ]; do
   esac
 done
 scripts="$(dirname "$0")"
+fetch_rounds() {
+  local names name
+  names="$("$scripts/work" plan work list "$plan")" || return 1
+  for name in $names; do
+    [[ "$name" == review-*-r[0-9]*.txt* ]] || continue
+    "$scripts/work" plan work get "$plan" "$name" --out "$dir/$name" >/dev/null || return 1
+  done
+}
 if [ -n "$dir$plan" ]; then
   route="$("$scripts/bees-route" plan)" || exit 2
   case "$route${plan:+ stem}" in
     tool) echo "bees-watch: plans are on the tool here; pass --plan <stem>, not --dir" >&2; exit 2 ;;
-    "tool stem") dir="$("$scripts/work" plan work path "$plan")" || exit 2 ;;
+    "tool stem") dir="$(mktemp -d)"; trap 'rm -rf "$dir"' EXIT; fetch_rounds || exit 2 ;;
     "unsupported stem") echo "bees-watch: the pinned tool has no plan commands; pass --dir <plan>.work" >&2; exit 2 ;;
     "unmigrated stem") echo "bees-watch: this repo is not on the tool; pass --dir <plan>.work" >&2; exit 2 ;;
   esac
@@ -71,7 +79,10 @@ reviewed() {
   else grep -qF "[$1] review:" "${dir%.work}.log.md" 2>/dev/null; fi
 }
 review_items=""
-[ -n "$plan" ] && review_items="$("$scripts/work" plan show "$plan" --events --json | jq -r '.[] | select(.kind == "review") | .item')"
+if [ -n "$plan" ]; then
+  events="$("$scripts/work" plan show "$plan" --events --json)" || exit 2
+  review_items="$(jq -r '.[] | select(.kind == "review") | .item' <<<"$events")" || exit 2
+fi
 activity_bin="$(dirname "$0")/../../codex-implementor/scripts/opencode-activity"
 [ -x "$activity_bin" ] || { echo "bees-watch: missing dependency $activity_bin — install the codex-implementor skill beside bees" >&2; exit 2; }
 activity() { "$activity_bin" "$url" "$(cat "$1.cwd" 2>/dev/null)" "$2" 2>/dev/null; }

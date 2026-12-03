@@ -46,7 +46,8 @@ The lane is `reuse`d before dispatch because the bee only claims it.
   review of its own work. A retiring holder's last message may start `[bees:handover]` to pass the
   refusal. A `handoff` result's successor is a fresh agent of the same type on the same unit at the next
   round, holding its slot by handover, briefed with `Piece: continue from <handoff file>` — never a
-  replan, a split or a decision taken for it.
+  replan, a split or a decision taken for it. On the tool route the brief first has it run `work plan
+  work get <stem> <handoff-name> --out <successor-scratch>` from the plan repo, then read that file.
 
 ## Scout briefs
 

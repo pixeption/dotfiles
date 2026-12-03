@@ -18,6 +18,13 @@ check() { if eval "$2"; then ok "$1"; else bad "$1: $3"; fi; }
 
 git clone -q --branch main "$SRC" "$BEES_WORK_REPO" || { echo "FAIL cannot clone $SRC"; exit 1; }
 mkdir -p "$HOME"; "$BEES_WORK_REPO/tools/install.sh"
+drop_stages() { # drop_stages <from> <to> <message>: commits the tool without the modules of STAGES[from:to]
+  local modules
+  modules=$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); from worktool.stages import STAGES
+print(" ".join(f"worktool/{m}.py" for s in STAGES[int(sys.argv[2]):int(sys.argv[3])] for m in s.modules))' "$BEES_WORK_REPO" "$1" "$2")
+  git -C "$BEES_WORK_REPO" rm -q $modules && git -C "$BEES_WORK_REPO" commit -qm "$3"
+}
+drop_stages 2 99 "second stage only"
 second=$(git -C "$BEES_WORK_REPO" rev-parse HEAD)
 
 PLAN=$'# Plan\n\n| ID | Item | Status |\n|---|---|---|\n| [X](#x) | Reviewed | ☐ |\n\n## Requirements\n\n| R1 | must |\n\n## Items\n\n### U-01 · first\n\nSECTION-BODY\n'
@@ -38,9 +45,7 @@ S2="$TMP/second"; fixture "$S2" init; pin "$S2" "$second"
 S1="$TMP/first"; fixture "$S1" init
 U="$TMP/unmigrated"; fixture "$U"
 
-modules=$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); from worktool.stages import STAGES
-print(" ".join(f"worktool/{m}.py" for s in STAGES[1:] for m in s.modules))' "$BEES_WORK_REPO")
-git -C "$BEES_WORK_REPO" rm -q $modules && git -C "$BEES_WORK_REPO" commit -qm "first stage only"
+drop_stages 1 2 "first stage only"
 first=$(git -C "$BEES_WORK_REPO" rev-parse HEAD)
 pin "$S1" "$first"
 
