@@ -51,7 +51,7 @@ if [ -n "$dir$plan" ]; then
   case "$route${plan:+ stem}" in
     tool) echo "bees-watch: plans are on the tool here; pass --plan <stem>, not --dir" >&2; exit 2 ;;
     "tool stem") dir="$(mktemp -d)"; trap 'rm -rf "$dir"' EXIT; fetch_rounds || exit 2 ;;
-    "unsupported stem") echo "bees-watch: the pinned tool has no plan commands; pass --dir <plan>.work" >&2; exit 2 ;;
+    "unsupported stem") echo "bees-watch: the work tool has no plan commands; pass --dir <plan>.work" >&2; exit 2 ;;
     "unmigrated stem") echo "bees-watch: this repo is not on the tool; pass --dir <plan>.work" >&2; exit 2 ;;
   esac
   for l in "$dir"/review-*-r[0-9]*.txt.log; do f="${l%.log}"; [ -e "$f" ] || [ -e "$l" ] && files+=("$f"); done

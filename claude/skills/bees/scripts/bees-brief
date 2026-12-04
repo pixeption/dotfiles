@@ -18,7 +18,7 @@ plan is read with `work plan show <stem> --doc`, its sections are pointed at thr
 and the brief is stored with `work plan work put`. The hand-off fetches it with `work plan work get`
 to a scratch file, and the report is written to a scratch file and stored with `work plan work put`,
 both run through the absolute wrapper from the plan repo, so no worker reads a storage path. A stem is refused where plans are not on the
-tool, saying whether the repo is unmigrated or its pinned tool lacks plans, and a path is refused
+tool, saying whether the repo is unmigrated or its work tool lacks plans, and a path is refused
 where they are.
 --kind run runs the commands stdin names (slot, target SHA, commands): no plan section, only
 codex-implementor's run contract.
@@ -131,7 +131,7 @@ def plan_stem(arg):
     if given and route == "unmigrated":
         fail(f"{arg}: this repo is not on the tool; pass the plan's .md or .work path")
     if given and route == "unsupported":
-        fail(f"{arg}: the pinned tool has no plan commands; pass the plan's .md or .work path")
+        fail(f"{arg}: the work tool has no plan commands; pass the plan's .md or .work path")
     if not given and route == "tool":
         fail(f"{arg}: plans are on the tool here; pass the plan's stem")
     return arg if given else None

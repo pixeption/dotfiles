@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # The real bees-watch and bees-brief entry points against fixture repos through the skill's work
-# wrapper and a pinned tool: a second-stage pin routes plans through the tool, a first-stage pin
-# keeps them on the legacy files, an unmigrated repo runs without the tool. The tool is a clone of
-# BEES_WORK_REPO's main (default ~/code/bees-work); HOME, the launcher cache and the tool repo all
-# live in a throwaway directory, so nothing outside it changes.
+# wrapper and stub tools, each run at its main's newest commit: a second-stage tool routes plans
+# through the tool, a first-stage tool keeps them on the legacy files, an unmigrated repo runs
+# without the tool. The tools are clones of BEES_WORK_REPO's main (default ~/code/bees-work); HOME,
+# the launcher cache and the tool repos all live in a throwaway directory, so nothing outside it
+# changes.
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 SCRIPTS="$here/../scripts"
@@ -25,31 +26,24 @@ print(" ".join(f"worktool/{m}.py" for s in STAGES[int(sys.argv[2]):int(sys.argv[
   git -C "$BEES_WORK_REPO" rm -q $modules && git -C "$BEES_WORK_REPO" commit -qm "$3"
 }
 drop_stages 2 99 "second stage only"
-second=$(git -C "$BEES_WORK_REPO" rev-parse HEAD)
+TOOL1="$TMP/tool-first"; git clone -q --branch main "$BEES_WORK_REPO" "$TOOL1"
+(BEES_WORK_REPO="$TOOL1" drop_stages 1 2 "first stage only")
 
 PLAN=$'# Plan\n\n| ID | Item | Status |\n|---|---|---|\n| [X](#x) | Reviewed | ☐ |\n\n## Requirements\n\n| R1 | must |\n\n## Items\n\n### U-01 · first\n\nSECTION-BODY\n'
 fixture() { # fixture <dir> [init]: a repo with one commit, its work store initialised when asked
   git init -q -b main "$1" && git -C "$1" commit -q --allow-empty -m init
   [ $# -eq 1 ] || (cd "$1" && "$BEES_WORK_REPO/bin/work" init --project fixture >/dev/null)
 }
-pin() { # pin <repo> <sha>: sets tool.commit in the config file init committed
-  local cfg; cfg="$1/$(git -C "$1" ls-files | grep 'config\.json$')"
-  python3 -I -c 'import json, sys; c = json.load(open(sys.argv[1])); c["tool"]["commit"] = sys.argv[2]; json.dump(c, open(sys.argv[1], "w"))' "$cfg" "$2"
-  git -C "$1" commit -qam pin
-}
 legacy_plan() { printf '%s' "$PLAN" > "$1/plan.md"; }
-brief() { (cd "$1" && shift && printf 'Objective: test.\n' | "$SCRIPTS/bees-brief" "$@" 2>&1); }
-watch() { (cd "$1" && shift && "$SCRIPTS/bees-watch" "$@" --url http://127.0.0.1:9 2>&1); }
+tool_of() { [ "$1" == "$S1" ] && echo "$TOOL1" || echo "$BEES_WORK_REPO"; }
+brief() { (cd "$1" && export BEES_WORK_REPO="$(tool_of "$1")" && shift && printf 'Objective: test.\n' | "$SCRIPTS/bees-brief" "$@" 2>&1); }
+watch() { (cd "$1" && export BEES_WORK_REPO="$(tool_of "$1")" && shift && "$SCRIPTS/bees-watch" "$@" --url http://127.0.0.1:9 2>&1); }
 
-S2="$TMP/second"; fixture "$S2" init; pin "$S2" "$second"
+S2="$TMP/second"; fixture "$S2" init
 S1="$TMP/first"; fixture "$S1" init
 U="$TMP/unmigrated"; fixture "$U"
 
-drop_stages 1 2 "first stage only"
-first=$(git -C "$BEES_WORK_REPO" rev-parse HEAD)
-pin "$S1" "$first"
-
-check route-per-stage '[ "$(cd "$S2" && "$SCRIPTS/bees-route" plan) $(cd "$S1" && "$SCRIPTS/bees-route" plan) $(cd "$U" && "$SCRIPTS/bees-route" plan)" == "tool unsupported unmigrated" ]' \
+check route-per-stage '[ "$(cd "$S2" && "$SCRIPTS/bees-route" plan) $(cd "$S1" && BEES_WORK_REPO="$TOOL1" "$SCRIPTS/bees-route" plan) $(cd "$U" && "$SCRIPTS/bees-route" plan)" == "tool unsupported unmigrated" ]' \
   "want tool unsupported unmigrated"
 
 # Second stage: the plan and its rounds live in the tool.
@@ -77,7 +71,7 @@ out=$(watch "$S2" --dir "$S2/plan.work"); code=$?
 check tool-watch-refuses-dir '[ $code == 2 ] && grep -q "plans are on the tool" <<<"$out"' "exit $code: $out"
 
 # First stage and unmigrated: plans stay on the legacy files, and a stem says why it cannot route.
-for case in "S1:the pinned tool has no plan commands" "U:this repo is not on the tool"; do
+for case in "S1:the work tool has no plan commands" "U:this repo is not on the tool"; do
   name=${case%%:*}; repo=${!name}; why=${case#*:}
   legacy_plan "$repo"; head=$(git -C "$repo" rev-parse HEAD)
   out=$(brief "$repo" --plan plan.md --units U-01 --kind impl); code=$?
