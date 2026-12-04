@@ -25,9 +25,10 @@ drop_stages() { # drop_stages <from> <to> <message>: commits the tool without th
 print(" ".join(f"worktool/{m}.py" for s in STAGES[int(sys.argv[2]):int(sys.argv[3])] for m in s.modules))' "$BEES_WORK_REPO" "$1" "$2")
   git -C "$BEES_WORK_REPO" rm -q $modules && git -C "$BEES_WORK_REPO" commit -qm "$3"
 }
-drop_stages 2 99 "second stage only"
-TOOL1="$TMP/tool-first"; git clone -q --branch main "$BEES_WORK_REPO" "$TOOL1"
-(BEES_WORK_REPO="$TOOL1" drop_stages 1 2 "first stage only")
+drop_stages 2 99 "second stage only" || exit 1
+TOOL1="$TMP/tool-first"
+git clone -q --branch main "$SRC" "$TOOL1" || exit 1
+(BEES_WORK_REPO="$TOOL1" drop_stages 1 99 "first stage only") || exit 1
 
 PLAN=$'# Plan\n\n| ID | Item | Status |\n|---|---|---|\n| [X](#x) | Reviewed | ☐ |\n\n## Requirements\n\n| R1 | must |\n\n## Items\n\n### U-01 · first\n\nSECTION-BODY\n'
 fixture() { # fixture <dir> [init]: a repo with one commit, its work store initialised when asked
