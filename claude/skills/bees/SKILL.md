@@ -309,7 +309,9 @@ questions, deferral and landing — since a rule the tool enforces and a skill r
   owner's yes with `work proposal accept <ids> --batch <token>`; one yes creates each spec with
   its journeys.
 - **Owner decisions are proposals**, in place of `Q<n>` lines and DESIGN rows. File each owner
-  decision as a proposal with its home, Why and default. Show every proposed edit together with
+  decision as a proposal with its home, Why and default. Write the Why in plain words and give a
+  concrete example of the problem this proposal solves, so the owner can decide without following
+  references. IDs can back up the explanation; they cannot replace it. Show every proposed edit together with
   `work proposal show-batch <ids>` and accept that batch on the owner's yes. When work needs a
   decision before then, run `work default use <proposal> --on <entry|stem:item> [--step <step>]`;
   use the emitted trailers when proceeding, and stop that step if the tool files an owner action or
