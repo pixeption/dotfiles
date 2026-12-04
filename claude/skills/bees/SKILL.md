@@ -312,7 +312,10 @@ questions, deferral and landing — since a rule the tool enforces and a skill r
   decision as a proposal with its home, Why and default. Write the Why in plain words and give a
   concrete example of the problem this proposal solves, so the owner can decide without following
   references. IDs can back up the explanation; they cannot replace it. Show every proposed edit together with
-  `work proposal show-batch <ids>` and accept that batch on the owner's yes. When work needs a
+  `work proposal show-batch <ids>` and accept that batch on the owner's yes. A change the owner
+  asked for in their own words — a proposal or a requirement edit it forces — already has that
+  yes: file, accept and report it without asking again, since re-asking only repeats their
+  request. When work needs a
   decision before then, run `work default use <proposal> --on <entry|stem:item> [--step <step>]`;
   use the emitted trailers when proceeding, and stop that step if the tool files an owner action or
   refuses the default. A skill-home answer is committed to the skill repo (`~/.config`) first and
