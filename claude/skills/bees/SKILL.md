@@ -302,10 +302,12 @@ questions, deferral and landing — since a rule the tool enforces and a skill r
   does, wants and worries about, in their words — and draw the specs from that conversation, not
   from direct or multiple-choice questions, which steer the answer. Play back what you heard, ask
   a follow-up only where a rule is still unclear, and give a concrete example (a number, a screen,
-  a player's move) whenever you suggest a rule. File the specs and the
-  area's journeys as proposals (`work file proposal '<json>'`), show them as one batch with
-  `work proposal show-batch <ids>`, and accept on the owner's yes with `work proposal accept <ids>
-  --batch <token>`.
+  a player's move) whenever you suggest a rule. File the specs as proposals (`work file proposal
+  '<json>'`), each new spec listing its journeys inline in `after.journeys` as `{title, body}`
+  (an existing journey by its ID); file `journey:new:<AREA>` only for a journey of specs that
+  already exist. Show them as one batch with `work proposal show-batch <ids>`, and accept on the
+  owner's yes with `work proposal accept <ids> --batch <token>`; one yes creates each spec with
+  its journeys.
 - **Owner decisions are proposals**, in place of `Q<n>` lines and DESIGN rows. File each owner
   decision as a proposal with its home, Why and default. Show every proposed edit together with
   `work proposal show-batch <ids>` and accept that batch on the owner's yes. When work needs a
