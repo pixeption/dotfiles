@@ -298,8 +298,11 @@ questions, deferral and landing — since a rule the tool enforces and a skill r
   transition whose preconditions fail. A refusal states the rule; act on its message.
 - **Shape specs with the owner** on a new project or feature, and offer it unprompted when work
   first reaches an area where `work list specs --area <area>` is empty, since rules otherwise
-  arrive only when a decision blocks work. Ask one question at a time, each with your recommended
-  answer and a concrete example (a number, a screen, a player's move). File the specs and the
+  arrive only when a decision blocks work. Talk the feature through casually — what the owner
+  does, wants and worries about, in their words — and draw the specs from that conversation, not
+  from direct or multiple-choice questions, which steer the answer. Play back what you heard, ask
+  a follow-up only where a rule is still unclear, and give a concrete example (a number, a screen,
+  a player's move) whenever you suggest a rule. File the specs and the
   area's journeys as proposals (`work file proposal '<json>'`), show them as one batch with
   `work proposal show-batch <ids>`, and accept on the owner's yes with `work proposal accept <ids>
   --batch <token>`.
