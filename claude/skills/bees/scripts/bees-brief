@@ -33,12 +33,7 @@ codex-implementor's run contract.
 needs Fixes: and Filter: lines and Review: (the review report and finding ids; the original item's
 filter) or Gate: (the gate evidence, tested SHA and failing checks; the repair's verification
 filter). A gate repair of unknown cause is a codex diagnosis first
-(--kind advise); its recheck names the same gate evidence. A recheck names its fix unit's newest
-report-<units>[-fix<n>]-fix-r<N>.md, read beside its brief in the scratch dir, which is shared per
-repo and plan or entry, or else fetched from the tool, so evidence the fix recorded outside its diff
-is checked; a fix the orchestrator made itself has no report, so its recheck's
-stdin names the commits on a Fix commits: line instead; a planning review's fix is a doc put, named
-by a Doc edit: <stem> line that points the recheck at that plan doc; a recheck with none of the three fails.
+(--kind advise); its recheck names the same gate evidence. See reference/briefs.md for the evidence a recheck accepts.
 --codex, for --kind review or recheck, briefs a codex round's -p: codex-round keeps only the final
 message, so templates/return-reviewer-codex.txt asks for the whole review there and no report file.
 --kind advise asks an advisor a question meant for the owner: advisor rules, no return contract.
@@ -308,7 +303,7 @@ if set(values) - used:
 if a.kind == "recheck" and fix_report:
     parts.append(read(TEMPLATES / "recheck-fix-report.txt").replace("<fix report>", shlex.quote(str(fix_report))).strip())
 if doc_edit:
-    parts.append(f"Delta: the fix is an edit of plan {doc_edit[1]}; recheck it in\n"
+    parts.append("Delta: recheck the listed findings against the plan doc below. This recheck has no fix diff or commit hash.\n"
                  f"  {in_work_repo()} {shlex.quote(str(WORK))} plan show {shlex.quote(doc_edit[1])} --doc")
 if a.kind in STAGE_BLOCK:
     parts.append(read(TEMPLATES / STAGE_BLOCK[a.kind]).strip())
