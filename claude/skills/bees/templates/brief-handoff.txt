@@ -1,0 +1,1 @@
+Hand-off: Read <brief file> and do what it says.

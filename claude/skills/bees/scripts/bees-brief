@@ -279,4 +279,4 @@ readable.write_text(text)
 if stem:
     work("plan", "work", "put", stem, str(readable))
 print(f"{readable} · {len(text.splitlines())} lines")
-print(f"Hand-off: Read {readable} and do what it says.")
+print(read(TEMPLATES / "brief-handoff.txt").replace("<brief file>", str(readable)).strip())
