@@ -109,14 +109,15 @@ an `escape` line.
 - [ ] 5. Run: score and route ("Routing"); roster resources → slots → order; delegate, continue
          or spawn (reference/briefs.md "Continue or spawn").
 - [ ] 6. Each hand-back: evaluate; schedule the startable units into the free lanes first; then
-         on the legacy route, land in the background, reuse its lane, start its review ("Status
-         and acceptance"; on the tool, review then land, "Repos on the work tool");
+         on the tool review then land ("Repos on the work tool"); unmigrated, land in the
+         background, reuse its lane and start its review ([unmigrated.md "Status file, log and
+         landing"](reference/unmigrated.md#status-file-log-and-landing));
          route every gap ("Intake"); report. Nothing `ready` after rechecking blocks as in
          "Round" step 2, and no in-flight work can clear them → in a round, defer the blocked
          units ("Round" step 3); otherwise report starvation and stop.
 - [ ] 7. On the tool, close by the plan skill's `work plan close` route → "Plan close". On the
-         legacy route, close once every covered item and fix unit has landed with a `review:` line and no
-         open Critical or Major Fixes line names one. A repo whose gate rule keeps its gate out
+         legacy route, close once [unmigrated.md "Legacy close"](reference/unmigrated.md#legacy-close)
+         allows. A repo whose gate rule keeps its gate out
          of plans (nono4u PROC-11) has no GATE row: its plan closes on that alone → "Plan close".
          A repo holding `tools/gate.sh` adds a GATE row, run once its items landed, even with
          reviews out: a `bee-haiku` run of the full suites on its target SHA. Red → Fixes line
@@ -128,30 +129,13 @@ an `escape` line.
 
 ## Round
 
-A round (a repo's `/autopilot`) plans and runs the repo's delegated work with no owner step, until usage runs out. Its backlog,
-status and log edits, deferral and landing, step 2's selection and the batch plan's `Rows:` line
-are for unmigrated repos; on the tool, "Repos on the work tool" replaces them:
+A round (a repo's `/autopilot`) plans and runs the repo's delegated work with no owner step, until usage runs out. On the tool,
+"Repos on the work tool" Round replaces its selection, backlog, status and log edits, deferral and
+landing; unmigrated, each step names its procedure in [`reference/unmigrated.md`](reference/unmigrated.md):
 
-1. **Sort**: brief the repo's designer `sort feedback` over every `unsorted` backlog row; write
-   each verdict as the row's Rules — the rule it breaks, `feedback`, or `Q<n>` with a DESIGN row
-   in the question shape, written where `reference/intake.md` puts it. A `duplicate <ID>`
-   verdict merges the row into `<ID>` — its words appended to that Description, its Rules added —
-   and deletes it, committed by path as `docs(backlog): merge <row> into <ID>`.
-2. **Unblock, then select.** First recheck every block in each open plan's status (`## Next`,
-   `## Blocked`) and each row's Description: a blocker that is a row gone from the backlog (its
-   finishing commit names it: `git log --grep <id>`) or a checked-off plan item is done — clear the
-   block, log `unblock: <item> — <blocker> landed <sha>`, and the item or row is startable again.
-   Then select 15–20 delegated rows (the repo's standing delegation), or every one when fewer are
-   eligible, since a plan's fixed cost — planning, gate, close — pays off only across many items:
-   rows the delegation leaves eligible — a row needs no rule of its own, only none it would break —
-   on no open plan's `Rows:` line, in the
-   delegation's priority order, then highest Severity first, filling from the next group or area
-   once one runs out. Before planning, a `bee-scout` checks the selected rows against the history
-   and the current code, since a row can outlive its fix: one already done is deleted by a commit
-   naming it and that evidence (`docs(backlog): <id> already done in <sha>`), one duplicating an
-   open row is merged as in step 1, and the next eligible row takes its place. A selected row
-   whose Description holds `Plan: <plan>.md`, naming a `ready`
-   plan, brings that plan into the round (step 3). None → step 5.
+1. **Sort** every `unsorted` backlog row: [unmigrated.md "Sort"](reference/unmigrated.md#sort).
+2. **Unblock, then select**: [unmigrated.md "Unblock and select"](reference/unmigrated.md#unblock-and-select).
+   None selected → step 5.
 3. **Plan** them as one plan (on the work tool, by group size: "Repos on the work tool" Round) (plan-lifecycle "Planning a plan"), a delegated plan, then run it
    through "Lifecycle" 5–8 to its close (step 7) and "Plan close". A plan a row brought skips
    planning: commit its `Stage: in progress` before its first dispatch, so no other round takes it, and
@@ -159,12 +143,9 @@ are for unmigrated repos; on the tool, "Repos on the work tool" replaces them:
    reds, a question with no default, a blocker nothing in the round clears, a missing capability —
    **defers**, so one stuck item never holds its plan's close; a fix unit defers its item. Collect
    the item and its dependents. Undo their landed work and fixes in reverse landing order across
-   the set, preserving plan, status, log and backlog bookkeeping. For each deferred item, restore
-   its backlog row if landing deleted it, or add one if it had none; set its State `deferred` and
-   record what landed, the blocker and last output, open Fixes and any unanswered question in its
-   Description. Remove its Fixes lines from status and its entries from `Rows:` and the gates, log
-   `defer: <item> — <reason>`, and carry on. A deferred unit with
-   unlanded work saves its lane branch as `keep/<item>`, named in the row, and its lane is parked
+   the set, unmigrated keeping its bookkeeping ([unmigrated.md "Deferral bookkeeping"](reference/unmigrated.md#deferral-bookkeeping)),
+   and carry on. A deferred unit with
+   unlanded work saves its lane branch as `keep/<item>` and its lane is parked
    (nono4u `workspaces` skill "Park a lane"), since an unparked lane holds its task branch and
    cannot be reused.
    **A plan never stops; it closes on what landed.** Past its budget it starts no new sub-item or
@@ -183,15 +164,16 @@ are for unmigrated repos; on the tool, "Repos on the work tool" replaces them:
 
 A round never schedules or polls itself.
 
-**Small rows skip planning**, since the full lifecycle on a few-line fix costs more than the fix.
+### Small rows skip planning
+
+Small rows skip planning, since the full lifecycle on a few-line fix costs more than the fix.
 Step 3 first splits the selected rows: **small rows** — each in one area, 2 points or less, its
 rule or `feedback` already confirmed — go into one minimal **batch plan**; the rest are planned as
 step 3 says. On the work tool, batch plans and a lone entry follow "Repos on the work tool" Round
-instead. The batch plan holds a `Rows:` line, committed before any dispatch so it reserves them; a
-checklist; one `### <ID> · <title>` item per row, quoting the row's Item and Description verbatim
-when created, since landing deletes the row before its review, with `**Covers:** <its rule IDs> ·
-<row>`; `Stage: ready`; a log; and, where the repo gates in plans, one `GATE-1` depending on every
-item. It has no brief,
+instead. The batch plan holds a checklist; one `### <ID> · <title>` item per row, with
+`**Covers:** <its rule IDs> · <row>`; and, where the repo gates in plans, one `GATE-1` depending
+on every item; unmigrated, also its `Rows:` line, row quotes, stage and log ([unmigrated.md
+"Batch plan bookkeeping"](reference/unmigrated.md#batch-plan-bookkeeping)). It has no brief,
 expansion or plan review: the implementor diagnoses, fixes and reports its verification list,
 which you accept under the `plan` skill's "Test budget" before landing; each item lands and is
 reviewed as usual, against its quoted row and the rules its Covers cites, and the gate, Fixes and
@@ -250,16 +232,10 @@ final even when the harness says it still waits on its own background work: in t
 
 ## Status and acceptance
 
-Unless the plan is on the tool (then "Repos on the work tool"), a plan keeps state in `<plan>.status.md`, a copy of [`templates/status.md`](templates/status.md),
-and `<plan>.log.md`, committed, nothing derived. The status file holds only unfinished work: a
-line whose work is done is deleted, never struck or marked ✅, because the checklist, the log and
-`git log --grep` already record it and a growing file is reread every session. `Next` lists only
-`<ID> after <IDs>`; a note for a later unit's brief goes into that unit's plan section. **Accepting** takes the hand-back's own count
-("Rules", evidence) for its whole filter, every fail-before and its Done when. Then land it,
-as a `run_in_background` Bash call since its reruns take minutes and a foreground landing idles every slot,
-by the repository's landing procedure (nono4u: `workspaces` "Integrate a lane", marking
-`<ID>=✅ <count>` and folding `<plan>.status.md`), log `[<ID>] accept: <sentence> — <count> green, <filter>, landed <new>, covers <IDs>`, write
-`<ID> · landed <new> · review <out-file>` in Now until its `review:` line is logged, and `reuse` the lane at once.
+On the tool, plan state, review and landing follow "Repos on the work tool"; unmigrated, the
+status file, log, landing and commit cadence follow [unmigrated.md "Status file, log and
+landing"](reference/unmigrated.md#status-file-log-and-landing). **Accepting** takes the hand-back's own count
+("Rules", evidence) for its whole filter, every fail-before and its Done when; then land it by that route.
 A plan whose status Rules set a token or point budget updates its Resources `Budget:` line at each hand-back — the new
 `.usage` totals and report `Cost:` figures, each counted once by name — and starts no new unit once
 the budget is spent (a `stop:` line); a round's plan follows "Round" step 3 instead. A sub-item
@@ -271,23 +247,18 @@ item with `--message` naming it and its sub-items.
 `~/.claude/skills/bees/scripts/bees-review-worktree --key <stem>/<ID> <repo> <new> codex-review -C {} …` (a skill's
 repo is its `~/.config`), which reviews `git show <new>` minus `docs/plans/<plan>.*` against the
 item's section over a detached worktree it removes however the review ends, at one path per `--key` so a recheck resumes its session and another plan's same item ID does not collide
-([`reference/review.md`](reference/review.md) to choose or brief a reviewer); log `[<ID>] review:
-<new> <clean | findings <ids> → Fixes> (<file>)`. On the tool, the context's `review` and `verdict`
+([`reference/review.md`](reference/review.md) to choose or brief a reviewer). On the tool, the context's `review` and `verdict`
 record the pre-landing review. After landing, use the detached-worktree `git show <new>` procedure above to review the landed commit.
 
 Log lines, their kinds (`accept`, `review`, `gate`, `decision`, `default`, `stop`, `escape`,
 `handoff`) and the owner-event markers follow the `plan` skill "Log"; `tools/digest.sh` reads them
-for the owner. **Commit cadence**: one commit per item, plan files
-folded into its landing by `land`. A docs-only commit, by path, happens only when the session
-stops: an owner wait, `ready` or the close. A handoff, dispatch, review line, decision, Resources
-or Now/Next edit stays uncommitted in integration and rides the next commit, since a commit per
-edit buries the landings in the history.
+for the owner.
 
 ## Fixes
 
-Each Critical or Major finding is one status-file line on the legacy route, `- [ ] <id> · <item> · <severity> ·
-<reviewer's exact fix> (<review file>)`, deleted once its fix lands (on the work tool: a `fixes` line
-through `work plan state put`, removed only after `work plan fix <stem> <id> --sha <sha>` records its commit); never a checklist row. Critical and Major take the next free lane before any new item, and a Critical blocks every
+Each Critical or Major finding is one Fixes line, never a checklist row: on the work tool a `fixes` line
+through `work plan state put`, removed only after `work plan fix <stem> <id> --sha <sha>` records its commit;
+unmigrated, a status-file line ([unmigrated.md "Fixes lines"](reference/unmigrated.md#fixes-lines)). Critical and Major take the next free lane before any new item, and a Critical blocks every
 not-started item depending on the faulty one; a Minor runs only in an idle lane, else is routed
 like any gap ("Intake"); a Nit rides with a fix unit. No exact fix: a diagnosis first.
 One review's lines are one fix unit `<item>-fix<n>`: `reuse <lane> --unit <item>-fix<n> --base
@@ -297,8 +268,7 @@ One review's lines are one fix unit `<item>-fix<n>`: `reuse <lane> --unit <item>
 ([review.md "Once per unit"](reference/review.md#once-per-unit)); then land it
 (nono4u: `workspaces` "Integrate a lane") with the subject `fix(<scope>): <item> <ids> — <summary>`
 and no mark; a rebase conflict returns to the implementor, and its resolution diff is rechecked
-before landing again; then the repository's landing-review rule (nono4u PROC-10). Legacy: log each recheck as `[<item>-fix<n>] review: <sha> recheck
-<APPROVE | ids open> (<file>)`. Tool: store each pre-landing recheck artifact with `work plan work put <stem> <file>`. After a clean recheck and landing, for each resolved finding run `work plan fix <stem> <finding-id> --sha <landed-fix-sha>`, then record the landing review with `work plan review <stem> <finding-id> --sha <landed-fix-sha> --verdict <clean|findings> --file <review-artifact-name>`, then write a JSON object containing only `fixes`, with the resolved line removed and all remaining lines retained, and run `work plan state put <stem> --from <file>`. A finding closed by evidence or a reasoned disposition, changing
+before landing again; then the repository's landing-review rule (nono4u PROC-10). Unmigrated: log each recheck as "Fixes lines" says. Tool: store each pre-landing recheck artifact with `work plan work put <stem> <file>`. After a clean recheck and landing, for each resolved finding run `work plan fix <stem> <finding-id> --sha <landed-fix-sha>`, then record the landing review with `work plan review <stem> <finding-id> --sha <landed-fix-sha> --verdict <clean|findings> --file <review-artifact-name>`, then write a JSON object containing only `fixes`, with the resolved line removed and all remaining lines retained, and run `work plan state put <stem> --from <file>`. A finding closed by evidence or a reasoned disposition, changing
 nothing in the reviewed artifact, is no fix unit and gets no recheck, since there is no delta to
 check: delete its line and log `[<item>] decision: <id> closed — <the evidence or reason>`.
 
@@ -326,7 +296,10 @@ concern (backlog, specs, plans) is on it when `~/.claude/skills/bees/scripts/bee
 prints `tool`, read from the pinned stage's `work commands`. Every `work …` in this skill runs as
 `~/.claude/skills/bees/scripts/work …`, from the work repo's checkout. For a concern on the tool these rules replace the
 text this skill scopes to unmigrated repos — backlog writes, status and log edits, `Q<n>` owner
-questions, deferral and landing — since a rule the tool enforces and a skill restates drifts:
+questions, deferral and landing — since a rule the tool enforces and a skill restates drifts.
+When `scripts/work` answers `not on the tool`, or `bees-route <command>` prints `unsupported` for
+the command a step needs, run that step by [`reference/unmigrated.md`](reference/unmigrated.md),
+whose section the step names:
 
 - **Work state only through `scripts/work`**: every read and write of backlog entries, specs,
   journeys and plan state (`work plan show`, `plan log`, `plan review`, `plan defer`, `defer`,

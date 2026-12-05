@@ -15,26 +15,22 @@ handoff needs only the preflight.
 
 A task plan (`plan` skill "Other plan formats") skips this section. SKILL.md "Lifecycle" steps 1–4, from `brief draft` to `ready`; the stage moves at
 each step. On the legacy route, change the status file's `Stage:` and commit by path only when
-stopping for the owner or reaching `ready` (SKILL.md "Status and acceptance"). On the tool route
+stopping for the owner or reaching `ready` ([unmigrated.md "Status file, log and landing"](unmigrated.md#status-file-log-and-landing)). On the tool route
 (SKILL.md "Repos on the work tool"), update the plan with `work plan doc put <stem> --from <file>`
 and move it with `work plan stage <stem> '<stage>'`; the tool records each transition (SKILL.md
 "Repos on the work tool"). Each review stage is at most two codex rounds, one discovery and one recheck of the
 fixes, never a round 3. While an owner answer holds the plan, `Stage: waiting on owner`, its
 Blocked line naming the stage it resumes once answered.
 
-0. `sort feedback`: the designer sorts every `unsorted` backlog row: a rule it breaks → Rules =
-   that rule ID (a fix row); clear in its own words → Rules = `feedback`; a conflict or unclear
-   words → a `Q<n>` owner question, Rules = `Q<n>` until answered, plus a journey entry when only
-   play can confirm it. A row is never added to a
-   plan already past `ready`, so the running plan is not disturbed; the next plan picks it up.
+0. `sort feedback`: the designer sorts every `unsorted` backlog row ([unmigrated.md
+   "Sort"](unmigrated.md#sort)). A row is never added to a plan already past `ready`, so the running plan is not disturbed; the next plan picks it up.
 1. `brief draft`: a planner drafts the requirements (`--kind plan-brief`, `--work <plan>.work`, or `--work <stem>` on the tool)
    for the plan the owner named or a round selected (`plan` skill "The brief: requirements"). Each
    requirement states an owner want: the owner's words, or an eligible backlog row's — one whose
    Rules cell names a rule or `feedback`, never `none`, `unsorted` or `Q<n>`. A want no owner word
    or eligible row backs is invented work: the planner drops it, or turns the gap behind it into an
-   intake proposal ([`intake.md`](intake.md)). On the legacy route the plan's header lists every row it takes on one
-   `Rows:` line (on the tool, item Covers record the group instead), which alone marks them held while the plan is open — no backlog state does — and
-   each item's landing deletes the rows its Covers takes (nono4u: `workspaces` "Integrate a lane").
+   intake proposal ([`intake.md`](intake.md)). On the tool, item Covers record the group the plan
+   takes; on the legacy route, its `Rows:` line does ([unmigrated.md "Rows line"](unmigrated.md#rows-line)).
 2. `brief review`: codex round 1 over the requirements, for the spec only (codex-review "Planning
    reviews under bees"); the planner applies the findings (`plan-brief --round 2`); codex round 2
    rechecks only those ids. **Skipped** when every requirement is a backlog row the owner already

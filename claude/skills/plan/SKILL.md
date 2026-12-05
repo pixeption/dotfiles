@@ -28,7 +28,7 @@ Right under the title:
 ```
 
 `Method` only when something was actually verified. Stage lives in `work plan show <stem> --state` if `bees-route plan` prints `tool`, otherwise only in
-`<plan>.status.md` (bees "Status and acceptance"). `Brief approved` appears once the owner approves the brief and never
+`<plan>.status.md` (bees `reference/unmigrated.md` "Status file, log and landing"). `Brief approved` appears once the owner approves the brief and never
 changes after: the brief is the only owner-approved part of a plan and is frozen from then on. A
 plan the owner shaped in conversation records that provenance in its header; a direct
 request for one task is a task plan ("Other plan formats"), with no brief to approve.
@@ -205,7 +205,7 @@ sub-items), found with `git log --grep '<ID>'`; its landed commit is then review
 tip's clean review comes first and `work land` lands it (bees "Repos on the work tool"), then the
 landing is reviewed.
 Review and landing are never their own rows. Otherwise, plan, status and log edits ride in an item's landing
-or a docs-only commit when the session stops (bees "Status and acceptance"); log lines are never
+or a docs-only commit when the session stops (bees `reference/unmigrated.md` "Status file, log and landing"); log lines are never
 committed alone.
 
 Where the repo runs its gate in plans (its checkout holds `tools/gate.sh`), a plan ends with a
@@ -229,7 +229,7 @@ checklist; the final gate's closes the plan, so it cannot close on a green suite
 Done when: the close report is sent.
 ```
 
-On that legacy route, a red gate becomes a Fixes line (bees "Fixes"), then a rerun on the repaired SHA. A repo whose gate
+On that legacy route, a red gate becomes a Fixes line (bees `reference/unmigrated.md` "Fixes lines"), then a rerun on the repaired SHA. A repo whose gate
 rule keeps its gate out of plans (nono4u PROC-11) has no GATE row; its plan closes on this checklist
 without the first box (bees "Lifecycle" step 7). The plan closes once, when it meets the checklist.
 
@@ -248,7 +248,7 @@ transition that records the event (`work land`, `plan review`, `plan gate`, `pla
 `work plan log <kind>` for the rest; the tool stamps the time and never rewrites an event.
 
 A fresh session resumes from the checklist, `<plan>.status.md` and `tools/workspace.sh list`, and
-reads nothing else. The status file (bees "Status and acceptance") holds the stage, unfinished work
+reads nothing else. The status file (bees `reference/unmigrated.md` "Status file, log and landing") holds the stage, unfinished work
 only — a finished line is deleted, never struck — and `## Rules`; the log is `<plan>.log.md`; both sit beside the plan, committed with it.
 
 **Rules** are owner rules for this plan only, edited in place; a new rule names the one it replaces,
