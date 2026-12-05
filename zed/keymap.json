@@ -27,13 +27,17 @@
       "shift-a": "project_panel::NewDirectory",
       "d": "project_panel::Delete",
       "y": "workspace::CopyPath",
-      "c": "project_panel::Cut"
+      "c": "project_panel::Cut",
+      "l": "project_panel::OpenPermanent",
+      "shift-h": "project_panel::ToggleHideHidden",
+      "cmd-y": "text_finder::Toggle"
     }
   },
   {
     "context": "Editor",
     "bindings": {
       "cmd-l": "editor::SelectAllMatches",
+      "cmd-y": "text_finder::Toggle",
       "ctrl-e": "project_panel::ToggleFocus"
     }
   }

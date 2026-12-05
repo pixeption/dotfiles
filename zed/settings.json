@@ -1,5 +1,7 @@
 // Zed settings — see `zed: open default settings` for all options.
 {
+  "disable_ai": true,
+  "icon_theme": "Material Icon Theme",
   "vim_mode": true,
 
   "buffer_font_family": "JetBrains Mono",
@@ -60,7 +62,8 @@
   "show_wrap_guides": false,
   "show_edit_predictions": false,
 
-  "project_panel": { "button": false, "dock": "left", "starts_open": false },
+  "project_panel": { "button": false, "dock": "left", "starts_open": false, "hide_hidden": true },
+  "hidden_files": ["**/*.meta"],
   "outline_panel": { "button": false },
   "git_panel": { "button": false },
   "collaboration_panel": { "button": false },
