@@ -108,7 +108,10 @@ finish() { # finish <cmd> <log> <status>: prints the output contract's one line 
 }
 first_error() { # first_error <log>: its first "<tool>: …" diagnostic line, else its last line
   local l last=""
-  while IFS= read -r l || [ -n "$l" ]; do [[ $l =~ ^[a-z][a-z0-9._-]*:\  ]] && { printf '%s' "$l"; return; }; last=$l; done < "$1"
+  while IFS= read -r l || [ -n "$l" ]; do
+    [[ $l == 'codex-round: WATCH LIVE -> '* ]] && continue
+    [[ $l =~ ^[a-z][a-z0-9._-]*:\  ]] && { printf '%s' "$l"; return; }; last=$l
+  done < "$1"
   printf '%s' "$last"
 }
 report_path() { [ -z "${BEES_ROUND_PATH_FD:-}" ] || printf '%s\n' "$1" >&"$BEES_ROUND_PATH_FD"; }

@@ -129,8 +129,8 @@ check recheck-fix-commits-line 'grep -qx "Fix commits: $sha" "$brief"' "$brief"
 o="$TMP/out-a"; sha=$(git -C "$TMP/repo-a/.claude/worktrees/lane-1" rev-parse HEAD)
 out=$("$ROUND" recheck a U-01-fix1 "$sha" MAJ-01); code=$?
 check recheck-r2-reuses-the-worktree '[ $code == 0 ] && [ "$out" == "$o/review-U-01-fix1-r2.txt" ] && [ "$(arg "$out" -o)" == "$out" ] && [ "$(arg "$out" -C)" == "$(arg "$o/review-U-01-fix1-r1.txt" -C)" ]' "exit $code: $out"
-out=$(STUB_RUN='echo stub: first error' STUB_EXIT=3 "$ROUND" review a U-01 "$sha"); code=$?; log="$o/review-U-01-r2.log"
-check review-failure-names-the-first-error '[ $code == 3 ] && [ "$out" == "$(failure review 3 "$log")" ] && [[ $out == *"stub: first error; log"* ]]' "exit $code: $out"
+out=$(STUB_RUN='echo "codex-round: WATCH LIVE -> http://x"; echo stub: first error' STUB_EXIT=3 "$ROUND" review a U-01 "$sha"); code=$?; log="$o/review-U-01-r2.log"
+check review-failure-names-the-first-error '[ $code == 3 ] && [ "$out" == "bees-round: review failed (exit 3): stub: first error; log $log" ]' "exit $code: $out"
 out=$(STUB_EXIT=4 "$ROUND" recheck a U-01-fix1 "$sha" MAJ-01); code=$?; log="$o/recheck-U-01-fix1-r3.log"
 check recheck-failure-keeps-the-log '[ $code == 4 ] && [ "$out" == "$(failure recheck 4 "$log")" ] && [[ $out == *"stub exit 4"* ]]' "exit $code: $out"
 STUB_SILENT=1 STUB_EXIT=6 "$ROUND" review a U-01 "$sha" >/dev/null; code=$?
