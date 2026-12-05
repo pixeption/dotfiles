@@ -210,10 +210,13 @@ yours to judge, never an automatic re-run; `needs-decision` or `blocked` goes to
 
 ## Watching rounds
 
-A background task is inspected, never waited on. Reviews whose results feed one decision run as one
-`run_in_background` Bash call of `~/.claude/skills/bees/scripts/bees-round reviews
-<ctx>:<unit>:<sha>…`, so they notify once; an independent lane's review is its own `bees-round
-review` call and never waits on a group. Every
+A background task is inspected, never waited on. On the tool route, reviews whose results feed one
+decision run as one `run_in_background` Bash call of `~/.claude/skills/bees/scripts/bees-round
+reviews <ctx>:<unit>:<sha>…`, so they notify once; an independent lane's review is its own
+`~/.claude/skills/bees/scripts/bees-round review <ctx> <unit> <sha>` call and never waits on a
+group. A legacy round has no round context, so it groups its existing absolute-path review commands
+in one background shell only when they feed one decision, and runs every other review as its own
+call. Every
 background command writes its output to a file and answers with one line: the artifact's path and
 exit 0, or its failure with the exit status and the retained log's path, exiting with that status,
 so a notification costs one line. Each round's out-file is `review-<unit>-r<N>.txt`, N counting up

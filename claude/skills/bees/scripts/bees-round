@@ -37,15 +37,19 @@
 # review briefs a codex review of <merge-base of <base> and <sha>>..<sha> from
 # templates/round-review.txt and runs codex-round over a review worktree keyed <ctx>/<unit>; it
 # prints <out>/review-<unit>-r<N>.txt, N one past the highest round a stored brief, result or
-# codex sidecar of the unit reserves, so a round that failed midway is never reused.
+# codex sidecar of the unit reserves, so a round that failed midway is never reused. review and
+# recheck claim N by creating <out>/review-<unit>-r<N>.txt.reserved exclusively before logging,
+# moving to N+1 while another command holds it, so contexts sharing an out-dir never share a round.
 # recheck briefs a codex recheck of fix unit <unit>-fix<k> (bees "Fixes") from
 # templates/round-recheck.txt, naming the unit's newest review as the findings; bees-brief adds the
 # fix's newest report, and --fix-commits names the commits of a fix the orchestrator made, which
 # has none. It runs codex-round with --no-subagents and never -s over the worktree keyed
 # <ctx>/<unit>-fix<k>, and prints <out>/review-<unit>-fix<k>-r<N>.txt: r1 starts a fresh session and
 # codex-round resumes each later round from the newest earlier round's .session itself.
-# reviews runs one `review` per tuple in parallel, the tuples naming any contexts, plan or entry,
-# and waits for all of them whatever fails. Before launching any, it creates its summary
+# reviews runs one `review` per tuple in parallel, each in its own process group, the tuples naming
+# any contexts, plan or entry, and waits for all of them whatever fails. Each review hands the group
+# its out-file or log on the descriptor named by BEES_ROUND_PATH_FD. INT or TERM ends and reaps
+# every review's process group and fails with 130 or 143 and the summary so far. Before launching any, it creates its summary
 # <first tuple's out>/reviews-<YYYYmmdd-HHMMSS>-XXXXXX with mktemp, so two groups sharing an out-dir
 # never write one file, then writes one line per review to it: `<ctx> <unit> exit <n> <out-file
 # or log>`. Every review keeps its out-file, .log and .usage. Success prints the summary's path;
@@ -79,7 +83,8 @@
 # prints its log's path, the log holding the tool's landing commit.
 #
 # Output: a command logs to <out>/<cmd>-<unit>-r<N>.log, or to <rounds home>/failed/<ctx>-<cmd>.log
-# before the context's out-dir is known. Success prints only the artifact path (for new, the
+# before the context's out-dir is known (<rounds home>/failed/reviews.log for a malformed reviews
+# tuple). Success prints only the artifact path (for new, the
 # context) and exits 0; failure prints `bees-round: <cmd> failed (exit <n>): <last log line>; log
 # <path>` and exits <n>.
 set -uo pipefail
@@ -94,10 +99,11 @@ refuse() { echo "$2"; exit "$1"; }
 
 finish() { # finish <cmd> <log> <status>: prints the output contract's one line and exits
   local last; last=$(tail -n 1 "$2")
-  if [ "$3" -ne 0 ]; then echo "bees-round: $1 failed (exit $3): $last; log $2"; exit "$3"; fi
+  if [ "$3" -ne 0 ]; then report_path "$2"; echo "bees-round: $1 failed (exit $3): $last; log $2"; exit "$3"; fi
   [[ $2 != "$home/failed/"* ]] || rm -f "$2"
-  echo "$last"; exit 0
+  report_path "$last"; echo "$last"; exit 0
 }
+report_path() { [ -z "${BEES_ROUND_PATH_FD:-}" ] || printf '%s\n' "$1" >&"$BEES_ROUND_PATH_FD"; }
 logged() { # logged <cmd> <log> <function> [args…]: runs the function with its output in the log
   local cmd=$1 log=$2; shift 2
   mkdir -p "$(dirname "$log")"
@@ -120,7 +126,7 @@ need() { # need <command|path>…: refuses naming the first missing dependency a
 
 load() { # load <ctx>: sets the context's <key>=<value> lines, executing nothing; else sets why and fails
   local f="$home/$1" re="^(${keys// /|})=(.*)$" k v n=0
-  for k in $keys; do printf -v "$k" ''; done
+  for k in $keys; do printf -v "$k" '%s' ''; done
   [ -f "$f" ] && [ -r "$f" ] || { why="no round context $f; create it with bees-round new"; return 1; }
   why=""
   while IFS= read -r v || [ -n "$v" ]; do
@@ -197,6 +203,14 @@ next_round() { # next_round <unit>: one past the highest round a stored brief, a
   local u; u=$(unit_re "$1")
   echo $(($({ out_names; stored_names 2>/dev/null; } |
     max_round "s/^review-$u-r([0-9]+)\.txt.*/\1/p; s/^brief-$u-(review|recheck)-r([0-9]+)\.txt$/\2/p") + 1))
+}
+reserve() { # reserve <unit>: sets round to the next round no other command holds, created exclusively as <out>/review-<unit>-r<N>.txt.reserved
+  local f
+  mkdir -p "$OUT" && round=$(next_round "$1") || return
+  until f="$OUT/review-$1-r$round.txt.reserved"; (set -C; : > "$f") 2>/dev/null; do
+    [ -e "$f" ] || return 1
+    round=$((round + 1))
+  done
 }
 
 codex_review() { # codex_review <unit> <sha> <brief> [codex-round args…]: prints the out-file
@@ -275,21 +289,31 @@ cmd_review() {
   publish "$out" "$base" "$sha"
 }
 
-cmd_reviews() { # cmd_reviews <summary> <ctx>:<unit>:<sha>…: runs the reviews in parallel, returns the first nonzero status
-  local summary=$1 t c u s i rc status=0 pids=() names=()
+cmd_reviews() { # cmd_reviews <summary> <ctx>:<unit>:<sha>…: runs each review in its own process group, returns the first nonzero status
+  local t c u s i rc status=0 names=()
+  summary=$1 pids=()
   shift
+  trap 'stop_reviews 130' INT; trap 'stop_reviews 143' TERM
+  set -m
   for t in "$@"; do
     IFS=: read -r c u s <<<"$t"
-    "$here/bees-round" review "$c" "$u" "$s" > "$summary.${#pids[@]}" 2>&1 &
+    BEES_ROUND_PATH_FD=3 "$here/bees-round" review "$c" "$u" "$s" >/dev/null 2>&1 3> "$summary.${#pids[@]}" &
     pids+=($!) names+=("$c $u")
   done
+  set +m
   for i in "${!pids[@]}"; do
     wait "${pids[i]}"; rc=$?
-    t=$(tail -n 1 "$summary.$i"); rm -f "$summary.$i"
-    echo "${names[i]} exit $rc ${t##*; log }" >> "$summary"
+    echo "${names[i]} exit $rc $(cat "$summary.$i")" >> "$summary"; rm -f "$summary.$i"
     [ "$status" -ne 0 ] || status=$rc
   done
   return "$status"
+}
+stop_reviews() { # stop_reviews <status>: ends and reaps every review's process group, drops the captures and fails with the summary
+  local p
+  for p in "${pids[@]}"; do kill -TERM -- "-$p" 2>/dev/null; done
+  wait
+  rm -f "$summary".[0-9]*
+  echo "bees-round: reviews failed (exit $1): stopped by a signal; log $summary"; exit "$1"
 }
 
 cmd_recheck() {
@@ -356,7 +380,7 @@ enter() { # enter <cmd> <ctx> <args ok: 1|0> <usage> [plan|entry|any]: loads the
 }
 
 first=${2:-x}; [ "${1:-}" != reviews ] || first=${first%%:*}
-[[ $first =~ ^[A-Za-z0-9._-]+$ ]] || { usage >&2; exit 2; }
+[ "${1:-}" = reviews ] || [[ $first =~ ^[A-Za-z0-9._-]+$ ]] || { usage >&2; exit 2; }
 ctx=${2:-} codex_round="$HOME/.claude/skills/codex-implementor/scripts/codex-round"
 case ${1:-} in
   -h | --help) usage ;;
@@ -376,14 +400,15 @@ case ${1:-} in
   review)
     shift 2; fresh_opt "$@"; shift ${#fresh[@]} || shift $#
     enter review "$ctx" $((fresh_ok && $# >= 2 && $# <= 3)) "[--fresh <reason>] <unit> <sha> [note]" any
-    round=$(next_round "$1")
+    reserve "$1" || logged review "$home/failed/$ctx-review.log" refuse 1 "review: cannot reserve a round of $1 in $OUT"
     logged review "$OUT/review-$1-r$round.log" cmd_review "$@" ;;
   reviews)
     shift; ok=$(($# > 0))
     for t in "$@"; do [[ $t =~ ^[A-Za-z0-9._-]+:[^:[:space:]]+:[^:[:space:]]+$ ]] || ok=0; done
-    enter reviews "$first" $ok "<ctx>:<unit>:<sha>…" any
+    [ $ok -eq 1 ] || logged reviews "$home/failed/reviews.log" refuse 2 "reviews: usage: bees-round reviews <ctx>:<unit>:<sha>…"
+    enter reviews "$first" 1 "<ctx>:<unit>:<sha>…" any
     summary=$(mkdir -p "$OUT" && mktemp "$OUT/reviews-$(date +%Y%m%d-%H%M%S)-XXXXXX" 2>&1) ||
-      logged reviews "$home/failed/$first-reviews.log" refuse 1 "reviews: no summary file in $OUT: $summary"
+      logged reviews "$home/failed/$first-reviews.log" refuse $? "reviews: no summary file in $OUT: $summary"
     cmd_reviews "$summary" "$@"; status=$?
     [ "$status" -ne 0 ] || { echo "$summary"; exit 0; }
     echo "bees-round: reviews failed (exit $status): $(grep -m 1 -v ' exit 0 ' "$summary"); log $summary"; exit "$status" ;;
@@ -391,7 +416,7 @@ case ${1:-} in
     shift 2; fresh_opt "$@"; shift ${#fresh[@]} || shift $#
     ok=0; [ $fresh_ok == 1 ] && [[ ${1:-} =~ -fix[0-9]+$ ]] && { [ $# -eq 3 ] || [ "$#:${4:-}" = 5:--fix-commits ]; } && ok=1
     enter recheck "$ctx" $ok "[--fresh <reason>] <unit>-fix<k> <sha> <ids> [--fix-commits <sha>[,<sha>…]]" any
-    round=$(next_round "$1")
+    reserve "$1" || logged recheck "$home/failed/$ctx-recheck.log" refuse 1 "recheck: cannot reserve a round of $1 in $OUT"
     logged recheck "$OUT/recheck-$1-r$round.log" cmd_recheck "$@" ;;
   attach)
     shift 2
