@@ -24,15 +24,19 @@ successor could only wait and the relay pays every report twice.
 - [ ] Every owner rule that still applies is carried in the owner's own words, never
       paraphrased: a priority stays an ordering, never a list of entries to leave, since the
       successor acts on the words it reads.
-- [ ] Status file current (`<plan>.status.md`): Now, Next, Blocked, Resources, Rules, Fixes, so
+- [ ] Legacy route: status file current (`<plan>.status.md`): Now, Next, Blocked, Resources, Rules, Fixes, so
       the successor needs nothing from this tab, and every finished line deleted (bees "Status
       and acceptance"). Each running unit's Now line ends `· in flight`, naming its out-file for a
       codex round. Resources names each lane's holder and
       editor/Play-mode state, each repo's branch, HEAD and uncommitted paths (owner WIP named),
       accepted-but-unintegrated ranges and each kept codex session; Rules holds the owner rules,
       in place; no environment lines — the successor re-runs machine checks.
-- [ ] `git diff --numstat -- <plan>.md`: a handoff edits at most the checklist, so more deletions
-      than those edits mean a truncated write — restore the plan before spawning.
+- [ ] Legacy route: `git diff --numstat -- <plan>.md`: a handoff edits at most the checklist, so
+      more deletions than those edits mean a truncated write — restore the plan before spawning.
+- [ ] On the work tool: the successor resumes from tool state, so write a handoff file outside
+      the repo (`mktemp -t bees-handoff`) holding only what the tool lacks — each in-flight unit
+      with its lane and out-file or report path, this relay's name, the owner rules the tool does
+      not record — and pass it by path.
 - [ ] Log `handoff: <tab name>` and commit nothing: the successor works in this checkout, so the
       plan-file edits ride its next commit (bees "Status and acceptance").
 - [ ] Spawn the successor (below) and confirm it is up (ListAgents shows its name).
@@ -41,12 +45,15 @@ successor could only wait and the relay pays every report twice.
 
 ## Spawning the successor
 
-Fill `<plan>` in the template and pipe it to the handoff script, which reads the brief from
+Fill `<plan>` and `<read>` in the template, by the first line on the legacy route and the second
+on the work tool (`stems` lists every plan stem of the round, in flight or not, since the handoff
+file names only in-flight work), and pipe it to the handoff script, which reads the brief from
 stdin and is not on PATH:
 
 ```sh
-plan=docs/plans/<plan>
-sed "s|<plan>|$plan|g" ~/.claude/skills/bees/templates/successor-brief.txt |
+plan=docs/plans/<plan>.md read='its checklist and status file, then `tools/workspace.sh list`'
+plan='the round' read="<handoff file>, then \`work plan show <stem> --state\` for each of: $stems, and \`work next\""
+sed -e "s|<plan>|$plan|g" -e "s|<read>|$read|g" ~/.claude/skills/bees/templates/successor-brief.txt |
   ~/.claude/skills/handoff/scripts/spawn-handoff.sh --cwd <repo> --task "${plan##*/} continued" --model '<exact current model id>'
 ```
 
