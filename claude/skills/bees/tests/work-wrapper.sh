@@ -67,6 +67,10 @@ echo FIX-EVIDENCE > "$W/report-U-01-fix1-fix-r1.md"; (cd "$S2" && "$SCRIPTS/work
 out=$(brief "$S2" --work p --units U-01-fix1 --kind recheck); code=$?
 fixed=$(grep -o '^Fix report: [^ ]*' "$(head -1 <<<"$out" | sed 's/ · .*//')" | cut -d' ' -f3)
 check tool-recheck-fetches-fix-report '[ $code == 0 ] && grep -qx FIX-EVIDENCE "$fixed"' "exit $code: $out"
+echo CORRECTED > "$W/report-U-01-fix1-fix-r1.md"; (cd "$S2" && "$SCRIPTS/work" plan work put p "$W/report-U-01-fix1-fix-r1.md")
+out=$(brief "$S2" --work p --units U-01-fix1 --kind recheck --round 2); code=$?
+fixed=$(grep -o '^Fix report: [^ ]*' "$(head -1 <<<"$out" | sed 's/ · .*//')" | cut -d' ' -f3)
+check tool-recheck-reads-republished-fix-report '[ $code == 0 ] && grep -qx CORRECTED "$fixed"' "exit $code: $out"
 fix=$(cd "$S2" && printf 'Fixes: x\nReview: r\nFilter: f\n' | "$SCRIPTS/bees-brief" --work p --units U-02-fix1 --kind fix | head -1 | sed 's/ · .*//')
 echo LOCAL-EVIDENCE > "$(dirname "$fix")/report-U-02-fix1-fix-r1.md"
 mkdir -p "$S2/sub/dir"

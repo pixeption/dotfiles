@@ -180,7 +180,7 @@ def standing_rules(role):
 
 
 def newest_fix_report():
-    """The fix unit's newest report, copied to the scratch dir when it is stored on the tool."""
+    """The fix unit's newest report: its scratch copy until published, then a fresh fetch so a republished report wins."""
     pattern = re.compile(rf"report-{re.escape('_'.join(units))}(?:-fix(\d+))?-fix-r(\d+)\.md")
     rounds = {(int(m[2]), int(m[1] or 0)): n for n in stored if (m := pattern.fullmatch(n))}
     if not rounds:
@@ -188,9 +188,9 @@ def newest_fix_report():
     name = rounds[max(rounds)]
     if not (stem or a.entry):
         return work_dir / name
-    local = scratch_dir / name
-    if local.exists():
-        return local
+    if name not in published:
+        return scratch_dir / name
+    local = pathlib.Path(tempfile.mkdtemp(prefix="bees-fix-report-")) / name
     if a.entry:
         work("show", a.entry, "--attachment", name, "--out", str(local))
     else:
