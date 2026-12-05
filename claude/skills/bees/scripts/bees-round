@@ -5,6 +5,8 @@
 #   bees-round new <ctx> --work-repo <dir> --plan <stem> --branch <prefix> --out <dir>
 #                  [--repo <dir> --repo-name <name>] [--base <branch>] [--lanes <dir>] [--effort <e>]
 #   bees-round start <ctx> [--resume] [--round <N>] <item> <lane> [note]
+#   bees-round review <ctx> <unit> <sha> [note]
+#   bees-round recheck <ctx> <unit>-fix<k> <sha> <ids> [--fix-commits <sha>[,<sha>…]]
 #   bees-round --help
 #
 # new writes the context <rounds home>/<ctx>; every other command reads only that file, never the
@@ -26,6 +28,16 @@
 # then retry. --resume only switches the lane to the existing branch and claims nothing. --round
 # (default 1, the first round) numbers the brief. start prints the impl brief's path, built from
 # templates/round-impl.txt.
+#
+# review briefs a codex review of <merge-base of <base> and <sha>>..<sha> from
+# templates/round-review.txt and runs codex-round over a review worktree keyed <ctx>/<unit>; it
+# prints <out>/review-<unit>-r<N>.txt, N one past the unit's highest round.
+# recheck briefs a codex recheck of fix unit <unit>-fix<k> (bees "Fixes") from
+# templates/round-recheck.txt, naming the unit's newest review as the findings; bees-brief adds the
+# fix's newest report, and --fix-commits names the commits of a fix the orchestrator made, which
+# has none. It runs codex-round with --no-subagents and never -s over the worktree keyed
+# <ctx>/<unit>-fix<k>, and prints <out>/review-<unit>-fix<k>-r<N>.txt: r1 starts a fresh session and
+# codex-round resumes each later round from the previous round's .session itself.
 #
 # Output: a command logs to <out>/<cmd>-<unit>-r<N>.log, or to <rounds home>/failed/<ctx>-<cmd>.log
 # before the context's out-dir is known. Success prints only the artifact path (for new, the
@@ -98,8 +110,36 @@ cmd_new() {
   echo "$home/$ctx"
 }
 
+run_brief() { # run_brief <bees-brief args…> < piece lines: logs bees-brief's output, prints the brief's path
+  local out status path
+  out=$(cd "$WORK_REPO" && "$here/bees-brief" "$@"); status=$?
+  echo "$out" >&2
+  [ "$status" -eq 0 ] || return "$status"
+  path=${out%%$'\n'*}; path=${path%% · *}
+  [ -f "$path" ] || { echo "bees-brief named no brief file" >&2; return 1; }
+  echo "$path"
+}
+
+last_round() { # last_round <unit>: the highest N of <out>/review-<unit>-r<N>.txt, 0 if none
+  local f n max=0
+  for f in "$OUT/review-$1-r"*.txt; do
+    n=${f##*-r}; n=${n%.txt}
+    [[ $n =~ ^[0-9]+$ ]] && ((10#$n > max)) && max=$((10#$n))
+  done
+  echo "$max"
+}
+
+codex_review() { # codex_review <unit> <sha> <brief> [codex-round args…]: prints the out-file
+  local out="$OUT/review-$1-r$round.txt"
+  "$here/bees-review-worktree" --key "$ctx/$1" "$REPO" "$2" "$codex_round" review -C {} -p "$3" -u "$1" -o "$out" "${@:4}" ${EFFORT:+-e "$EFFORT"} || return
+  [ -f "$out" ] || { echo "codex-round wrote no $out"; return 1; }
+  echo "$out"
+}
+
+need_review() { need git sed awk python3 "$here/bees-brief" "$here/bees-review-worktree" "$codex_round" "$templates/$1"; }
+
 cmd_start() {
-  local item=$1 lane=$2 note=${3:-} wt="$LANES/$2" branch="$BRANCH/$1" out status path
+  local item=$1 lane=$2 note=${3:-} wt="$LANES/$2" branch="$BRANCH/$1" status path
   need git python3 sed awk "$here/work" "$here/bees-brief" "$templates/round-impl.txt"
   [ "$(git -C "$wt" rev-parse --show-toplevel 2>/dev/null)" -ef "$wt" ] || refuse 2 "start: $wt is not a worktree"
   [ -z "$(git -C "$wt" status --porcelain)" ] || refuse 2 "start: lane $wt has uncommitted changes"
@@ -116,27 +156,61 @@ cmd_start() {
       refuse "$status" "start: switching $wt to $branch failed, so $item is stopped; restart it with work item start"
     }
   fi
-  out=$(fill "$templates/round-impl.txt" item "$item" "lane dir" "$wt" branch "$branch" base "$BASE" note "$note" |
-    (cd "$WORK_REPO" && "$here/bees-brief" --plan "$PLAN" --units "$item" --kind impl --round "$round")); status=$?
-  echo "$out"
-  [ "$status" -eq 0 ] || return "$status"
-  path=${out%%$'\n'*}; path=${path%% · *}
-  [ -f "$path" ] || refuse 1 "start: bees-brief named no brief file"
+  path=$(fill "$templates/round-impl.txt" item "$item" "lane dir" "$wt" branch "$branch" base "$BASE" note "$note" |
+    run_brief --plan "$PLAN" --units "$item" --kind impl --round "$round") || return
   echo "$path"
 }
 
+cmd_review() {
+  local unit=$1 sha=$2 note=${3:-} base path
+  need_review round-review.txt
+  base=$(git -C "$REPO" merge-base "$BASE" "$sha") || return
+  path=$(fill "$templates/round-review.txt" unit "$unit" base "$base" sha "$sha" branch "$BRANCH/$unit" note "$note" |
+    run_brief --plan "$PLAN" --units "$unit" --kind review --codex --round "$round") || return
+  codex_review "$unit" "$sha" "$path"
+}
+
+cmd_recheck() {
+  local fix=$1 sha=$2 ids=$3 commits=${5:-} unit=${1%-fix*} base m path
+  need_review round-recheck.txt
+  m=$(last_round "$unit")
+  [ "$m" -gt 0 ] || refuse 2 "recheck: no review-$unit-r<N>.txt in $OUT to recheck"
+  base=$(git -C "$REPO" merge-base "$BASE" "$sha") || return
+  path=$({ fill "$templates/round-recheck.txt" unit "$fix" ids "$ids" base "$base" sha "$sha" branch "$BRANCH/$unit" review "$OUT/review-$unit-r$m.txt"
+    [ -z "$commits" ] || echo "Fix commits: $commits"; } |
+    run_brief --work "$PLAN" --units "$fix" --kind recheck --codex --round "$round") || return
+  codex_review "$fix" "$sha" "$path" --no-subagents
+}
+
+enter() { # enter <cmd> <ctx> <args ok: 1|0> <usage>: loads the context, else fails with a log under failed/
+  local failed="$home/failed/$2-$1.log"
+  load "$2" || logged "$1" "$failed" refuse 2 "$1: no round context $home/$2; create it with bees-round new"
+  [ "$3" -eq 1 ] || logged "$1" "$failed" refuse 2 "$1: usage: bees-round $1 <ctx> $4"
+}
+
 [[ ${2:-x} =~ ^[A-Za-z0-9._-]+$ ]] || { usage >&2; exit 2; }
+ctx=${2:-} codex_round="$HOME/.claude/skills/codex-implementor/scripts/codex-round"
 case ${1:-} in
   -h | --help) usage ;;
-  new) ctx=$2; shift 2; logged new "$home/failed/$ctx-new.log" cmd_new "$ctx" "$@" ;;
+  new) shift 2; logged new "$home/failed/$ctx-new.log" cmd_new "$ctx" "$@" ;;
   start)
-    ctx=$2; shift 2; resume=""; round=1
+    shift 2; resume=""; round=1
     while [[ ${1:-} == --* ]]; do
       case $1 in --resume) resume=1; shift ;; --round) round=${2:-}; shift 2 ;; *) break ;; esac
     done
-    failed="$home/failed/$ctx-start.log"
-    load "$ctx" || logged start "$failed" refuse 2 "start: no round context $home/$ctx; create it with bees-round new"
-    [ $# -ge 2 ] && [[ $round =~ ^[0-9]+$ ]] || logged start "$failed" refuse 2 "start: usage: bees-round start <ctx> [--resume] [--round <N>] <item> <lane> [note]"
+    ok=0; [ $# -ge 2 ] && [[ $round =~ ^[0-9]+$ ]] && ok=1
+    enter start "$ctx" $ok "[--resume] [--round <N>] <item> <lane> [note]"
     logged start "$OUT/start-$1-r$round.log" cmd_start "$@" ;;
+  review)
+    shift 2
+    enter review "$ctx" $(($# >= 2 && $# <= 3)) "<unit> <sha> [note]"
+    round=$(($(last_round "$1") + 1))
+    logged review "$OUT/review-$1-r$round.log" cmd_review "$@" ;;
+  recheck)
+    shift 2
+    ok=0; [[ ${1:-} =~ -fix[0-9]+$ ]] && { [ $# -eq 3 ] || [ "$#:${4:-}" = 5:--fix-commits ]; } && ok=1
+    enter recheck "$ctx" $ok "<unit>-fix<k> <sha> <ids> [--fix-commits <sha>[,<sha>…]]"
+    round=$(($(last_round "$1") + 1))
+    logged recheck "$OUT/recheck-$1-r$round.log" cmd_recheck "$@" ;;
   *) usage >&2; exit 2 ;;
 esac

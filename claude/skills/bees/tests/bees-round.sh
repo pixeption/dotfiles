@@ -2,13 +2,14 @@
 # bees-round against the real work tool (fixtures/tool-home.sh) and two fixture work repos, each
 # with a ready plan and clean lanes: start under each repo's context uses that context's values and
 # keeps the output contract, and a refused or failed start leaves the lane, branch and claims as
-# the contract says. Everything lives in a throwaway directory.
+# the contract says; review and recheck over a stub codex-round brief and name the right rounds.
+# Everything lives in a throwaway directory.
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 ROUND="$here/../scripts/bees-round"
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 . "$here/fixtures/tool-home.sh"
-export BEES_ROUND_HOME="$TMP/rounds"
+export BEES_ROUND_HOME="$TMP/rounds" TMPDIR="$TMP"
 fail=0
 ok() { echo "ok   $1"; }
 bad() { echo "FAIL $1"; fail=1; }
@@ -69,5 +70,41 @@ SHIM="$TMP/shim"; mkdir -p "$SHIM"
 printf '#!/bin/sh\nfor a; do [ "$a" = switch ] && exit 5; done\nexec %s "$@"\n' "$(command -v git)" > "$SHIM/git"; chmod +x "$SHIM/git"
 out=$(PATH="$SHIM:$PATH" "$ROUND" start a U-04 lane-2); code=$?
 check failed-switch-stops-the-item '[ $code == 5 ] && [ "$out" == "$(failure start 5 "$TMP/out-a/start-U-04-r1.log")" ] && status_of "$A" pa U-04 | grep -q 🔴 && [ "$(claim "$A" "$(task_of "$A" pa U-04)")" == None ]' "exit $code: $out"
+
+
+CODEX="$HOME/.claude/skills/codex-implementor/scripts/codex-round"; mkdir -p "${CODEX%/*}"
+cat > "$CODEX" <<'STUB'
+#!/bin/sh
+# codex-round stub: writes the out-file, its .log/.usage/.session and its argv, then exits $STUB_EXIT
+o=$(printf '%s\n' "$@" | awk 'p { print; exit } $0 == "-o" { p = 1 }')
+printf '%s\n' "$@" > "$o.argv"
+for f in "$o" "$o.log" "$o.usage" "$o.session"; do echo stub > "$f"; done
+echo "codex-round stub exit ${STUB_EXIT:-0}"; exit "${STUB_EXIT:-0}"
+STUB
+chmod +x "$CODEX"
+arg() { awk -v f="$2" 'p { print; exit } $0 == f { p = 1 }' "$1.argv"; }
+
+for p in a b; do
+  repo="$TMP/repo-$p"; o="$TMP/out-$p"; lane="$repo/.claude/worktrees/lane-1"
+  base=$(git -C "$lane" rev-parse HEAD); git -C "$lane" commit -q --allow-empty -m work; sha=$(git -C "$lane" rev-parse HEAD)
+  out=$("$ROUND" review "$p" U-01 "$sha"); code=$?
+  check "review-$p-prints-its-out-file" '[ $code == 0 ] && [ "$out" == "$o/review-U-01-r1.txt" ]' "exit $code: $out"
+  check "review-$p-briefs-the-merge-base" 'grep -qF "commit range $base..$sha (branch b$p/U-01)" "$(arg "$out" -p)"' "$(arg "$out" -p)"
+  [ $p == a ] && fix=() || fix=(--fix-commits "$sha")
+  [ $p == b ] || { echo done > "$TMP/fix.md"; work "$repo" plan work put pa "$TMP/fix.md" --name report-U-01-fix1-fix-r1.md >/dev/null; }
+  out=$("$ROUND" recheck "$p" U-01-fix1 "$sha" MAJ-01 "${fix[@]}"); code=$?; brief=$(arg "$out" -p)
+  check "recheck-$p-prints-its-out-file" '[ $code == 0 ] && [ "$out" == "$o/review-U-01-fix1-r1.txt" ]' "exit $code: $out"
+  check "recheck-$p-r1-is-fresh" '[ "$(arg "$out" -o)" == "$out" ] && ! grep -qx -- -s "$out.argv" && grep -qx -- --no-subagents "$out.argv" && [ "$(arg "$out" -u)" == U-01-fix1 ]' "$(tr '\n' ' ' < "$out.argv")"
+  check "recheck-$p-names-the-review" 'grep -qF "The findings are in $o/review-U-01-r1.txt." "$brief"' "$brief"
+done
+check recheck-fix-commits-line 'grep -qx "Fix commits: $sha" "$brief"' "$brief"
+
+o="$TMP/out-a"; sha=$(git -C "$TMP/repo-a/.claude/worktrees/lane-1" rev-parse HEAD)
+out=$("$ROUND" recheck a U-01-fix1 "$sha" MAJ-01); code=$?
+check recheck-r2-reuses-the-worktree '[ $code == 0 ] && [ "$out" == "$o/review-U-01-fix1-r2.txt" ] && [ "$(arg "$out" -o)" == "$out" ] && [ "$(arg "$out" -C)" == "$(arg "$o/review-U-01-fix1-r1.txt" -C)" ]' "exit $code: $out"
+out=$(STUB_EXIT=3 "$ROUND" review a U-01 "$sha"); code=$?; log="$o/review-U-01-r2.log"
+check review-failure-keeps-the-log '[ $code == 3 ] && [ "$out" == "$(failure review 3 "$log")" ] && [[ $out == *"stub exit 3"* ]]' "exit $code: $out"
+out=$(STUB_EXIT=4 "$ROUND" recheck a U-01-fix1 "$sha" MAJ-01); code=$?; log="$o/recheck-U-01-fix1-r3.log"
+check recheck-failure-keeps-the-log '[ $code == 4 ] && [ "$out" == "$(failure recheck 4 "$log")" ] && [[ $out == *"stub exit 4"* ]]' "exit $code: $out"
 
 exit $fail
