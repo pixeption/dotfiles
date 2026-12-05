@@ -40,7 +40,7 @@ snapshot() { # snapshot <repo> <plan> <item> <lane>: the lane HEAD, the item bra
   echo "$(git -C "$1/.claude/worktrees/$4" rev-parse HEAD) $(git -C "$1" rev-parse -q --verify "refs/heads/b${2#p}/$3")"
   status_of "$1" "$2" "$3"; claim "$1" "$(task_of "$1" "$2" "$3")"
 }
-failure() { printf 'bees-round: %s failed (exit %s): %s; log %s' "$1" "$2" "$(tail -n 1 "$3")" "$3"; }
+failure() { printf 'bees-round: %s failed (exit %s): %s; log %s' "$1" "$2" "$({ grep -m 1 -E '^[a-z][a-z0-9._-]*: ' "$3" || tail -n 1 "$3"; } | head -n 1)" "$3"; }
 
 for p in a b; do
   repo="$TMP/repo-$p"; fixture "$repo" "p$p"
@@ -112,9 +112,11 @@ arg() { awk -v f="$2" 'p { print; exit } $0 == f { p = 1 }' "$1.argv"; }
 for p in a b; do
   repo="$TMP/repo-$p"; o="$TMP/out-$p"; lane="$repo/.claude/worktrees/lane-1"
   base=$(git -C "$lane" rev-parse HEAD); git -C "$lane" commit -q --allow-empty -m work; sha=$(git -C "$lane" rev-parse HEAD)
-  out=$("$ROUND" review "$p" U-01 "$sha"); code=$?
+  note=$'first & | \\1 line\n  second <sha> line'
+  out=$("$ROUND" review "$p" U-01 "$sha" "$note"); code=$?
   check "review-$p-prints-its-out-file" '[ $code == 0 ] && [ "$out" == "$o/review-U-01-r1.txt" ]' "exit $code: $out"
   check "review-$p-briefs-the-merge-base" 'grep -qF "commit range $base..$sha (branch b$p/U-01)" "$(arg "$out" -p)"' "$(arg "$out" -p)"
+  check "review-$p-briefs-a-multi-line-note-verbatim" '[[ "$(cat "$(arg "$out" -p)")" == *"$note"* ]]' "exit $code: $out"
   [ $p == a ] && fix=() || fix=(--fix-commits "$sha")
   [ $p == b ] || { echo done > "$TMP/fix.md"; work "$repo" plan work put pa "$TMP/fix.md" --name report-U-01-fix1-fix-r1.md >/dev/null; }
   out=$("$ROUND" recheck "$p" U-01-fix1 "$sha" MAJ-01 ${fix[@]+"${fix[@]}"}); code=$?; brief=$(arg "$out" -p)
@@ -127,8 +129,8 @@ check recheck-fix-commits-line 'grep -qx "Fix commits: $sha" "$brief"' "$brief"
 o="$TMP/out-a"; sha=$(git -C "$TMP/repo-a/.claude/worktrees/lane-1" rev-parse HEAD)
 out=$("$ROUND" recheck a U-01-fix1 "$sha" MAJ-01); code=$?
 check recheck-r2-reuses-the-worktree '[ $code == 0 ] && [ "$out" == "$o/review-U-01-fix1-r2.txt" ] && [ "$(arg "$out" -o)" == "$out" ] && [ "$(arg "$out" -C)" == "$(arg "$o/review-U-01-fix1-r1.txt" -C)" ]' "exit $code: $out"
-out=$(STUB_EXIT=3 "$ROUND" review a U-01 "$sha"); code=$?; log="$o/review-U-01-r2.log"
-check review-failure-keeps-the-log '[ $code == 3 ] && [ "$out" == "$(failure review 3 "$log")" ] && [[ $out == *"stub exit 3"* ]]' "exit $code: $out"
+out=$(STUB_RUN='echo stub: first error' STUB_EXIT=3 "$ROUND" review a U-01 "$sha"); code=$?; log="$o/review-U-01-r2.log"
+check review-failure-names-the-first-error '[ $code == 3 ] && [ "$out" == "$(failure review 3 "$log")" ] && [[ $out == *"stub: first error; log"* ]]' "exit $code: $out"
 out=$(STUB_EXIT=4 "$ROUND" recheck a U-01-fix1 "$sha" MAJ-01); code=$?; log="$o/recheck-U-01-fix1-r3.log"
 check recheck-failure-keeps-the-log '[ $code == 4 ] && [ "$out" == "$(failure recheck 4 "$log")" ] && [[ $out == *"stub exit 4"* ]]' "exit $code: $out"
 STUB_SILENT=1 STUB_EXIT=6 "$ROUND" review a U-01 "$sha" >/dev/null; code=$?

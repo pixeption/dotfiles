@@ -102,9 +102,14 @@ refuse() { echo "$2"; exit "$1"; }
 
 finish() { # finish <cmd> <log> <status>: prints the output contract's one line and exits
   local last; last=$(tail -n 1 "$2")
-  if [ "$3" -ne 0 ]; then report_path "$2"; echo "bees-round: $1 failed (exit $3): $last; log $2"; exit "$3"; fi
+  if [ "$3" -ne 0 ]; then report_path "$2"; echo "bees-round: $1 failed (exit $3): $(first_error "$2"); log $2"; exit "$3"; fi
   [[ $2 != "$home/failed/"* ]] || rm -f "$2"
   report_path "$last"; echo "$last"; exit 0
+}
+first_error() { # first_error <log>: its first "<tool>: …" diagnostic line, else its last line
+  local l last=""
+  while IFS= read -r l || [ -n "$l" ]; do [[ $l =~ ^[a-z][a-z0-9._-]*:\  ]] && { printf '%s' "$l"; return; }; last=$l; done < "$1"
+  printf '%s' "$last"
 }
 report_path() { [ -z "${BEES_ROUND_PATH_FD:-}" ] || printf '%s\n' "$1" >&"$BEES_ROUND_PATH_FD"; }
 logged() { # logged <cmd> <log> <function> [args…]: runs the function with its output in the log
@@ -141,11 +146,10 @@ load() { # load <ctx>: sets the context's <key>=<value> lines, executing nothing
   [ -z "$why" ] || { why="round context $f is malformed: ${why#; }; recreate it with bees-round new"; return 1; }
 }
 
-sed_escape() { printf '%s' "$1" | sed 's/[\\&|]/\\&/g'; }
-fill() { # fill <template> [<placeholder> <value>]…: the template with each <placeholder> replaced
-  local template=$1 script=""; shift
-  while [ $# -gt 1 ]; do script+="s|<$1>|$(sed_escape "$2")|g;"; shift 2; done
-  sed "$script" "$template"
+fill() { # fill <template> [<placeholder> <value>]…: the template with each <placeholder> replaced verbatim
+  python3 -I -c 'import sys; t = open(sys.argv[1]).read(); a = sys.argv[2:]
+for k, v in zip(a[::2], a[1::2]): t = t.replace("<" + k + ">", v)
+sys.stdout.write(t)' "$@"
 }
 
 cmd_new() {
