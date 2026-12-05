@@ -123,7 +123,11 @@ for lead in "" $'Fix commits:\n'; do
   elif [[ "$out" == *"no report-U-07-fix1-fix-r<N>.md"*"Doc edit:"* ]]; then ok "a recheck without a fix report$case fails naming it"; else bad "recheck without a fix report$case: [$out]"; fi
 done
 b=$(IN=$'Doc edit: 12-05-x\n'"$REVIEW_FIX" brief --work "$W" --units U-10-fix1 --kind recheck)
-if [ -f "$b" ]; then has "a planning recheck points at its plan doc" "$b" "plan show 12-05-x --doc" 1; else bad "recheck with Doc edit: refused"; fi
+if [ -f "$b" ]; then
+  has "a planning recheck points at its plan doc" "$b" "plan show 12-05-x --doc" 1
+  has "a planning recheck reports its plan doc" "$b" "Reviewed: 12-05-x (plan doc)" 1
+  for code in "hash reviewed" "<hash or range>" "fix diff and"; do has "a planning recheck never asks for the $code" "$b" "$code" 0; done
+else bad "recheck with Doc edit: refused"; fi
 b=$(IN=$'Fix commits: 0123abcd\n'"$REVIEW_FIX" brief --work "$W" --units U-07-fix1 --kind recheck)
 if [ -f "$b" ]; then has "a recheck naming its fix commits needs no fix report" "$b" "Fix report: " 0; else bad "recheck with Fix commits: refused"; fi
 has "gate repair carries its return contract once" "$g" "$RETURN" 1

@@ -175,6 +175,18 @@ def standing_rules(role):
     return f"{first}\n{shared}\n{rest}"
 
 
+def for_plan_doc(text, plan):
+    """A Doc edit recheck reviews a plan doc, so the reviewer rules and return name it instead of a diff and hash."""
+    for code, doc in (("Review exactly the diff or commit named", "Review exactly the plan doc named"),
+                      ("state the hash reviewed", "state the plan doc reviewed"),
+                      ("work from the named fix diff and the fix report, if\nsupplied: verify each listed finding from them",
+                       "work from the named plan doc: verify each listed finding from it"),
+                      ("the hash reviewed,", "the plan doc reviewed,"),
+                      ("Reviewed: <hash or range>", f"Reviewed: {plan} (plan doc)")):
+        text = text.replace(code, doc)
+    return text
+
+
 def newest_fix_report():
     """The fix unit's newest report: its scratch copy until published, then a fresh fetch so a republished report wins."""
     pattern = re.compile(rf"report-{re.escape('_'.join(units))}(?:-fix(\d+))?-fix-r(\d+)\.md")
@@ -303,7 +315,7 @@ if set(values) - used:
 if a.kind == "recheck" and fix_report:
     parts.append(read(TEMPLATES / "recheck-fix-report.txt").replace("<fix report>", shlex.quote(str(fix_report))).strip())
 if doc_edit:
-    parts.append("Delta: recheck the listed findings against the plan doc below. This recheck has no fix diff or commit hash.\n"
+    parts.append("Delta: verify the listed findings against the plan doc below; it has no fix diff or commit hash.\n"
                  f"  {in_work_repo()} {shlex.quote(str(WORK))} plan show {shlex.quote(doc_edit[1])} --doc")
 if a.kind in STAGE_BLOCK:
     parts.append(read(TEMPLATES / STAGE_BLOCK[a.kind]).strip())
@@ -322,6 +334,8 @@ if stem and role != "runner" and not a.codex:
                  f"and use `{handoff}` in the BEES line.")
 
 text = "\n\n".join(parts) + "\n"
+if doc_edit:
+    text = for_plan_doc(text, doc_edit[1])
 readable = scratch_dir / brief.name if stem or a.entry else brief
 readable.parent.mkdir(parents=True, exist_ok=True)
 readable.write_text(text)
