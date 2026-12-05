@@ -103,6 +103,7 @@ o=$(printf '%s\n' "$@" | awk 'p { print; exit } $0 == "-o" { p = 1 }') rc=${STUB
 [ -z "${STUB_RUN:-}" ] || sh -c "$STUB_RUN" sh "$o" || rc=$?
 printf '%s\n' "$@" > "$o.argv"
 for f in "$o" "$o.log" "$o.usage" "$o.session"; do echo stub > "$f"; done
+[ -z "${STUB_VERDICT:-}" ] || printf '%s\n' "$STUB_VERDICT" >> "$o"
 echo "codex-round stub exit $rc"; exit "$rc"
 STUB
 chmod +x "$CODEX"
@@ -203,7 +204,7 @@ git -C "$lane" commit -q --allow-empty -m fix; fixed=$(git -C "$lane" rev-parse 
 rc=$("$SK/scripts/bees-round" recheck e "$id-fix1" "$fixed" MAJ-01 --fix-commits "$fixed")
 out=$("$SK/scripts/bees-round" verdict e "$id" "$fixed" clean); code=$?
 check verdict-refuses-a-tip-only-an-unapproved-recheck-covered '[ $code == 2 ] && [[ $out == *"$fixed is not the tip $sha"* ]]' "exit $code: $out"
-echo APPROVE >> "$rc"
+rc=$(STUB_VERDICT=APPROVE "$SK/scripts/bees-round" recheck e "$id-fix1" "$fixed" MAJ-01 --fix-commits "$fixed")
 out=$("$SK/scripts/bees-round" verdict e "$id" "$fixed" clean); code=$?
 check verdict-records-an-approving-recheck-tip '[ $code == 0 ] && [ "$out" == "$rc.result" ] && grep -qx "review $id --verdict clean --sha $fixed --base $(git -C "$A" merge-base main "$fixed") --file ${rc##*/}" "$TMP/work.argv"' "exit $code: $out; $(grep "^review " "$TMP/work.argv")"
 ln -s "$A" "$TMP/répo"
