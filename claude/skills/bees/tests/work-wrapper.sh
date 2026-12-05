@@ -58,6 +58,8 @@ listed=$(cd "$S2" && "$SCRIPTS/work" plan work list p)
 check tool-brief-stored '[ $code == 0 ] && grep -qx brief-U-01-impl-r1.txt <<<"$listed"' "exit $code: $out"
 (cd "$S2" && "$SCRIPTS/work" plan work get p brief-U-01-impl-r1.txt --out "$W/brief.txt")
 section=$(grep -m1 "plan show p --doc | sed -En '/^### U-01" "$W/brief.txt")
+ready=$(head -1 <<<"$out" | sed 's/ · .*//')
+check tool-brief-hands-off-one-ready-file '[ "$(grep -c "^Hand-off: Read $ready and do what it says.$" <<<"$out")" == 1 ] && [ "$(grep -oF "$ready" <<<"$out" | wc -l)" -eq 2 ] && cmp -s "$ready" "$W/brief.txt"' "$out"
 check tool-brief-points-through-tool '[ -n "$section" ] && (cd "$S2" && eval "$section") | grep -q SECTION-BODY' "pointer: ${section:-none}"
 out=$(watch "$S2" --plan p); code=$?
 check tool-watch-flags-unreviewed '[ $code == 1 ] && grep -q "^review-X-r1.txt: failed" <<<"$out"' "exit $code: $out"

@@ -8,16 +8,17 @@
   bees-brief --work <plan.work> --units Q-03 --kind plan-brief < planner-lines
              [--include <file> --set 'lane=lane-1' --set 'task branch=…' …] < unit-lines
 
-Writes <plan>.work/brief-<units>-<kind>-r<N>.txt and prints its path and the hand-off line. The
+Writes <plan>.work/brief-<units>-<kind>-r<N>.txt and prints the file to read, then ` · <N> lines`
+(a codex round's -p), and the hand-off line naming it once. The
 brief is: stdin, the units line (BEES order), a pointer to each unit's plan section, each --include
 with its <placeholders> filled by --set, the role's standing rules with the shared reading rules
 after their first sentence, and its return contract
 with the report path. --work <dir> replaces --plan when there is no plan section to point at.
 Where plans are on the tool (bees-route plan), --plan and --work take the plan's stem instead: the
 plan is read with `work plan show <stem> --doc`, its sections are pointed at through that command,
-and the brief is stored with `work plan work put`. The hand-off fetches it with `work plan work get`
-to a scratch file, and the report is written to a scratch file and stored with `work plan work put`,
-both run through the absolute wrapper from the plan repo, so no worker reads a storage path. A stem is refused where plans are not on the
+and the brief is written to a scratch file the hand-off names and stored from it with `work plan
+work put`; the report is written to a scratch file and stored with `work plan work put`, run
+through the absolute wrapper from the plan repo, so no worker reads a storage path. A stem is refused where plans are not on the
 tool, saying whether the repo is unmigrated or its work tool lacks plans, and a path is refused
 where they are.
 --kind run runs the commands stdin names (slot, target SHA, commands): no plan section, only
@@ -248,17 +249,10 @@ if stem and role != "runner":
                  f"and use `{handoff}` in the BEES line.")
 
 text = "\n\n".join(parts) + "\n"
+readable = scratch_dir / brief.name if stem else brief
+readable.parent.mkdir(parents=True, exist_ok=True)
+readable.write_text(text)
 if stem:
-    with tempfile.TemporaryDirectory() as tmp:
-        (pathlib.Path(tmp) / brief.name).write_text(text)
-        work("plan", "work", "put", stem, str(pathlib.Path(tmp) / brief.name))
-else:
-    work_dir.mkdir(parents=True, exist_ok=True)
-    brief.write_text(text)
-print(f"{brief} · {len(text.splitlines())} lines")
-if stem:
-    out = scratch_dir / brief.name
-    fetch = from_repo("plan", "work", "get", stem, brief.name, "--out", str(out))
-    print(f"Hand-off: Fetch your brief: {fetch}; then read {out} and do what it says.")
-else:
-    print(f"Hand-off: Read {brief} and do what it says.")
+    work("plan", "work", "put", stem, str(readable))
+print(f"{readable} · {len(text.splitlines())} lines")
+print(f"Hand-off: Read {readable} and do what it says.")
