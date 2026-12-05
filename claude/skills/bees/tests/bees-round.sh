@@ -209,10 +209,10 @@ check verdict-refuses-a-tip-only-an-unapproved-recheck-covered '[ $code == 2 ] &
 rc=$(STUB_VERDICT=APPROVE "$SK/scripts/bees-round" recheck e "$id-fix1" "$fixed" MAJ-01 --fix-commits "$fixed")
 out=$("$SK/scripts/bees-round" verdict e "$id" "$fixed" clean); code=$?
 check verdict-records-an-approving-recheck-tip '[ $code == 0 ] && [ "$out" == "$rc.result" ] && grep -qx "review $id --verdict clean --sha $fixed --base $(git -C "$A" merge-base main "$fixed") --file ${rc##*/}" "$TMP/work.argv"' "exit $code: $out; $(grep "^review " "$TMP/work.argv")"
-ln -s "$A" "$TMP/répo"
-"$SK/scripts/bees-round" new u --work-repo "$TMP/répo" --entry "$id" --branch bu --out "$TMP/out-u" >/dev/null || bad "new u"
-out=$(export LC_ALL=C; "$SK/scripts/bees-round" review u "$id" "$sha" >/dev/null && "$SK/scripts/bees-round" verdict u "$id" "$sha" clean 2>&1); code=$?
-check verdict-reads-a-non-ascii-repo-review-under-lc-all-c '[ $code == 0 ] && [[ $out == "$TMP/out-u/review-$id-r"*.txt.result ]]' "exit $code: $out"
+ln -s "$A" "$TMP/répo"; uid=$(work "$A" add task '{"title":"utf"}' | tail -n 1); work "$A" overlaps >/dev/null
+"$SK/scripts/bees-round" new u --work-repo "$TMP/répo" --entry "$uid" --branch bu --out "$TMP/out-u" >/dev/null || bad "new u"
+out=$(export LC_ALL=C; "$SK/scripts/bees-round" review u "$uid" "$sha" >/dev/null && "$SK/scripts/bees-round" verdict u "$uid" "$sha" clean 2>&1); code=$?
+check verdict-reads-a-non-ascii-repo-review-under-lc-all-c '[ $code == 0 ] && [[ $out == "$TMP/out-u/review-$uid-r"*.txt.result ]]' "exit $code: $out"
 result="$TMP/out-e/review-$id-r9.txt.result" reviews=$(grep -c "^review " "$TMP/work.argv")
 good=$(cat "$TMP/out-e/review-$id-r1.txt.result")
 for bad in "repo=\$(touch $TMP/pwned)" "tip=$sha" "MISSING-BASE"; do
