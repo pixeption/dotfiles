@@ -97,7 +97,7 @@ done
 
 STUB="$TMP/stub"; mkdir -p "$STUB/.local/bin"
 printf '#!/bin/sh\necho "$BEES_ACTIVE_SKILL"\n' > "$STUB/.local/bin/bees-work"; chmod +x "$STUB/.local/bin/bees-work"
-active=$(HOME="$STUB" BEES_ACTIVE_SKILL= "$SCRIPTS/work")
-check wrapper-names-active-skill '[ "$active" -ef "$SCRIPTS/../SKILL.md" ]' "BEES_ACTIVE_SKILL=${active:-unset}"
+active=$(HOME="$STUB" BEES_ACTIVE_SKILL="$TMP/other/SKILL.md" "$SCRIPTS/work")
+check wrapper-names-bees-over-inherited-skill '[ "$active" -ef "$SCRIPTS/../SKILL.md" ]' "BEES_ACTIVE_SKILL=${active:-unset}"
 
 exit $fail
