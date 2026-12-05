@@ -1,14 +1,12 @@
 import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
-import type { AgentStatus, On, RenderElement, SessionUsage } from 'claude-code'
+import type { AgentStatus, On, RenderElement } from 'claude-code'
 
 const MINUTE = 60_000
 
-const hive = (on: On, opts: { tokens: number; type?: string; status?: AgentStatus; startedAt?: number }) => {
+const hive = (on: On, opts: { tokens: number; type?: string; status?: AgentStatus }) => {
   const clock = mock.clock(on, { now: 0 })
-  const { type = 'bee-opus-low', status = 'completed', startedAt = 0 } = opts
-  mock.env(on, { HOME: '/home', KITTY_LISTEN_ON: 'unix:/tmp/kitty-1', KITTY_WINDOW_ID: '12' })
-  on('fs.read', (_$, e) => ({ value: e.path === `/home/.claude/agents/${type}.md` ? '---\nmodel: claude-opus-5-5\neffort: low\n---\n' : '' }))
+  const { type = 'bee-opus-low', status = 'completed' } = opts
   on('agent.list', () => ({ value: [{ id: 'a1', name: 'worker', description: 'unit', type, status }] }))
   on('turn.step', async function* () {
     const usage = { input_tokens: 1, output_tokens: 0, cache_read_input_tokens: opts.tokens - 1, cache_creation_input_tokens: 0, model: 'm' }
@@ -17,7 +15,6 @@ const hive = (on: On, opts: { tokens: number; type?: string; status?: AgentStatu
   on('session.send', () => ({ isDelivered: true as const }))
   on('prompt.submit', (_$, e) => ({ text: e.text }))
   on('ui.render', () => h('Box', {}) as RenderElement)
-  on('session.usage', () => ({ value: { startedAt } as SessionUsage }))
   return clock
 }
 
@@ -120,19 +117,6 @@ test('agents that are not bees pass untouched', async ($, on) => {
   expect((await send($)).isDelivered).toBe(true)
 })
 
-const mountBand = ($: Engine) =>
-  $.ui.mount({
-    plugin: 'bees-budget',
-    surface: 'terminal',
-    component: 'AbovePrompt',
-    props: { hasSurvey: false, isWorking: false, maxRows: 10, bodyColumns: 100, scroll: { offset: 0, bodyRows: 10 }, view: {} },
-  })
-
-const band = async ($: Engine) => {
-  const ui = await mountBand($)
-  return (await ui.findAll({})).map(t => t.text).filter(Boolean).join(' ')
-}
-
 const typeToViewed = async ($: Engine, text = 'next unit') => {
   await $.ui.mount({
     plugin: 'bees-budget', surface: 'terminal', component: 'AbovePrompt',
@@ -160,114 +144,6 @@ test('a handover prompt reaches a cold agent in view', async ($, on) => {
   await stepAs($, 'a1')
   await clock.advance(6 * MINUTE)
   expect((await typeToViewed($, '[bees:handover] wrap up')).drop).toBeUndefined()
-})
-
-type Codex = { id: string; label: string; tokens: number; at: number; createdAt?: number; isRunning: 0 | 1 }
-
-const codexWorld = (on: On, clock: { advance: (ms: number) => Promise<void> }) => {
-  const sessions: Codex[] = []
-  const ran: string[][] = []
-  let bashOut = ''
-  on('tool.call', { tool: 'Bash' }, () => ({ result: { stdout: bashOut, stderr: '', interrupted: false } }))
-  on('process.run', (_$, e) => {
-    ran.push([...e.argv])
-    const rows = sessions.map(s => ({ createdAt: 0, directory: '/repo', model: 'gpt-6.1-sol', effort: 'high', ...s }))
-    const stdout = e.argv[0] === 'sqlite3' ? JSON.stringify(rows) : ''
-    return { value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
-  })
-  on('session.start', () => ({ cwd: '/repo' }))
-  return {
-    ran,
-    launch: ($: Engine, command: string, stdout = '') => {
-      bashOut = stdout
-      return $.tool.call({ tool: 'Bash', command })
-    },
-    show: async ($: Engine, shown: Codex[]) => {
-      sessions.push(...shown)
-      await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
-      await clock.advance(15_000)
-    },
-  }
-}
-
-const IMPLEMENT = 'codex-round implement -C /repo -p /tmp/brief.md -o /tmp/impl-G1-r1.txt --title GAP-05a'
-
-test('the band shows a codex session as vendor, model-effort, title and its 30-minute clock', async ($, on) => {
-  const clock = hive(on, { tokens: 1, type: 'general-purpose' })
-  const codex = codexWorld(on, clock)
-  await codex.launch($, IMPLEMENT)
-  await clock.advance(60 * MINUTE)
-  await codex.show($, [{ id: 's1', label: 'GAP-05a', tokens: 120_000, at: clock.now() - 20 * MINUTE, isRunning: 0 }])
-  expect(await band($)).toMatch(/codex sol-high GAP-05a 120k warm 10m/)
-})
-
-test('the band shows a codex session mid-round as running', async ($, on) => {
-  const clock = hive(on, { tokens: 1, type: 'general-purpose' })
-  const codex = codexWorld(on, clock)
-  await codex.launch($, IMPLEMENT)
-  await clock.advance(60 * MINUTE)
-  await codex.show($, [{ id: 's1', label: 'GAP-05a', tokens: 101_000, at: clock.now() - 40 * MINUTE, isRunning: 1 }])
-  expect(await band($)).toMatch(/GAP-05a 101k running/)
-})
-
-test('the band leaves claude bees to the tasks list and drops cold codex sessions', async ($, on) => {
-  const clock = hive(on, { tokens: 120_000 })
-  const codex = codexWorld(on, clock)
-  await stepAs($, 'a1')
-  await codex.launch($, IMPLEMENT)
-  await clock.advance(60 * MINUTE)
-  await codex.show($, [
-    { id: 's1', label: 'GAP-05a', tokens: 10_000, at: clock.now() - 31 * MINUTE, isRunning: 0 },
-    { id: 's2', label: 'GAP-05a', tokens: 10_000, at: clock.now() - 1 * MINUTE, createdAt: clock.now(), isRunning: 0 },
-  ])
-  const rows = await (await mountBand($)).findAll({ type: 'Button' })
-  expect(rows.map(r => r.text)).toEqual(['GAP-05a'])
-  expect(await band($)).not.toMatch(/claude|cold/)
-})
-
-test('the band shows only codex sessions this session launched or resumed', async ($, on) => {
-  const clock = hive(on, { tokens: 1, type: 'general-purpose' })
-  const codex = codexWorld(on, clock)
-  await clock.advance(10 * MINUTE)
-  await codex.launch($, IMPLEMENT)
-  await codex.launch($, "codex-round review -C /repo -p /tmp/prompt.txt -o '/tmp/review-X-r1.txt'", 'session ses_resumed pinned to /repo')
-  await codex.launch($, "codex-round advise -C /repo -p /tmp/prompt.txt -o '/tmp/review-X-advice-r1.txt'")
-  await codex.show($, [
-    { id: 's1', label: 'GAP-05a', tokens: 10_000, at: clock.now(), createdAt: clock.now(), isRunning: 1 },
-    { id: 's2', label: 'review review-X-r1.txt', tokens: 10_000, at: clock.now(), createdAt: clock.now(), isRunning: 1 },
-    { id: 's5', label: 'review review-X-advice-r1.txt', tokens: 10_000, at: clock.now(), createdAt: clock.now(), isRunning: 1 },
-    { id: 'ses_resumed', label: 'GAP-01', tokens: 10_000, at: clock.now(), isRunning: 1 },
-    { id: 's3', label: 'GAP-10a', tokens: 10_000, at: clock.now(), createdAt: clock.now(), isRunning: 1 },
-    { id: 's4', label: 'GAP-05a', tokens: 10_000, at: clock.now(), createdAt: 0, isRunning: 1 },
-  ])
-  const rows = await (await mountBand($)).findAll({ type: 'Button' })
-  expect(rows.map(r => r.text)).toEqual(['GAP-05a', 'review review-X-r1.txt', 'review review-X-advice-r1.txt', 'GAP-01'])
-})
-
-test('the band drops codex sessions from before a /clear', async ($, on) => {
-  const clock = hive(on, { tokens: 1, type: 'general-purpose', startedAt: 50 * MINUTE })
-  const codex = codexWorld(on, clock)
-  await codex.launch($, 'codex-round implement -C /repo -p /tmp/brief.md -s ses_old -s ses_new')
-  await clock.advance(60 * MINUTE)
-  await codex.show($, [
-    { id: 'ses_old', label: 'review-r1.txt', tokens: 106_000, at: clock.now() - 20 * MINUTE, isRunning: 0 },
-    { id: 'ses_new', label: 'impl-r1.txt', tokens: 40_000, at: clock.now() - 5 * MINUTE, isRunning: 0 },
-  ])
-  const shown = await band($)
-  expect(shown).toMatch(/impl-r1.txt/)
-  expect(shown).not.toMatch(/review-r1/)
-})
-
-test('clicking a codex row attaches to it in a kitty vertical split beside this window', async ($, on) => {
-  const clock = hive(on, { tokens: 1, type: 'general-purpose' })
-  const codex = codexWorld(on, clock)
-  await codex.launch($, IMPLEMENT)
-  await codex.show($, [{ id: 's1', label: 'GAP-05a', tokens: 101_000, at: clock.now(), isRunning: 1 }])
-  await (await mountBand($)).press({ key: 's1' })
-  expect(codex.ran.find(argv => argv[0] === 'kitty')).toEqual([
-    'kitty', '@', '--to', 'unix:/tmp/kitty-1', 'launch', '--location=vsplit', '--next-to=id:12', '--cwd', '/repo',
-    '--title', 'codex GAP-05a', 'opencode', 'attach', 'http://127.0.0.1:4096', '--dir', '/repo', '--session', 's1',
-  ])
 })
 
 const waits = (on: On) => {
