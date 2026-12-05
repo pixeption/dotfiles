@@ -77,16 +77,6 @@ def read(path):
 
 
 SPEC = {
-    "implementor": "Spec: read each unit's section in {plan} and follow it as written: start "
-                   "from the files and symbols its Approach names, add only the tests its Tests field "
-                   "lists, and run as your test filter the `--filter` it names — its own test classes "
-                   "and its callers', narrowed to your piece's classes when this brief names a piece; "
-                   "a batch item, with no Tests field, adds at most one test or case per row, and its "
-                   "`tests:` line is the verification list the orchestrator accepts before landing; "
-                   "its acceptance holds unless this brief overrides it:",
-    "reviewer": "Spec: each unit's section in {plan} is the acceptance the diff is reviewed against: "
-                "its Covers (a legacy item's Rules) names the rule IDs it cites, and its Tests field "
-                "the tests it lists:",
     "advisor": "Context: each unit's section in {plan}; decide the question above, never implement:",
     "plan-brief": "Draft: each unit's section in {plan} is the row or item you draft the brief for, read-only:",
     "plan-expand": "Expand: each unit's section in {plan} is an item you expand, read-only:",
@@ -118,7 +108,8 @@ def spec_lines(plan, units, role, kind, has_requirements):
     requirements = pointer("/^## Requirements/,/^## /p")
     if kind == "plan-expand" and has_requirements:
         return [CREATE.format(plan=plan), requirements]
-    lines = [SPEC.get(kind, SPEC.get(role)).format(plan=plan)] + \
+    spec = SPEC.get(kind, SPEC.get(role)) or read(TEMPLATES / f"plan-spec-{role}.txt").strip()
+    lines = [spec.format(plan=plan)] + \
             [line for u in units for line in section_lines(u)]
     if role in ("implementor", "reviewer"):
         lines.append(ACCEPTANCE[has_requirements])

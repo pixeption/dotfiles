@@ -1,0 +1,1 @@
+Spec: each unit's section in {plan} is the acceptance the diff is reviewed against: its Covers (a legacy item's Rules) names the rule IDs it cites, and its Tests field the tests it lists:

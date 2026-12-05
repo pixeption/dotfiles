@@ -19,10 +19,10 @@ A gate repair whose cause is unknown requires a diagnosis first
 Give a fail-before for every new test: run it red against the old code only when the change fixes
 a bug that reached an integrated target or the test runs outside Unity; otherwise state it as
 reasoning (`asserts X; the old code yields Y at file:line`), because a Unity red run costs two
-extra recompiles. Run only your own tests, once at the end of the round: the test filter this
-brief names, with --filter, fast and Integration alike, and nothing else: never a full suite, a
-whole category or another unit's filter, even when asked, because the full suites share one
-machine and run only at the plan's gates, and the orchestrator lands the unit on that filter's count. A GameCore filter that selects more than
+extra recompiles. Run only the verification this brief names, once at the end of the round.
+For Unity tests, use the named `--filter` for fast and Integration tests alike; never run a full
+Unity suite, a whole category or another unit's filter, because the full Unity suites share one
+machine and run only at the plan's gates. A GameCore filter that selects more than
 one Integration test borrows lane shards (workspaces "Borrow lane shards").
 No single command blocks for more than 270 s (Bash timeout < 300000), because past 5 idle minutes
 your prompt cache goes cold and the next turn re-writes your whole context: run anything longer
