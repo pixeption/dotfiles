@@ -37,9 +37,10 @@ brings that plan into the round (SKILL.md "Round" step 3).
 
 SKILL.md "Round" step 3: undoing a deferred set preserves plan, status, log and backlog
 bookkeeping. For each deferred item, restore its backlog row if landing deleted it, or add one if
-it had none; set its State `deferred` and record what landed, the blocker and last output, open
-Fixes, any unanswered question and its `keep/<item>` branch in its Description. Remove its Fixes
-lines from status and its entries from `Rows:` and the gates, and log `defer: <item> — <reason>`.
+it had none; set its State `deferred`. Record what landed, the blocker and last output, open Fixes,
+and any unanswered question in its Description. If the lane branch was saved as `keep/<item>`,
+record that branch there too. Remove its Fixes lines from status and its entries from `Rows:` and
+the gates, and log `defer: <item> — <reason>`.
 
 ## Batch plan bookkeeping
 

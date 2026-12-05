@@ -30,7 +30,7 @@ Blocked line naming the stage it resumes once answered.
    Rules cell names a rule or `feedback`, never `none`, `unsorted` or `Q<n>`. A want no owner word
    or eligible row backs is invented work: the planner drops it, or turns the gap behind it into an
    intake proposal ([`intake.md`](intake.md)). On the tool, item Covers record the group the plan
-   takes; on the legacy route, its `Rows:` line does ([unmigrated.md "Rows line"](unmigrated.md#rows-line)).
+   takes; on the legacy route, its `Rows:` line does: follow the row-reservation link in SKILL.md "Lifecycle".
 2. `brief review`: codex round 1 over the requirements, for the spec only (codex-review "Planning
    reviews under bees"); the planner applies the findings (`plan-brief --round 2`); codex round 2
    rechecks only those ids. **Skipped** when every requirement is a backlog row the owner already

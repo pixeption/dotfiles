@@ -38,8 +38,9 @@ successor could only wait and the relay pays every report twice.
       names, plan stems and plan-less entry IDs, even when no unit is in flight; for each
       in-flight unit, also its lane and out-file or report path; this relay's name; the owner
       rules the tool does not record — and pass it by path.
-- [ ] Log `handoff: <tab name>` and commit nothing: the successor works in this checkout, so the
-      plan-file edits ride its next commit ([unmigrated.md "Status file, log and landing"](unmigrated.md#status-file-log-and-landing)).
+- [ ] Log `handoff: <tab name>` through SKILL.md "Repos on the work tool" when the plan is on the tool.
+      On the legacy route, log it without committing and follow the commit-cadence link in SKILL.md
+      "Status and acceptance".
 - [ ] Spawn the successor (below) and confirm it is up (ListAgents shows its name).
 - [ ] Become the relay ("Relaying") until every `in flight` unit is forwarded.
 ```

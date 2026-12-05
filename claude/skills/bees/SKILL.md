@@ -127,6 +127,8 @@ an `escape` line.
 - [ ] 8. Context hook fired → reference/handoff.md "When to hand off".
 ```
 
+For legacy row reservations, read [Rows line](reference/unmigrated.md#rows-line).
+
 ## Round
 
 A round (a repo's `/autopilot`) plans and runs the repo's delegated work with no owner step, until usage runs out. On the tool,
