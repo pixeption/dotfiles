@@ -93,13 +93,14 @@ CODEX="$HOME/.claude/skills/codex-implementor/scripts/codex-round"; mkdir -p "${
 cat > "$CODEX" <<'STUB'
 #!/bin/sh
 # codex-round stub: writes the out-file, its .log/.usage/.session and its argv (none under
-# $STUB_SILENT), runs $STUB_RUN, then exits $STUB_EXIT
-o=$(printf '%s\n' "$@" | awk 'p { print; exit } $0 == "-o" { p = 1 }')
-[ -z "${STUB_SILENT:-}" ] || exit "${STUB_EXIT:-0}"
-[ -z "${STUB_RUN:-}" ] || sh -c "$STUB_RUN"
+# $STUB_SILENT), runs $STUB_RUN with the out-file as $1, then exits $STUB_EXIT, else $STUB_RUN's
+# nonzero status
+o=$(printf '%s\n' "$@" | awk 'p { print; exit } $0 == "-o" { p = 1 }') rc=${STUB_EXIT:-0}
+[ -z "${STUB_SILENT:-}" ] || exit "$rc"
+[ -z "${STUB_RUN:-}" ] || sh -c "$STUB_RUN" sh "$o" || rc=$?
 printf '%s\n' "$@" > "$o.argv"
 for f in "$o" "$o.log" "$o.usage" "$o.session"; do echo stub > "$f"; done
-echo "codex-round stub exit ${STUB_EXIT:-0}"; exit "${STUB_EXIT:-0}"
+echo "codex-round stub exit $rc"; exit "$rc"
 STUB
 chmod +x "$CODEX"
 arg() { awk -v f="$2" 'p { print; exit } $0 == f { p = 1 }' "$1.argv"; }
@@ -134,6 +135,20 @@ for cmd in review recheck; do
   out=$("$ROUND" $cmd a --fresh "session expired" "${args[@]}"); code=$?
   check "$cmd-fresh-reaches-codex-round" '[ $code == 0 ] && [ "$(arg "$out" --fresh)" == "session expired" ]' "exit $code: $out"
 done
+shb=$(git -C "$TMP/repo-b/.claude/worktrees/lane-1" rev-parse HEAD); rel="$TMP/release"
+export STUB_RUN="case \$1 in */out-b/review-U-02-*) exit 3 ;; */review-U-03-*) while [ ! -e '$rel' ]; do sleep 0.1; done ;; esac"
+out=$("$ROUND" reviews a:U-02:"$sha" b:U-02:"$shb"); code=$?; sum=${out##*; log }
+check reviews-group-fails-with-the-first-status '[ $code == 3 ] && [ "$(wc -l <<<"$out")" -eq 1 ] && [[ $out == "bees-round: reviews failed (exit 3): b U-02 exit 3 $TMP/out-b/review-U-02-r1.log; log $o/reviews-"* ]]' "exit $code: $out"
+check reviews-summary-lists-both 'grep -qx "a U-02 exit 0 $o/review-U-02-r1.txt" "$sum" && grep -qx "b U-02 exit 3 $TMP/out-b/review-U-02-r1.log" "$sum" && [ "$(wc -l < "$sum")" -eq 2 ]' "$(cat "$sum" 2>/dev/null)"
+check reviews-keep-every-out-file-and-log 'for d in "$o" "$TMP/out-b"; do [ -f "$d/review-U-02-r1.txt" ] && [ -f "$d/review-U-02-r1.txt.usage" ] && [ -f "$d/review-U-02-r1.log" ] || exit 1; done' "$(ls "$o" "$TMP/out-b")"
+"$ROUND" reviews a:U-03:"$sha" b:U-03:"$shb" > "$TMP/group.out" & group=$!
+"$ROUND" reviews a:U-04:"$sha" > "$TMP/group2.out" & group2=$!
+out=$("$ROUND" review a U-01 "$sha"); code=$?
+check independent-review-returns-before-the-held-group '[ $code == 0 ] && [ "$out" == "$o/review-U-01-r6.txt" ] && kill -0 $group 2>/dev/null' "exit $code: $out"
+touch "$rel"; wait $group; code=$?; wait $group2; code2=$?; unset STUB_RUN
+g1=$(cat "$TMP/group.out") g2=$(cat "$TMP/group2.out")
+check reviews-release-completes-the-group '[ $code == 0 ] && grep -qx "a U-03 exit 0 $o/review-U-03-r1.txt" "$g1" && grep -qx "b U-03 exit 0 $TMP/out-b/review-U-03-r1.txt" "$g1"' "exit $code: $g1"
+check reviews-sharing-an-out-dir-get-their-own-summary '[ $code2 == 0 ] && [ "$g1" != "$g2" ] && [[ $g1 == $o/reviews-* && $g2 == $o/reviews-* ]] && ! grep -q U-03 "$g2" && ! grep -q U-04 "$g1"' "$g1 vs $g2"
 rm -rf "$TMP/out-b"; sha=$(git -C "$TMP/repo-b/.claude/worktrees/lane-1" rev-parse HEAD)
 out=$("$ROUND" review b U-01 "$sha" 2>&1); code=$?
 check review-without-out-dir-prints-one-line '[ $code == 0 ] && [ "$(wc -l <<<"$out")" -eq 1 ] && [ -f "$out" ]' "exit $code: $out"

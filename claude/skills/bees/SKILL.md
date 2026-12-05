@@ -210,9 +210,14 @@ yours to judge, never an automatic re-run; `needs-decision` or `blocked` goes to
 
 ## Watching rounds
 
-A background task is inspected, never waited on. Launch each codex round as its own Bash call with
-`run_in_background: true`, its out-file named `review-<unit>-r<N>.txt`, N counting up per unit. On
-the tool route, launch with a scratch out-file and watch the live round with
+A background task is inspected, never waited on. Reviews whose results feed one decision run as one
+`run_in_background` Bash call of `~/.claude/skills/bees/scripts/bees-round reviews
+<ctx>:<unit>:<sha>…`, so they notify once; an independent lane's review is its own `bees-round
+review` call and never waits on a group. Every
+background command writes its output to a file and answers with one line: the artifact's path and
+exit 0, or its failure with the exit status and the retained log's path, exiting with that status,
+so a notification costs one line. Each round's out-file is `review-<unit>-r<N>.txt`, N counting up
+per unit. On the tool route, launch with a scratch out-file and watch the live round with
 `~/.claude/skills/bees/scripts/bees-watch <scratch-out-file>`; put the round output and sidecars with
 `work plan work put <stem> <file>` so `bees-watch --plan <stem>` can inspect them. On the legacy
 route, use `docs/plans/<plan>.work/review-<unit>-r<N>.txt` and watch it by path or with `--dir

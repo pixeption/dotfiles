@@ -7,6 +7,7 @@
 #   bees-round start <ctx> [--resume] [--round <N>] <item> <lane> [note]
 #   bees-round review <ctx> [--fresh <reason>] <unit> <sha> [note]
 #   bees-round recheck <ctx> [--fresh <reason>] <unit>-fix<k> <sha> <ids> [--fix-commits <sha>[,<sha>…]]
+#   bees-round reviews <ctx>:<unit>:<sha>…
 #   bees-round attach <ctx> <file>
 #   bees-round verdict <ctx> <unit> <sha> <clean|findings> [--default <commit>:<proposal>]…
 #   bees-round land <ctx> <sha> [<item>] [--check-filter <filter>]
@@ -43,6 +44,12 @@
 # has none. It runs codex-round with --no-subagents and never -s over the worktree keyed
 # <ctx>/<unit>-fix<k>, and prints <out>/review-<unit>-fix<k>-r<N>.txt: r1 starts a fresh session and
 # codex-round resumes each later round from the newest earlier round's .session itself.
+# reviews runs one `review` per tuple in parallel, the tuples naming any contexts, plan or entry,
+# and waits for all of them whatever fails. Before launching any, it creates its summary
+# <first tuple's out>/reviews-<YYYYmmdd-HHMMSS>-XXXXXX with mktemp, so two groups sharing an out-dir
+# never write one file, then writes one line per review to it: `<ctx> <unit> exit <n> <out-file
+# or log>`. Every review keeps its out-file, .log and .usage. Success prints the summary's path;
+# failure names the first nonzero status, in tuple order, with the summary as its log.
 # --fresh <reason> on review or recheck reaches codex-round, which then starts a new session instead
 # of resuming one, e.g. after it refused to resume an expired session and named --fresh.
 # In an entry context, start's <item> is the entry's ID; start runs `work start <ID>` instead of
@@ -268,6 +275,23 @@ cmd_review() {
   publish "$out" "$base" "$sha"
 }
 
+cmd_reviews() { # cmd_reviews <summary> <ctx>:<unit>:<sha>…: runs the reviews in parallel, returns the first nonzero status
+  local summary=$1 t c u s i rc status=0 pids=() names=()
+  shift
+  for t in "$@"; do
+    IFS=: read -r c u s <<<"$t"
+    "$here/bees-round" review "$c" "$u" "$s" > "$summary.${#pids[@]}" 2>&1 &
+    pids+=($!) names+=("$c $u")
+  done
+  for i in "${!pids[@]}"; do
+    wait "${pids[i]}"; rc=$?
+    t=$(tail -n 1 "$summary.$i"); rm -f "$summary.$i"
+    echo "${names[i]} exit $rc ${t##*; log }" >> "$summary"
+    [ "$status" -ne 0 ] || status=$rc
+  done
+  return "$status"
+}
+
 cmd_recheck() {
   local fix=$1 ids=$3 commits=${5:-} unit=${1%-fix*} sha base m path out="$OUT/review-$1-r$round.txt" where=(--work "$PLAN")
   [ -z "$ENTRY" ] || where=(--entry "$ENTRY")
@@ -331,7 +355,8 @@ enter() { # enter <cmd> <ctx> <args ok: 1|0> <usage> [plan|entry|any]: loads the
   esac
 }
 
-[[ ${2:-x} =~ ^[A-Za-z0-9._-]+$ ]] || { usage >&2; exit 2; }
+first=${2:-x}; [ "${1:-}" != reviews ] || first=${first%%:*}
+[[ $first =~ ^[A-Za-z0-9._-]+$ ]] || { usage >&2; exit 2; }
 ctx=${2:-} codex_round="$HOME/.claude/skills/codex-implementor/scripts/codex-round"
 case ${1:-} in
   -h | --help) usage ;;
@@ -353,6 +378,15 @@ case ${1:-} in
     enter review "$ctx" $((fresh_ok && $# >= 2 && $# <= 3)) "[--fresh <reason>] <unit> <sha> [note]" any
     round=$(next_round "$1")
     logged review "$OUT/review-$1-r$round.log" cmd_review "$@" ;;
+  reviews)
+    shift; ok=$(($# > 0))
+    for t in "$@"; do [[ $t =~ ^[A-Za-z0-9._-]+:[^:[:space:]]+:[^:[:space:]]+$ ]] || ok=0; done
+    enter reviews "$first" $ok "<ctx>:<unit>:<sha>…" any
+    summary=$(mkdir -p "$OUT" && mktemp "$OUT/reviews-$(date +%Y%m%d-%H%M%S)-XXXXXX" 2>&1) ||
+      logged reviews "$home/failed/$first-reviews.log" refuse 1 "reviews: no summary file in $OUT: $summary"
+    cmd_reviews "$summary" "$@"; status=$?
+    [ "$status" -ne 0 ] || { echo "$summary"; exit 0; }
+    echo "bees-round: reviews failed (exit $status): $(grep -m 1 -v ' exit 0 ' "$summary"); log $summary"; exit "$status" ;;
   recheck)
     shift 2; fresh_opt "$@"; shift ${#fresh[@]} || shift $#
     ok=0; [ $fresh_ok == 1 ] && [[ ${1:-} =~ -fix[0-9]+$ ]] && { [ $# -eq 3 ] || [ "$#:${4:-}" = 5:--fix-commits ]; } && ok=1
