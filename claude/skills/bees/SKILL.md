@@ -197,9 +197,10 @@ which you accept under the `plan` skill's "Test budget" before landing; each ite
 reviewed as usual, against its quoted row and the rules its Covers cites, and the gate, Fixes and
 "Plan close" rules hold unchanged.
 
-**Pilot: one bee, several rows.** In a batch plan, one bee may take a few rows that are
-independent, in one area, in one lane and 2 points or less each; each row keeps its own branch,
-commit, report line, review and landing. It trades less lane parallelism for fewer agent launches,
+**Pilot: one bee, several rows.** This amends the batch plan's per-item implementor assignment
+under "Small rows skip planning": one bee may take a few independent rows in the same area and
+lane, at most 2 points each; each row still keeps its own branch, commit, report line, review and
+landing. It trades less lane parallelism for fewer agent launches,
 since each launch costs the orchestrator context; it is a pilot, kept only if that saving shows.
 
 ## Briefing an agent
