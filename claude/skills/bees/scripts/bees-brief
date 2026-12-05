@@ -30,6 +30,8 @@ filter). A gate repair of unknown cause is a codex diagnosis first
 (--kind advise); its recheck names the same gate evidence. A recheck names its fix unit's newest
 report-<units>-fix-r<N>.md (fetched to a scratch file on the tool), so evidence the fix recorded
 outside its diff is checked, and fails without one.
+--codex, for --kind review or recheck, briefs a codex round's -p: codex-round keeps only the final
+message, so templates/return-reviewer-codex.txt asks for the whole review there and no report file.
 --kind advise asks an advisor a question meant for the owner: advisor rules, no return contract.
 --kind plan-brief drafts the plan's requirements (plan-brief needs no plan file); --kind plan-expand
 creates a plan's items from its Requirements section, needing no item section for --units, or expands
@@ -186,6 +188,7 @@ where.add_argument("--work")
 ap.add_argument("--units", required=True)
 ap.add_argument("--kind", required=True, choices=ROLE)
 ap.add_argument("--round", type=int, default=1)
+ap.add_argument("--codex", action="store_true")
 ap.add_argument("--include", action="append", default=[])
 ap.add_argument("--set", action="append", default=[], metavar="NAME=VALUE")
 a = ap.parse_args()
@@ -196,6 +199,8 @@ if not stem:
 units = a.units.split(",")
 if "" in units or len(set(units)) != len(units):
     fail("--units takes distinct comma-separated unit IDs")
+if a.codex and a.kind not in ("review", "recheck"):
+    fail("--codex is for --kind review or recheck: a codex round's -p")
 if a.round < 1:
     fail("--round starts at 1")
 if a.plan and a.kind in WORK_ONLY:
@@ -258,8 +263,8 @@ if role == "runner":
 else:
     parts.append(standing_rules(role).replace("<report>", shlex.quote(str(report_file))).strip())
 if role not in ("advisor", "runner"):
-    parts.append(read(TEMPLATES / f"return-{role}.txt").replace("<report>", shlex.quote(str(report_file))).strip())
-if stem and role != "runner":
+    parts.append(read(TEMPLATES / ("return-reviewer-codex.txt" if a.codex else f"return-{role}.txt")).replace("<report>", shlex.quote(str(report_file))).strip())
+if stem and role != "runner" and not a.codex:
     parts.append(f"Write {report_file}, then, before handing back, "
                  f"{from_repo('plan', 'work', 'put', stem, str(report_file), '--name', report.name)}.")
     handoff = "handoff-" + report.name.removeprefix("report-")

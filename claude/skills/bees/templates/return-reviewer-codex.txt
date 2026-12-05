@@ -1,0 +1,5 @@
+Return: your final message is the review the orchestrator and the fixer read, so put the whole
+review there and write no report file: the hash reviewed, every finding on its own line starting
+with its id (id, severity, file:line, exact fix), the Cost line, then these two lines:
+BEES: reviews=<unit>:<open Critical/Major ids|->[;…]
+<APPROVE or CHANGES_REQUIRED, as the last line>

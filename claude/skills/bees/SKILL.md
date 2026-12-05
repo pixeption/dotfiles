@@ -195,7 +195,9 @@ plan repo, if `bees-route plan` prints `tool`, pass `--plan <stem>` for a plan-s
 `--work <stem>` for a work-only brief, and `bees-watch --plan <stem>` for plan-wide monitoring.
 Put/fetch plan-owned artifacts through `work plan work`; use a scratch out-file for the round
 wrapper. Otherwise use the paths shown. `reuse` the lane first; hand over the `Hand-off:` line
-bees-brief prints; its first line, before ` · `, is the brief file, a codex round's `-p`. Read
+bees-brief prints; its first line, before ` · `, is the brief file. A codex round's `-p` is a
+`--kind review` or `recheck` brief built with `--codex`, which keeps the fix-report pointer but asks
+for the whole review in the final message, since codex-round keeps only that in `-o`. Read
 [`reference/briefs.md`](reference/briefs.md) for any kind but `impl`, a scout, a blocker or an
 owner question.
 
