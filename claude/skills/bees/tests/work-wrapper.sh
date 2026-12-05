@@ -68,7 +68,8 @@ check tool-recheck-fetches-fix-report '[ $code == 0 ] && grep -qx FIX-EVIDENCE "
 out=$(watch "$S2" --plan p); code=$?
 check tool-watch-flags-unreviewed '[ $code == 1 ] && grep -q "^review-X-r1.txt: failed" <<<"$out"' "exit $code: $out"
 check tool-read-adds-no-commit '[ "$(git -C "$S2" rev-parse HEAD)" == "$head" ]' "HEAD moved"
-(cd "$S2" && "$SCRIPTS/work" plan review p X --sha "$head" --verdict clean --file review-X-r1.txt >/dev/null) || bad "plan review X"
+lane=$(git -C "$S2" commit-tree "HEAD^{tree}" -p HEAD -m lane) && git -C "$S2" branch lane "$lane"
+(cd "$S2" && "$SCRIPTS/work" plan review p X --sha "$lane" --verdict clean --file review-X-r1.txt >/dev/null) || bad "plan review X"
 out=$(watch "$S2" --plan p); code=$?
 check tool-watch-hides-reviewed '[ $code == 0 ] && grep -q hidden <<<"$out"' "exit $code: $out"
 legacy_plan "$S2"
