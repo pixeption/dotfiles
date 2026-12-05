@@ -78,8 +78,8 @@
 # range the whole branch, not the tip's first parent. Pass --default when a reviewed commit relies
 # on an open proposal's default: `work land` refuses one that "declares no commit that does", so
 # rerun verdict with it. A <sha> that is not the review's tip is accepted from the newest
-# review-<unit>-fix<k>-r<N>.txt.result recording it whose out-file's last line is APPROVE, and that
-# recheck's values are passed instead. verdict prints the .result it passed.
+# review-<unit>-fix<k>-r<N>.txt.result recording it whose out-file's last line is APPROVE, for a
+# clean verdict only, and that recheck's values are passed instead. verdict prints the .result it passed.
 # land runs `work land <ID>` in an entry context, else `work land <stem> <item>`, with --from <sha>,
 # --repo <repo name> for another repo and --check-filter; pass --check-filter when the landing
 # closes an entry an open spec's Check names, so the spec's Check moves to the fix's filter. land
@@ -366,7 +366,7 @@ cmd_verdict() {
   result="$OUT/review-$unit-r$n.txt.result"
   [ "$n" -gt 0 ] && read_result "$result" || refuse 2 "verdict: no readable review-$unit-r<N>.txt.result in $OUT; run bees-round review first"
   tip=$(git -C "$REPO" rev-parse -q --verify "$sha^{commit}") && [ "$tip" = "$r_tip" ] ||
-    { result=$(approving_recheck "$unit" "$tip") && read_result "$result"; } ||
+    { [ "$verdict" = clean ] && result=$(approving_recheck "$unit" "$tip") && read_result "$result"; } ||
     refuse 2 "verdict: $sha is not the tip $r_tip of the newest review $OUT/review-$unit-r$n.txt.result"
   [ "$r_repo" = "$REPO" ] || refuse 2 "verdict: $result reviewed $r_repo, not the context's repo $REPO"
   opts=(--verdict "$verdict" --sha "$r_tip" --base "$r_base" --file "$r_artifact" ${r_repo_name:+--repo "$r_repo_name"} "$@")

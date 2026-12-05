@@ -207,6 +207,8 @@ rc=$("$SK/scripts/bees-round" recheck e "$id-fix1" "$fixed" MAJ-01 --fix-commits
 out=$("$SK/scripts/bees-round" verdict e "$id" "$fixed" clean); code=$?
 check verdict-refuses-a-tip-only-an-unapproved-recheck-covered '[ $code == 2 ] && [[ $out == *"$fixed is not the tip $sha"* ]]' "exit $code: $out"
 rc=$(STUB_VERDICT=APPROVE "$SK/scripts/bees-round" recheck e "$id-fix1" "$fixed" MAJ-01 --fix-commits "$fixed")
+out=$("$SK/scripts/bees-round" verdict e "$id" "$fixed" findings); code=$?
+check verdict-refuses-findings-on-an-approving-recheck-tip '[ $code == 2 ] && [[ $out == *"$fixed is not the tip $sha"* ]]' "exit $code: $out"
 out=$("$SK/scripts/bees-round" verdict e "$id" "$fixed" clean); code=$?
 check verdict-records-an-approving-recheck-tip '[ $code == 0 ] && [ "$out" == "$rc.result" ] && grep -qx "review $id --verdict clean --sha $fixed --base $(git -C "$A" merge-base main "$fixed") --file ${rc##*/}" "$TMP/work.argv"' "exit $code: $out; $(grep "^review " "$TMP/work.argv")"
 ln -s "$A" "$TMP/répo"; uid=$(work "$A" add task '{"title":"utf"}' | tail -n 1); work "$A" overlaps >/dev/null
