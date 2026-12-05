@@ -5,6 +5,8 @@
 - A failing command is recorded and the next one runs; it is not fixed or rerun.
 - A held project or a missing resource stops the run: report it as `Blocked`.
 - No retry or polling loops. No command blocks the round past its own timeout.
+- Run a full suite with the Bash tool's `run_in_background: true` and wait for its notification,
+  since a foreground Bash call is capped near 270 s.
 
 ## Return
 Per command: the command verbatim, its exit code, and unity-suite's count line with its
