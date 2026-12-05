@@ -141,26 +141,30 @@ out=$("$ROUND" reviews a:U-02:"$sha" b:U-02:"$shb"); code=$?; sum=${out##*; log 
 check reviews-group-fails-with-the-first-status '[ $code == 3 ] && [ "$(wc -l <<<"$out")" -eq 1 ] && [[ $out == "bees-round: reviews failed (exit 3): b U-02 exit 3 $TMP/out-b/review-U-02-r1.log; log $o/reviews-"* ]]' "exit $code: $out"
 check reviews-summary-lists-both 'grep -qx "a U-02 exit 0 $o/review-U-02-r1.txt" "$sum" && grep -qx "b U-02 exit 3 $TMP/out-b/review-U-02-r1.log" "$sum" && [ "$(wc -l < "$sum")" -eq 2 ]' "$(cat "$sum" 2>/dev/null)"
 check reviews-keep-every-out-file-and-log 'for d in "$o" "$TMP/out-b"; do [ -f "$d/review-U-02-r1.txt" ] && [ -f "$d/review-U-02-r1.txt.usage" ] && [ -f "$d/review-U-02-r1.log" ] || exit 1; done' "$(ls "$o" "$TMP/out-b")"
+"$ROUND" new a2 --work-repo "$TMP/repo-b" --plan pb --branch bb --out "$o" >/dev/null
+export STUB_RUN="case \$1 in */review-U-03-*) while [ ! -e '$rel' ]; do sleep 0.1; done ;; */review-U-04-*) mkdir -p '$TMP/arrived'; touch '$TMP/arrived/'\$\$; while [ \$(ls '$TMP/arrived' | wc -l) -lt 2 ]; do sleep 0.1; done ;; esac"
 "$ROUND" reviews a:U-03:"$sha" b:U-03:"$shb" > "$TMP/group.out" & group=$!
-"$ROUND" reviews a:U-04:"$sha" > "$TMP/group2.out" & group2=$!
+"$ROUND" reviews a:U-04:"$sha" a2:U-04:"$shb" > "$TMP/group2.out" & group2=$!
 out=$("$ROUND" review a U-01 "$sha"); code=$?
 check independent-review-returns-before-the-held-group '[ $code == 0 ] && [ "$out" == "$o/review-U-01-r6.txt" ] && kill -0 $group 2>/dev/null' "exit $code: $out"
 touch "$rel"; wait $group; code=$?; wait $group2; code2=$?; unset STUB_RUN
 g1=$(cat "$TMP/group.out") g2=$(cat "$TMP/group2.out")
 check reviews-release-completes-the-group '[ $code == 0 ] && grep -qx "a U-03 exit 0 $o/review-U-03-r1.txt" "$g1" && grep -qx "b U-03 exit 0 $TMP/out-b/review-U-03-r1.txt" "$g1"' "exit $code: $g1"
-check reviews-sharing-an-out-dir-get-their-own-summary '[ $code2 == 0 ] && [ "$g1" != "$g2" ] && [[ $g1 == $o/reviews-* && $g2 == $o/reviews-* ]] && ! grep -q U-03 "$g2" && ! grep -q U-04 "$g1"' "$g1 vs $g2"
-"$ROUND" new a2 --work-repo "$TMP/repo-b" --plan pb --branch bb --out "$o" >/dev/null
-export STUB_RUN="mkdir -p '$TMP/arrived'; touch '$TMP/arrived/'\$\$; while [ \$(ls '$TMP/arrived' | wc -l) -lt 2 ]; do sleep 0.1; done"
-out=$("$ROUND" reviews a:U-04:"$sha" a2:U-04:"$shb"); code=$?
-files=$(awk '{ print $5 }' "$out" 2>/dev/null | sort -u)
-check reviews-of-one-unit-into-one-out-dir-get-their-own-rounds '[ $code == 0 ] && [ "$(wc -l <<<"$files")" -eq 2 ] && for f in $files; do [ -f "$f.result" ] || exit 1; done' "exit $code: $(cat "$out" 2>/dev/null)"
+files=$(awk '{ print $5 }' "$g2" 2>/dev/null | sort -u)
+check reviews-sharing-an-out-dir-get-their-own-summary '[ $code2 == 0 ] && [ "$g1" != "$g2" ] && [[ $g1 == $o/reviews-* && $g2 == $o/reviews-* ]] && ! grep -q U-03 "$g2" && ! grep -q U-04 "$g1" && [ "$(wc -l <<<"$files")" -eq 2 ] && for f in $files; do [ -f "$f.result" ] || exit 1; done' "$g1 vs $g2: $(cat "$g2" 2>/dev/null)"
 export STUB_RUN="echo \$\$ > '$TMP/stub.pid'; while [ ! -e '$TMP/never' ]; do sleep 0.1; done"
-"$ROUND" reviews a:U-03:"$sha" > "$TMP/term.out" & group=$!
-for i in $(seq 100); do [ -s "$TMP/stub.pid" ] && break; sleep 0.1; done
-kill -TERM $group; wait $group; code=$?; unset STUB_RUN; stub=$(cat "$TMP/stub.pid")
-for i in $(seq 20); do kill -0 "$stub" 2>/dev/null || break; sleep 0.1; done
-out=$(cat "$TMP/term.out"); sum=${out##*; log }
-check reviews-term-stops-every-review '[ $code == 143 ] && ! kill -0 "$stub" 2>/dev/null && [[ $out == "bees-round: reviews failed (exit 143): "*"; log $o/reviews-"* ]] && [ -f "$sum" ] && ! ls "$sum".* >/dev/null 2>&1' "exit $code: $out"
+for sig in TERM:143 INT:130; do
+  rm -f "$TMP/stub.pid"; "$ROUND" reviews a:U-03:"$sha" > "$TMP/sig.out" & group=$!
+  for i in $(seq 100); do [ -s "$TMP/stub.pid" ] && break; sleep 0.1; done
+  kill -${sig%:*} $group
+  for i in $(seq 30); do kill -0 $group 2>/dev/null || break; sleep 0.1; done
+  ! kill -0 $group 2>/dev/null || kill -TERM $group
+  wait $group; code=$?; stub=$(cat "$TMP/stub.pid")
+  for i in $(seq 20); do kill -0 "$stub" 2>/dev/null || break; sleep 0.1; done
+  out=$(cat "$TMP/sig.out"); sum=${out##*; log }
+  check "reviews-${sig%:*}-stops-every-review" '[ $code == ${sig#*:} ] && ! kill -0 "$stub" 2>/dev/null && [[ $out == "bees-round: reviews failed (exit ${sig#*:}): "*"; log $o/reviews-"* ]] && [ -f "$sum" ] && ! ls "$sum".* >/dev/null 2>&1' "exit $code: $out"
+done
+unset STUB_RUN
 touch "$TMP/never"
 rm -rf "$TMP/out-b"; sha=$(git -C "$TMP/repo-b/.claude/worktrees/lane-1" rev-parse HEAD)
 out=$("$ROUND" review b U-01 "$sha" 2>&1); code=$?

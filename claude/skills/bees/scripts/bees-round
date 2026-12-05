@@ -206,7 +206,7 @@ next_round() { # next_round <unit>: one past the highest round a stored brief, a
 }
 reserve() { # reserve <unit>: sets round to the next round no other command holds, created exclusively as <out>/review-<unit>-r<N>.txt.reserved
   local f
-  mkdir -p "$OUT" && round=$(next_round "$1") || return
+  mkdir -p "$OUT" 2>/dev/null && round=$(next_round "$1") || return
   until f="$OUT/review-$1-r$round.txt.reserved"; (set -C; : > "$f") 2>/dev/null; do
     [ -e "$f" ] || return 1
     round=$((round + 1))
@@ -403,6 +403,7 @@ case ${1:-} in
     reserve "$1" || logged review "$home/failed/$ctx-review.log" refuse 1 "review: cannot reserve a round of $1 in $OUT"
     logged review "$OUT/review-$1-r$round.log" cmd_review "$@" ;;
   reviews)
+    [ -n "${BEES_ROUND_SIGINT_DEFAULT:-}" ] || exec env BEES_ROUND_SIGINT_DEFAULT=1 python3 -c 'import os, signal, sys; signal.signal(signal.SIGINT, signal.SIG_DFL); os.execv(sys.argv[1], sys.argv[1:])' "$BASH" "$0" "$@"
     shift; ok=$(($# > 0))
     for t in "$@"; do [[ $t =~ ^[A-Za-z0-9._-]+:[^:[:space:]]+:[^:[:space:]]+$ ]] || ok=0; done
     [ $ok -eq 1 ] || logged reviews "$home/failed/reviews.log" refuse 2 "reviews: usage: bees-round reviews <ctx>:<unit>:<sha>…"
