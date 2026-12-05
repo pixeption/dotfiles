@@ -131,8 +131,8 @@ for lead in "" $'Fix commits:\n'; do
   if out=$(printf '%s%s\n' "$lead" "$REVIEW_FIX" | "$SCRIPT" --work "$W" --units U-07-fix1 --kind recheck 2>&1); then bad "a recheck without a fix report$case accepted"
   elif [[ "$out" == *"no report-U-07-fix1-fix-r<N>.md"*"Doc edit:"* ]]; then ok "a recheck without a fix report$case fails naming it"; else bad "recheck without a fix report$case: [$out]"; fi
 done
-for codex in "" --codex; do unit=${codex:+U-11-fix1}; unit=${unit:-U-12-fix1}
-  b=$(IN=$'Doc edit: 12-05-x\nMAJ-09 quotes: state the hash reviewed\n'"$REVIEW_FIX" brief --work "$W" --units $unit --kind recheck $codex)
+for codex in "" --codex; do unit=${codex:+U-10-fix1}; unit=${unit:-U-07-fix1}
+  b=$(round=1; IN=$'Doc edit: 12-05-x\nMAJ-09 quotes: state the hash reviewed\n'"$REVIEW_FIX" brief --work "$W" --units $unit --kind recheck $codex)
   if [ -f "$b" ]; then
     has "a planning recheck$codex points at its plan doc" "$b" "plan show 12-05-x --doc" 1
     has "a planning recheck$codex reports its plan doc" "$b" "Reviewed: 12-05-x (plan doc)" 1
