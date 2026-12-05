@@ -5,6 +5,5 @@ lines as above.
 Then hand back only these lines, nothing else, since the orchestrator and the fixer read the file:
 Reviewed: <hash or range> — <ids of all findings, or "clean">
 Report: <report>
-Cost: context now / turns / elapsed
 BEES: reviews=<unit>:<open Critical/Major ids|->[;…]
 <APPROVE or CHANGES_REQUIRED, as the last line>

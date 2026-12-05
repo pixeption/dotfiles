@@ -12,8 +12,8 @@ Need from orchestrator: only if a decision is required.
 BEES: results=<unit>:<done|blocked|handoff|needs-decision>:<hashes|handoff file|->[;…]
 Apply the standing rules' "No report, no commit" gate before committing; the Verification field
 above carries its evidence.
-Then hand back only these lines, nothing else, since the orchestrator opens the file when it needs
-detail:
+Then hand back only these lines — no summary, file or test list, since the orchestrator opens the
+file when it needs detail; a routine hand-back is just the Outcome, Report and BEES lines:
 Outcome: <Done|Blocked|Needs decision|Handoff> — <one clause of substance>
 <unity-suite's count and report lines, verbatim, if you ran a suite>
 Need from orchestrator: <only if a decision is required, at most 3 lines>

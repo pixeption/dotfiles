@@ -8,8 +8,8 @@ Diagnosis first (expansion): items whose Approach could not be settled from the 
 Cost: context now / turns / elapsed.
 Concerns: contradictions with the plan's sections or decisions.
 BEES: results=<unit>:<done|partial|blocked>:-
-Then hand back only these lines, nothing else, since the orchestrator opens the file when it needs
-detail:
+Then hand back only these lines — no summary, file or test list, since the orchestrator opens the
+file when it needs detail; a routine hand-back is just the Outcome, Report and BEES lines:
 Outcome: <Done|Partial|Blocked> — <items done / items to expand>
 Report: <report>
 BEES: results=<unit>:<done|partial|blocked>:-

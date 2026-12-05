@@ -5,4 +5,4 @@ When the context hook tells you to pause, or earlier before a compaction you can
 finish the item in hand at a boundary, then return the items done and the rest under `To expand`,
 each with the reads you did not make, because every further turn re-reads your whole context
 and an incomplete expansion is finished by a fresh planner, not by you.
-Report in the return format below, always with the Cost line (context now / turns / elapsed).
+Report in the return format below.

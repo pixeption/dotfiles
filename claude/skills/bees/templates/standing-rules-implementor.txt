@@ -35,9 +35,8 @@ background task and Monitor you started (TaskStop), since one left alive keeps t
 from seeing your hand-back as finished.
 A compile break in another agent's file is reported once. At most two materially different attempts at a blocker;
 after the second, STOP and report (Goal / Discovered / Blocker / Tried / Options / Need from
-orchestrator). Report in the return format below, always with the Cost line (context now / turns /
-elapsed). When the context hook tells you to pause, finish the current step at a safe point (tree
-compiling, editor not in Play, isolation restored), write a handoff file beside your report (its
+orchestrator). Report in the return format below. When the context hook tells you to pause, finish
+the current step at a safe point (tree compiling, editor not in Play, isolation restored), write a handoff file beside your report (its
 name with `handoff-` for `report-`) holding what a fresh successor needs to continue: the work left,
 commits so far, uncommitted files and half-done work, suite command and last count, editor and
 Play-mode state, the next step, and any open question with your recommendation, since the
