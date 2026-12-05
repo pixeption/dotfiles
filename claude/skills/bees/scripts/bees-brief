@@ -177,6 +177,8 @@ def standing_rules(role):
 
 def for_plan_doc(text, plan):
     """A Doc edit recheck reviews a plan doc, so the reviewer rules and return name it instead of a diff and hash."""
+    if a.codex:
+        text = text.replace("the hash reviewed,", f"start with `Reviewed: {plan} (plan doc)`, then list")
     for code, doc in (("Review exactly the diff or commit named", "Review exactly the plan doc named"),
                       ("state the hash reviewed", "state the plan doc reviewed"),
                       ("work from the named fix diff and the fix report, if\nsupplied: verify each listed finding from them",
@@ -298,6 +300,7 @@ values = dict(s.split("=", 1) for s in a.set if "=" in s)
 if len(values) != len(a.set):
     fail("--set takes NAME=VALUE")
 used = set()
+as_reviewed = (lambda t: for_plan_doc(t, doc_edit[1])) if doc_edit else (lambda t: t)
 bees = "" if role == "advisor" else " — your BEES line has one entry per unit, in this order"
 parts = [body, f"Units: {', '.join(units)}{bees}."]
 if a.plan and a.kind != "run":
@@ -322,9 +325,9 @@ if a.kind in STAGE_BLOCK:
 if role == "runner":
     parts.append(read(RUN_CONTRACT).strip())
 else:
-    parts.append(standing_rules(role).replace("<report>", shlex.quote(str(report_file))).strip())
+    parts.append(as_reviewed(standing_rules(role).replace("<report>", shlex.quote(str(report_file))).strip()))
 if role not in ("advisor", "runner"):
-    parts.append(read(TEMPLATES / ("return-reviewer-codex.txt" if a.codex else f"return-{role}.txt")).replace("<report>", shlex.quote(str(report_file))).strip())
+    parts.append(as_reviewed(read(TEMPLATES / ("return-reviewer-codex.txt" if a.codex else f"return-{role}.txt")).replace("<report>", shlex.quote(str(report_file))).strip()))
 if stem and role != "runner" and not a.codex:
     parts.append(f"Write {report_file}, then, before handing back, "
                  f"{from_repo('plan', 'work', 'put', stem, str(report_file), '--name', report.name)}.")
@@ -334,8 +337,6 @@ if stem and role != "runner" and not a.codex:
                  f"and use `{handoff}` in the BEES line.")
 
 text = "\n\n".join(parts) + "\n"
-if doc_edit:
-    text = for_plan_doc(text, doc_edit[1])
 readable = scratch_dir / brief.name if stem or a.entry else brief
 readable.parent.mkdir(parents=True, exist_ok=True)
 readable.write_text(text)

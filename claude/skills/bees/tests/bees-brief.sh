@@ -122,12 +122,15 @@ for lead in "" $'Fix commits:\n'; do
   if out=$(printf '%s%s\n' "$lead" "$REVIEW_FIX" | "$SCRIPT" --work "$W" --units U-07-fix1 --kind recheck 2>&1); then bad "a recheck without a fix report$case accepted"
   elif [[ "$out" == *"no report-U-07-fix1-fix-r<N>.md"*"Doc edit:"* ]]; then ok "a recheck without a fix report$case fails naming it"; else bad "recheck without a fix report$case: [$out]"; fi
 done
-b=$(IN=$'Doc edit: 12-05-x\n'"$REVIEW_FIX" brief --work "$W" --units U-10-fix1 --kind recheck)
-if [ -f "$b" ]; then
-  has "a planning recheck points at its plan doc" "$b" "plan show 12-05-x --doc" 1
-  has "a planning recheck reports its plan doc" "$b" "Reviewed: 12-05-x (plan doc)" 1
-  for code in "hash reviewed" "<hash or range>" "fix diff and"; do has "a planning recheck never asks for the $code" "$b" "$code" 0; done
-else bad "recheck with Doc edit: refused"; fi
+for codex in "" --codex; do unit=${codex:+U-11-fix1}; unit=${unit:-U-10-fix1}
+  b=$(IN=$'Doc edit: 12-05-x\nMAJ-09 quotes: state the hash reviewed\n'"$REVIEW_FIX" brief --work "$W" --units $unit --kind recheck $codex)
+  if [ -f "$b" ]; then
+    has "a planning recheck$codex points at its plan doc" "$b" "plan show 12-05-x --doc" 1
+    has "a planning recheck$codex reports its plan doc" "$b" "Reviewed: 12-05-x (plan doc)" 1
+    has "a planning recheck$codex keeps the finding's quote" "$b" "state the hash reviewed" 1
+    for code in "hash reviewed," "<hash or range>" "fix diff and"; do has "a planning recheck$codex never asks for the $code" "$b" "$code" 0; done
+  else bad "recheck$codex with Doc edit: refused"; fi
+done
 b=$(IN=$'Fix commits: 0123abcd\n'"$REVIEW_FIX" brief --work "$W" --units U-07-fix1 --kind recheck)
 if [ -f "$b" ]; then has "a recheck naming its fix commits needs no fix report" "$b" "Fix report: " 0; else bad "recheck with Fix commits: refused"; fi
 has "gate repair carries its return contract once" "$g" "$RETURN" 1
