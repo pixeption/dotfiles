@@ -52,7 +52,7 @@ stdin and is not on PATH:
 
 ```sh
 plan=docs/plans/<plan>.md read='its checklist and status file, then `tools/workspace.sh list`'
-plan='the round' read="<handoff file>, then \`work plan show <stem> --state\` for each of: $stems, and \`work next\""
+plan='the round' read="<handoff file>, then \`work plan show <stem> --state\` for each of: $stems, and \`work next\`"
 sed -e "s|<plan>|$plan|g" -e "s|<read>|$read|g" ~/.claude/skills/bees/templates/successor-brief.txt |
   ~/.claude/skills/handoff/scripts/spawn-handoff.sh --cwd <repo> --task "${plan##*/} continued" --model '<exact current model id>'
 ```
