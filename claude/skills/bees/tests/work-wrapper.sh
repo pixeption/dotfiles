@@ -69,7 +69,8 @@ fixed=$(grep -o '^Fix report: [^ ]*' "$(head -1 <<<"$out" | sed 's/ · .*//')" |
 check tool-recheck-fetches-fix-report '[ $code == 0 ] && grep -qx FIX-EVIDENCE "$fixed"' "exit $code: $out"
 fix=$(cd "$S2" && printf 'Fixes: x\nReview: r\nFilter: f\n' | "$SCRIPTS/bees-brief" --work p --units U-02-fix1 --kind fix | head -1 | sed 's/ · .*//')
 echo LOCAL-EVIDENCE > "$(dirname "$fix")/report-U-02-fix1-fix-r1.md"
-out=$(brief "$S2" --work p --units U-02 --kind recheck); code=$?
+mkdir -p "$S2/sub/dir"
+out=$(brief "$S2/sub/dir" --work p --units U-02 --kind recheck); code=$?
 fixed=$(grep -o '^Fix report: [^ ]*' "$(head -1 <<<"$out" | sed 's/ · .*//')" | cut -d' ' -f3)
 check tool-recheck-reads-unpublished-fix-report '[ $code == 0 ] && grep -qx LOCAL-EVIDENCE "$fixed"' "exit $code: $out"
 out=$(watch "$S2" --plan p); code=$?

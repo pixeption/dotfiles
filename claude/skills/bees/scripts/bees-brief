@@ -200,7 +200,8 @@ def newest_fix_report():
 
 def shared_scratch(key):
     """One scratch dir per repo and plan or entry, so a recheck finds the report its fix wrote beside its brief."""
-    repo = hashlib.sha1(str(pathlib.Path.cwd().resolve()).encode()).hexdigest()[:12]
+    root = subprocess.check_output(["git", "rev-parse", "--show-toplevel"], text=True).strip()
+    repo = hashlib.sha1(str(pathlib.Path(root).resolve()).encode()).hexdigest()[:12]
     path = pathlib.Path(tempfile.gettempdir()) / f"bees-brief-{repo}-{key}"
     path.mkdir(mode=0o700, exist_ok=True)
     return path
