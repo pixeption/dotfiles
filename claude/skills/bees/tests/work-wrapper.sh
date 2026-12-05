@@ -126,6 +126,33 @@ name=$("$SCRIPTS/bees-round" attach e "$report"); code=$?
 (cd "$E" && "$SCRIPTS/work" show "$id" --attachment "$name" --out "$TMP/back.md")
 check entry-attach-reads-back-by-id '[ $code == 0 ] && [ "$name" == "${report##*/}" ] && cmp -s "$report" "$TMP/back.md"' "exit $code: $name"
 
+# Cross-repo entry: the code repo C, named in E's repos, is not the store; start claims the entry and
+# switches C's lane, a failed switch releases the claim, and review attaches its out-file to the entry.
+C="$TMP/code"; fixture "$C"; echo .claude/ >> "$C/.git/info/exclude"; lane="$C/.claude/worktrees/lane-1"
+git -C "$C" worktree add -q --detach "$lane"
+python3 -I -c 'import json,sys; p=sys.argv[1]; c=json.load(open(p)); c["repos"]={"code": sys.argv[2]}; json.dump(c,open(p,"w"))' "$E/.bees/config.json" "$C"
+git -C "$E" commit -qam repos || bad "repos fixture"
+id=$(cd "$E" && "$SCRIPTS/work" add task '{"title":"CROSS"}' | tail -n 1) && (cd "$E" && "$SCRIPTS/work" overlaps >/dev/null) || bad "cross-repo entry"
+"$SCRIPTS/bees-round" new x --work-repo "$E" --entry "$id" --repo "$C" --repo-name code --branch bx --out "$TMP/out-x" >/dev/null || bad "bees-round new cross-repo"
+claimed() { (cd "$E" && "$SCRIPTS/work" show "$id" --json) | python3 -c 'import json,sys; print(json.load(sys.stdin)["entry"].get("claim"))'; }
+SHIM="$TMP/shim"; mkdir -p "$SHIM"
+printf '#!/bin/sh\nfor a; do [ "$a" = switch ] && exit 5; done\nexec %s "$@"\n' "$(command -v git)" > "$SHIM/git"; chmod +x "$SHIM/git"
+out=$(PATH="$SHIM:$PATH" "$SCRIPTS/bees-round" start x "$id" lane-1); code=$?
+check entry-failed-switch-releases-the-claim '[ $code == 5 ] && [ "$(claimed)" == None ]' "exit $code: $out; claim $(claimed)"
+out=$("$SCRIPTS/bees-round" start x "$id" lane-1); code=$?
+check entry-start-claims-and-switches '[ $code == 0 ] && [ -f "$out" ] && [ "$(claimed)" != None ] && [ "$(git -C "$lane" branch --show-current)" == "bx/$id" ]' "exit $code: $out"
+CODEX="$HOME/.claude/skills/codex-implementor/scripts/codex-round"; mkdir -p "${CODEX%/*}"
+cat > "$CODEX" <<'STUB'
+#!/bin/sh
+o=$(printf '%s\n' "$@" | awk 'p { print; exit } $0 == "-o" { p = 1 }')
+echo REVIEW-BODY > "$o"
+STUB
+chmod +x "$CODEX"
+for i in 1 2; do git -C "$lane" commit -q --allow-empty -m "work $i"; done
+out=$(TMPDIR="$TMP" "$SCRIPTS/bees-round" review x "$id" "$(git -C "$lane" rev-parse HEAD)"); code=$?
+(cd "$E" && "$SCRIPTS/work" show "$id" --attachment "review-$id-r1.txt" --out "$TMP/review-back.txt")
+check entry-review-attaches-its-out-file '[ $code == 0 ] && [ "$out" == "$TMP/out-x/review-$id-r1.txt" ] && grep -qx REVIEW-BODY "$TMP/review-back.txt"' "exit $code: $out"
+
 STUB="$TMP/stub"; mkdir -p "$STUB/.local/bin"
 printf '#!/bin/sh\necho "$BEES_ACTIVE_SKILL"\n' > "$STUB/.local/bin/bees-work"; chmod +x "$STUB/.local/bin/bees-work"
 active=$(HOME="$STUB" BEES_ACTIVE_SKILL="$TMP/other/SKILL.md" "$SCRIPTS/work")

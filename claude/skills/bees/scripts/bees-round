@@ -43,7 +43,10 @@
 # codex-round resumes each later round from the newest earlier round's .session itself.
 # --fresh <reason> on review or recheck reaches codex-round, which then starts a new session instead
 # of resuming one, e.g. after it refused to resume an expired session and named --fresh.
-# start, review and recheck take a plan context; an entry context refuses them.
+# In an entry context, start's <item> is the entry's ID; start runs `work start <ID>` instead of
+# `work item start` and `work stop <ID>` after a failed switch, and review briefs with --entry and
+# attaches its out-file to the entry under its basename; recheck takes a plan context only.
+# bees-round runs every `work` call from the work repo; none of them takes --repo.
 # attach, for an entry context, stores <file> on the entry with `work attach <ID> <file> --name
 # <basename>` and prints that name; the orchestrator attaches a worker's report before its review
 # and a handoff before spawning the successor, since a worker never writes work state.
@@ -155,9 +158,17 @@ out_names() { local f; for f in "$OUT"/*; do [ ! -e "$f" ] || echo "${f##*/}"; d
 last_round() { # last_round <unit>: the highest N of <out>/review-<unit>-r<N>.txt, 0 if none
   out_names | max_round "s/^review-$(unit_re "$1")-r([0-9]+)\.txt$/\1/p"
 }
+work_in() { (cd "$WORK_REPO" && "$here/work" "$@"); }
+stored_names() { # the names the tool holds for this context: the plan's work files or the entry's attachments
+  if [ -n "$ENTRY" ]; then
+    work_in show "$ENTRY" --json | python3 -c 'import json,sys; print(*json.load(sys.stdin)["entry"].get("attachments", []), sep="\n")'
+  else
+    work_in plan work list "$PLAN"
+  fi
+}
 next_round() { # next_round <unit>: one past the highest round a stored brief, a result or its codex sidecar reserves
   local u; u=$(unit_re "$1")
-  echo $(($({ out_names; (cd "$WORK_REPO" && "$here/work" plan work list "$PLAN") 2>/dev/null; } |
+  echo $(($({ out_names; stored_names 2>/dev/null; } |
     max_round "s/^review-$u-r([0-9]+)\.txt.*/\1/p; s/^brief-$u-(review|recheck)-r([0-9]+)\.txt$/\2/p") + 1))
 }
 
@@ -180,6 +191,8 @@ need_review() { need git sed awk python3 "$here/bees-brief" "$here/bees-review-w
 
 cmd_start() {
   local item=$1 lane=$2 note=${3:-} wt="$LANES/$2" branch="$BRANCH/$1" status path dirty
+  local claim=(item start "$PLAN" "$item") release=(stop "$PLAN" "$item")
+  [ -z "$ENTRY" ] || { claim=(start "$ENTRY"); release=(stop "$ENTRY"); }
   need git python3 sed awk "$here/work" "$here/bees-brief" "$templates/round-impl.txt"
   [ "$(git -C "$wt" rev-parse --show-toplevel 2>/dev/null)" -ef "$wt" ] && [ "$(common_dir "$wt")" = "$(common_dir "$REPO")" ] ||
     refuse 2 "start: $wt is not a worktree of $REPO"
@@ -191,26 +204,27 @@ cmd_start() {
     git -C "$wt" rev-parse -q --verify "$BASE^{commit}" >/dev/null || refuse 2 "start: base $BASE does not resolve"
     ! git -C "$wt" rev-parse -q --verify "refs/heads/$branch" >/dev/null ||
       refuse 2 "start: branch $branch already exists; continue it with start --resume"
-    (cd "$WORK_REPO" && "$here/work" item start "$PLAN" "$item" --lane "$lane") || return
+    work_in "${claim[@]}" --lane "$lane" || return
     git -C "$wt" switch -c "$branch" "$BASE" || {
       status=$?
-      (cd "$WORK_REPO" && "$here/work" stop "$PLAN" "$item") ||
-        refuse "$status" "start: switching $wt to $branch failed and so did work stop, so $item may still hold its claims; release them with: $(printf 'cd %q && %q stop %q %q' "$WORK_REPO" "$here/work" "$PLAN" "$item")"
-      refuse "$status" "start: switching $wt to $branch failed, so $item is stopped; restart it with work item start"
+      work_in "${release[@]}" ||
+        refuse "$status" "start: switching $wt to $branch failed and so did work stop, so $item may still hold its claims; release them with: $(printf 'cd %q && %q' "$WORK_REPO" "$here/work"; printf ' %q' "${release[@]}")"
+      refuse "$status" "start: switching $wt to $branch failed, so $item is stopped; restart it with work ${claim[*]}"
     }
   fi
   path=$(fill "$templates/round-impl.txt" item "$item" "lane dir" "$wt" branch "$branch" base "$BASE" note "$note" |
-    run_brief --plan "$PLAN" --units "$item" --kind impl --round "$round") || return
+    run_brief "${scope[@]}" --units "$item" --kind impl --round "$round") || return
   echo "$path"
 }
 
 cmd_review() {
-  local unit=$1 sha=$2 note=${3:-} base path
+  local unit=$1 sha=$2 note=${3:-} base path out="$OUT/review-$1-r$round.txt"
   need_review round-review.txt
   base=$(git -C "$REPO" merge-base "$BASE" "$sha") || return
   path=$(fill "$templates/round-review.txt" unit "$unit" base "$base" sha "$sha" branch "$BRANCH/$unit" note "$note" |
-    run_brief --plan "$PLAN" --units "$unit" --kind review --codex --round "$round") || return
-  codex_review "$unit" "$sha" "$path" ${fresh[@]+"${fresh[@]}"}
+    run_brief "${scope[@]}" --units "$unit" --kind review --codex --round "$round") || return
+  codex_review "$unit" "$sha" "$path" ${fresh[@]+"${fresh[@]}"} || return
+  [ -z "$ENTRY" ] || { work_in attach "$ENTRY" "$out" --name "${out##*/}" && echo "$out"; }
 }
 
 cmd_recheck() {
@@ -230,13 +244,14 @@ cmd_attach() {
   need "$here/work"
   [ -f "$1" ] || refuse 2 "attach: no file $1"
   file=$(cd "$(dirname "$1")" && pwd)/$name
-  (cd "$WORK_REPO" && "$here/work" attach "$ENTRY" "$file" --name "$name") || return
+  work_in attach "$ENTRY" "$file" --name "$name" || return
   echo "$name"
 }
 
-enter() { # enter <cmd> <ctx> <args ok: 1|0> <usage> [plan|entry]: loads the context in that mode, else fails with a log under failed/
+enter() { # enter <cmd> <ctx> <args ok: 1|0> <usage> [plan|entry|any]: loads the context in that mode, else fails with a log under failed/
   local failed="$home/failed/$2-$1.log" why
   load "$2" || logged "$1" "$failed" refuse 2 "$1: $why"
+  scope=(--plan "$PLAN"); [ -z "$ENTRY" ] || scope=(--entry "$ENTRY")
   [ "$3" -eq 1 ] || logged "$1" "$failed" refuse 2 "$1: usage: bees-round $1 <ctx> $4"
   case ${5:-plan} in
     plan) [ -n "$PLAN" ] || logged "$1" "$failed" refuse 2 "$1: $2 is an entry context; $1 needs a plan context" ;;
@@ -259,11 +274,11 @@ case ${1:-} in
       esac
     done
     ok=0; [ $# -ge 2 ] && [ -n "$round" ] && ok=1
-    enter start "$ctx" $ok "[--resume] [--round <N>] <item> <lane> [note]"
+    enter start "$ctx" $ok "[--resume] [--round <N>] <item> <lane> [note]" any
     logged start "$OUT/start-$1-r$round.log" cmd_start "$@" ;;
   review)
     shift 2; fresh_opt "$@"; shift ${#fresh[@]} || shift $#
-    enter review "$ctx" $((fresh_ok && $# >= 2 && $# <= 3)) "[--fresh <reason>] <unit> <sha> [note]"
+    enter review "$ctx" $((fresh_ok && $# >= 2 && $# <= 3)) "[--fresh <reason>] <unit> <sha> [note]" any
     round=$(next_round "$1")
     logged review "$OUT/review-$1-r$round.log" cmd_review "$@" ;;
   recheck)

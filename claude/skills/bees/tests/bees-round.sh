@@ -134,4 +134,15 @@ rm -rf "$TMP/out-b"; sha=$(git -C "$TMP/repo-b/.claude/worktrees/lane-1" rev-par
 out=$("$ROUND" review b U-01 "$sha" 2>&1); code=$?
 check review-without-out-dir-prints-one-line '[ $code == 0 ] && [ "$(wc -l <<<"$out")" -eq 1 ] && [ -f "$out" ]' "exit $code: $out"
 
+# Entry mode: a copy of the scripts whose work is a shim logging each call's argv before the real tool.
+SK="$TMP/skills/bees"; mkdir -p "$SK"; cp -R "$here/../scripts" "$here/../templates" "$SK/"; ln -s "$here/../../codex-implementor" "$TMP/skills/"
+printf '#!/bin/sh\necho "$*" >> %s\nexec %s "$@"\n' "$TMP/work.argv" "$here/../scripts/work" > "$SK/scripts/work"
+id=$(work "$A" add task '{"title":"lone"}' | tail -n 1); work "$A" overlaps >/dev/null
+lane="$A/.claude/worktrees/lane-4"; git -C "$A" worktree add -q --detach "$lane"
+"$SK/scripts/bees-round" new e --work-repo "$A" --entry "$id" --branch be --out "$TMP/out-e" >/dev/null || bad "new --entry"
+out=$("$SK/scripts/bees-round" start e "$id" lane-4); code=$?
+git -C "$lane" commit -q --allow-empty -m work
+out=$out$'\n'$("$SK/scripts/bees-round" review e "$id" "$(git -C "$lane" rev-parse HEAD)"); code=$code$?
+check entry-start-and-review-call-no-plan '[ $code == 00 ] && grep -qx "start $id --lane lane-4" "$TMP/work.argv" && ! grep -q "^plan " "$TMP/work.argv"' "exit $code: $out; $(cat "$TMP/work.argv")"
+
 exit $fail
