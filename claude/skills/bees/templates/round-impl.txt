@@ -1,0 +1,1 @@
+Piece: <item> in lane <lane dir> on branch <branch> (already switched from <base>). Batch item: diagnose, fix with a test that fails before, run `tools/test.sh -k <YourTestClass>` plus the classes you touched, commit on the branch. Do not edit plan state or run work mutations. <note>

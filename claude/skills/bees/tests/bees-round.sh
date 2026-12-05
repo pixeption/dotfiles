@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# bees-round against the real work tool (fixtures/tool-home.sh) and two fixture work repos, each
+# with a ready plan and clean lanes: start under each repo's context uses that context's values and
+# keeps the output contract, and a refused or failed start leaves the lane, branch and claims as
+# the contract says. Everything lives in a throwaway directory.
+set -uo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+ROUND="$here/../scripts/bees-round"
+TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
+. "$here/fixtures/tool-home.sh"
+export BEES_ROUND_HOME="$TMP/rounds"
+fail=0
+ok() { echo "ok   $1"; }
+bad() { echo "FAIL $1"; fail=1; }
+check() { if eval "$2"; then ok "$1"; else bad "$1: $3"; fi; }
+
+work() { (cd "$1" && shift && "$here/../scripts/work" "$@"); }
+fixture() { # fixture <repo> <plan>: a work repo, its match model answering nothing so overlaps are
+  # assessed, whose ready plan's items U-01..U-04 each cover their own task, with clean lanes lane-1..3
+  local doc="$TMP/$2.md" i
+  git init -q -b main "$1" && git -C "$1" commit -q --allow-empty -m init && echo .claude/ >> "$1/.git/info/exclude"
+  (cd "$1" && "$BEES_WORK_REPO/bin/work" init --project fixture >/dev/null)
+  python3 -I -c 'import json,sys; p=sys.argv[1]; c=json.load(open(p)); c["match"]["command"]=["true"]; json.dump(c,open(p,"w"))' "$1/.bees/config.json"
+  printf '# Plan\n\n| ID | Item | Status |\n|---|---|---|\n' > "$doc"
+  for i in 1 2 3 4; do printf '| U-0%s | item %s | ☐ |\n' $i $i >> "$doc"; done
+  for i in 1 2 3 4; do printf '\n### U-0%s · item %s\n\n**Covers:** R1 · %s\n' $i $i "$(work "$1" add task "{\"title\":\"t$i\"}" 2>/dev/null | tail -n 1)" >> "$doc"; done
+  work "$1" overlaps >/dev/null
+  work "$1" plan new "$2" >/dev/null && work "$1" plan doc put "$2" --from "$doc" >/dev/null
+  work "$1" plan stage "$2" "plan review" >/dev/null && work "$1" plan stage "$2" ready >/dev/null
+  for i in 1 2 3; do git -C "$1" worktree add -q --detach "$1/.claude/worktrees/lane-$i"; done
+}
+task_of() { work "$1" plan show "$2" --doc | sed -n "/^### $3 /,/^###/s/^\*\*Covers:\*\* R1 · //p"; }
+claim() { work "$1" show "$2" --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["entry"].get("claim"))'; }
+status_of() { work "$1" plan show "$2" | grep " $3 "; }
+snapshot() { # snapshot <repo> <plan> <item> <lane>: the lane HEAD, the item branch, the item's status and its task's claim
+  echo "$(git -C "$1/.claude/worktrees/$4" rev-parse HEAD) $(git -C "$1" rev-parse -q --verify "refs/heads/b${2#p}/$3")"
+  status_of "$1" "$2" "$3"; claim "$1" "$(task_of "$1" "$2" "$3")"
+}
+failure() { printf 'bees-round: %s failed (exit %s): %s; log %s' "$1" "$2" "$(tail -n 1 "$3")" "$3"; }
+
+for p in a b; do
+  repo="$TMP/repo-$p"; fixture "$repo" "p$p"
+  out=$("$ROUND" new "$p" --work-repo "$repo" --plan "p$p" --branch "b$p" --out "$TMP/out-$p"); code=$?
+  check "new-$p" '[ $code == 0 ] && [ "$out" == "$BEES_ROUND_HOME/$p" ]' "exit $code: $out"
+done
+for p in a b; do
+  repo="$TMP/repo-$p"; lane="$repo/.claude/worktrees/lane-1"
+  out=$("$ROUND" start "$p" U-01 lane-1); code=$?
+  check "start-$p-prints-one-path" '[ $code == 0 ] && [ "$(wc -l <<<"$out")" -eq 1 ] && [ -f "$out" ]' "exit $code: $out"
+  check "start-$p-briefs-its-context" 'grep -qF "Piece: U-01 in lane $lane on branch b$p/U-01 (already switched from main)" "$out" && grep -qF "plan show p$p --doc" "$out"' "$(head -3 "$out" 2>/dev/null)"
+  check "start-$p-switches-its-lane" '[ "$(git -C "$lane" branch --show-current)" == "b$p/U-01" ]' "lane on $(git -C "$lane" branch --show-current)"
+  check "start-$p-claims-and-logs" '[ "$(claim "$repo" "$(task_of "$repo" "p$p" U-01)")" != None ] && [ -s "$TMP/out-$p/start-U-01-r1.log" ]' "no claim or log"
+done
+
+out=$("$ROUND" start nope U-01 lane-1); code=$?; log="$BEES_ROUND_HOME/failed/nope-start.log"
+check missing-context-fails-with-log '[ $code == 2 ] && [ -f "$log" ] && [ "$out" == "$(failure start 2 "$log")" ]' "exit $code: $out"
+
+A="$TMP/repo-a"
+git -C "$A" branch ba/U-02 "$(git -C "$A" commit-tree "HEAD^{tree}" -p HEAD -m held)"
+work "$A" item start pa U-03 --lane lane-3 >/dev/null || bad "item start U-03"
+for case in "U-02:already exists" "U-03:already started"; do
+  item=${case%%:*} why=${case#*:} lane=lane-2 before=$(snapshot "$A" pa "$item" "$lane")
+  out=$("$ROUND" start a "$item" "$lane"); code=$?; log="$TMP/out-a/start-$item-r1.log"
+  check "refused-$item-fails-with-log" '[ $code == 2 ] && [ "$out" == "$(failure start 2 "$log")" ] && [[ $out == *"$why"* ]]' "exit $code: $out"
+  check "refused-$item-changes-nothing" '[ "$(snapshot "$A" pa "$item" "$lane")" == "$before" ]' "before: $before"
+done
+
+SHIM="$TMP/shim"; mkdir -p "$SHIM"
+printf '#!/bin/sh\nfor a; do [ "$a" = switch ] && exit 5; done\nexec %s "$@"\n' "$(command -v git)" > "$SHIM/git"; chmod +x "$SHIM/git"
+out=$(PATH="$SHIM:$PATH" "$ROUND" start a U-04 lane-2); code=$?
+check failed-switch-stops-the-item '[ $code == 5 ] && [ "$out" == "$(failure start 5 "$TMP/out-a/start-U-04-r1.log")" ] && status_of "$A" pa U-04 | grep -q 🔴 && [ "$(claim "$A" "$(task_of "$A" pa U-04)")" == None ]' "exit $code: $out"
+
+exit $fail

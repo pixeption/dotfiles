@@ -1,0 +1,142 @@
+#!/usr/bin/env bash
+# Runs a bees round's commands for one plan from a named round context, so no call repeats the
+# repo, plan, branch or out-dir.
+#
+#   bees-round new <ctx> --work-repo <dir> --plan <stem> --branch <prefix> --out <dir>
+#                  [--repo <dir> --repo-name <name>] [--base <branch>] [--lanes <dir>] [--effort <e>]
+#   bees-round start <ctx> [--resume] [--round <N>] <item> <lane> [note]
+#   bees-round --help
+#
+# new writes the context <rounds home>/<ctx>; every other command reads only that file, never the
+# environment, and refuses a missing context. <rounds home> is $BEES_ROUND_HOME, else
+# ${XDG_STATE_HOME:-~/.local/state}/bees/rounds, because a context outlives a session, so a
+# successor reuses it. new's defaults:
+#   --repo       the work repo; another repo needs --repo-name, its key in the store config's
+#                `repos`, because `work review`/`work land --repo` take that name.
+#   --base main  the branch the tool lands onto.
+#   --lanes      <repo>/.claude/worktrees, where bees lanes live.
+#   --effort     unset, so no -e reaches codex-round and its own default applies; one value per
+#                context keeps every round of a unit on the same -m/-e, which a recheck's resume needs.
+#
+# start preflights before claiming: <lanes>/<lane> is a worktree with no uncommitted changes,
+# <base> resolves and <branch>/<item> does not exist. Then it runs `work item start` and switches the
+# lane to a new <branch>/<item> off <base>. If that switch fails, it runs `work stop` on the item it
+# just started (the lane's claims are released; the item goes 🔴 and restarts with `work item
+# start`). A refused start's failure line carries the tool's reason: run `work overlaps`, settle,
+# then retry. --resume only switches the lane to the existing branch and claims nothing. --round
+# (default 1, the first round) numbers the brief. start prints the impl brief's path, built from
+# templates/round-impl.txt.
+#
+# Output: a command logs to <out>/<cmd>-<unit>-r<N>.log, or to <rounds home>/failed/<ctx>-<cmd>.log
+# before the context's out-dir is known. Success prints only the artifact path (for new, the
+# context) and exits 0; failure prints `bees-round: <cmd> failed (exit <n>): <last log line>; log
+# <path>` and exits <n>.
+set -uo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+templates="$(dirname "$here")/templates"
+home="${BEES_ROUND_HOME:-${XDG_STATE_HOME:-$HOME/.local/state}/bees/rounds}"
+keys="WORK_REPO PLAN BRANCH OUT REPO REPO_NAME BASE LANES EFFORT"
+
+usage() { awk 'NR > 1 && !/^#/ { exit } NR > 1 { sub(/^# ?/, ""); print }' "$0"; }
+refuse() { echo "$2"; exit "$1"; }
+
+finish() { # finish <cmd> <log> <status>: prints the output contract's one line and exits
+  local last; last=$(tail -n 1 "$2")
+  if [ "$3" -ne 0 ]; then echo "bees-round: $1 failed (exit $3): $last; log $2"; exit "$3"; fi
+  [[ $2 != "$home/failed/"* ]] || rm -f "$2"
+  echo "$last"; exit 0
+}
+logged() { # logged <cmd> <log> <function> [args…]: runs the function with its output in the log
+  local cmd=$1 log=$2; shift 2
+  mkdir -p "$(dirname "$log")"
+  ("$@") > "$log" 2>&1
+  finish "$cmd" "$log" $?
+}
+
+need() { # need <command|path>…: refuses naming the first missing dependency and its fix
+  local d
+  for d in "$@"; do
+    if [[ $d == /* ]]; then [ -e "$d" ] || refuse 127 "missing dependency $d; restore it from the bees skill"
+    else command -v "$d" >/dev/null || refuse 127 "missing dependency $d; install $d"; fi
+  done
+}
+
+load() { # load <ctx>: sets the context's values, never the environment's
+  local k; for k in $keys; do unset "$k"; done
+  [ -r "$home/$1" ] && . "$home/$1"
+}
+
+sed_escape() { printf '%s' "$1" | sed 's/[\\&|]/\\&/g'; }
+fill() { # fill <template> [<placeholder> <value>]…: the template with each <placeholder> replaced
+  local template=$1 script=""; shift
+  while [ $# -gt 1 ]; do script+="s|<$1>|$(sed_escape "$2")|g;"; shift 2; done
+  sed "$script" "$template"
+}
+
+cmd_new() {
+  local ctx=$1 WORK_REPO="" PLAN="" BRANCH="" OUT="" REPO="" REPO_NAME="" BASE=main LANES="" EFFORT="" k
+  shift
+  while [ $# -gt 0 ]; do
+    [ $# -ge 2 ] || refuse 2 "new: $1 needs a value"
+    case $1 in
+      --work-repo) WORK_REPO=$2 ;; --plan) PLAN=$2 ;; --branch) BRANCH=$2 ;; --out) OUT=$2 ;;
+      --repo) REPO=$2 ;; --repo-name) REPO_NAME=$2 ;; --base) BASE=$2 ;; --lanes) LANES=$2 ;;
+      --effort) EFFORT=$2 ;;
+      *) refuse 2 "new: unknown option $1" ;;
+    esac
+    shift 2
+  done
+  [ -n "$WORK_REPO" ] && [ -n "$PLAN" ] && [ -n "$BRANCH" ] && [ -n "$OUT" ] ||
+    refuse 2 "new needs --work-repo, --plan, --branch and --out"
+  WORK_REPO=$(cd "$WORK_REPO" && pwd) || refuse 2 "new: no work repo $WORK_REPO"
+  REPO=$(cd "${REPO:-$WORK_REPO}" && pwd) || refuse 2 "new: no repo $REPO"
+  [ "$REPO" = "$WORK_REPO" ] || [ -n "$REPO_NAME" ] ||
+    refuse 2 "new: --repo $REPO is not the work repo, so it needs --repo-name, its key in the store config's repos"
+  OUT=$(mkdir -p "$OUT" && cd "$OUT" && pwd) || refuse 2 "new: cannot create out-dir $OUT"
+  LANES=${LANES:-$REPO/.claude/worktrees}
+  for k in $keys; do printf '%s=%q\n' "$k" "${!k}"; done > "$home/$ctx" || refuse 2 "new: cannot write $home/$ctx"
+  echo "$home/$ctx"
+}
+
+cmd_start() {
+  local item=$1 lane=$2 note=${3:-} wt="$LANES/$2" branch="$BRANCH/$1" out status path
+  need git python3 sed awk "$here/work" "$here/bees-brief" "$templates/round-impl.txt"
+  [ "$(git -C "$wt" rev-parse --show-toplevel 2>/dev/null)" -ef "$wt" ] || refuse 2 "start: $wt is not a worktree"
+  [ -z "$(git -C "$wt" status --porcelain)" ] || refuse 2 "start: lane $wt has uncommitted changes"
+  if [ -n "$resume" ]; then
+    git -C "$wt" switch "$branch" || return
+  else
+    git -C "$wt" rev-parse -q --verify "$BASE^{commit}" >/dev/null || refuse 2 "start: base $BASE does not resolve"
+    ! git -C "$wt" rev-parse -q --verify "refs/heads/$branch" >/dev/null ||
+      refuse 2 "start: branch $branch already exists; continue it with start --resume"
+    (cd "$WORK_REPO" && "$here/work" item start "$PLAN" "$item" --lane "$lane") || return
+    git -C "$wt" switch -c "$branch" "$BASE" || {
+      status=$?
+      (cd "$WORK_REPO" && "$here/work" stop "$PLAN" "$item")
+      refuse "$status" "start: switching $wt to $branch failed, so $item is stopped; restart it with work item start"
+    }
+  fi
+  out=$(fill "$templates/round-impl.txt" item "$item" "lane dir" "$wt" branch "$branch" base "$BASE" note "$note" |
+    (cd "$WORK_REPO" && "$here/bees-brief" --plan "$PLAN" --units "$item" --kind impl --round "$round")); status=$?
+  echo "$out"
+  [ "$status" -eq 0 ] || return "$status"
+  path=${out%%$'\n'*}; path=${path%% · *}
+  [ -f "$path" ] || refuse 1 "start: bees-brief named no brief file"
+  echo "$path"
+}
+
+[[ ${2:-x} =~ ^[A-Za-z0-9._-]+$ ]] || { usage >&2; exit 2; }
+case ${1:-} in
+  -h | --help) usage ;;
+  new) ctx=$2; shift 2; logged new "$home/failed/$ctx-new.log" cmd_new "$ctx" "$@" ;;
+  start)
+    ctx=$2; shift 2; resume=""; round=1
+    while [[ ${1:-} == --* ]]; do
+      case $1 in --resume) resume=1; shift ;; --round) round=${2:-}; shift 2 ;; *) break ;; esac
+    done
+    failed="$home/failed/$ctx-start.log"
+    load "$ctx" || logged start "$failed" refuse 2 "start: no round context $home/$ctx; create it with bees-round new"
+    [ $# -ge 2 ] && [[ $round =~ ^[0-9]+$ ]] || logged start "$failed" refuse 2 "start: usage: bees-round start <ctx> [--resume] [--round <N>] <item> <lane> [note]"
+    logged start "$OUT/start-$1-r$round.log" cmd_start "$@" ;;
+  *) usage >&2; exit 2 ;;
+esac

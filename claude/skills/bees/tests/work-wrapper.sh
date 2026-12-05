@@ -8,17 +8,13 @@
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 SCRIPTS="$here/../scripts"
-SRC="${BEES_WORK_REPO:-$HOME/code/bees-work}"
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
-export HOME="$TMP/home" XDG_CACHE_HOME="$TMP/cache" BEES_WORK_REPO="$TMP/tool" GIT_CONFIG_GLOBAL=/dev/null
-export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
+. "$here/fixtures/tool-home.sh"
 fail=0
 ok() { echo "ok   $1"; }
 bad() { echo "FAIL $1"; fail=1; }
 check() { if eval "$2"; then ok "$1"; else bad "$1: $3"; fi; }
 
-git clone -q --branch main "$SRC" "$BEES_WORK_REPO" || { echo "FAIL cannot clone $SRC"; exit 1; }
-mkdir -p "$HOME"; "$BEES_WORK_REPO/tools/install.sh"
 drop_stages() { # drop_stages <from> <to> <message>: commits the tool without the modules of STAGES[from:to]
   local modules
   modules=$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); from worktool.stages import STAGES
