@@ -236,7 +236,7 @@ if a.kind == "recheck":
 body = sys.stdin.read().strip()
 if not body:
     fail("no unit lines on stdin (piece, decisions, conflicts)")
-if a.kind == "recheck" and not fix_report and not has_label(body, "Fix commits"):
+if a.kind == "recheck" and not fix_report and not re.search(r"^Fix commits:[ \t]*\S", body, re.M):
     fail(f"no report-{'_'.join(units)}-fix-r<N>.md and no Fix commits: line on stdin: a recheck checks "
          "the evidence its fix recorded, or the commits of a fix the orchestrator made")
 if a.kind == "fix" and missing_fix_labels(body):

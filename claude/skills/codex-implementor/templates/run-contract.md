@@ -1,6 +1,6 @@
 ## Rules
-- Run exactly the named commands, in order; full suites are allowed, since the implementor
-  filter rule does not apply to a run.
+- Run exactly the named commands, in order; a full suite runs only in the machine's one
+  full-suite slot (bees SKILL.md "Routing").
 - Never edit, stage, commit or revert anything: you run, you do not fix.
 - A failing command is recorded and the next one runs; it is not fixed or rerun.
 - A held project or a missing resource stops the run: report it as `Blocked`.

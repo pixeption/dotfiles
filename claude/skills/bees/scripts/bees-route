@@ -7,13 +7,15 @@
 # is on the tool but its pinned stage lacks <command> (the concern stays on its legacy text), and
 # `unmigrated` when the wrapper answers `not on the tool`.
 # Exit 2 on bad usage, `work commands --json` that is not an object of command arrays,
-# or any other wrapper failure (a missing launcher included), whose message is passed through.
+# a missing python3, or any other wrapper failure (a missing launcher included), whose message is passed through.
 set -uo pipefail
 [ $# -eq 1 ] || { echo "usage: bees-route <command>" >&2; exit 2; }
 work="$(dirname "$0")/work"
 errf="$(mktemp)"; out="$("$work" commands --json 2>"$errf")"; code=$?; err="$(cat "$errf")"; rm -f "$errf"
 case "$code" in
-  0) python3 -I -c '
+  0) command -v python3 >/dev/null ||
+       { echo "bees-route: missing dependency python3 — install Python 3 and put python3 on PATH" >&2; exit 2; }
+     python3 -I -c '
 import json, sys
 try:
     commands = json.loads(sys.stdin.read())

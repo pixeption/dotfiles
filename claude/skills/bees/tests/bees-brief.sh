@@ -113,8 +113,11 @@ has "codex recheck keeps the fix report pointer" "$c" "Fix report: " 1
 out=$(echo x | "$SCRIPT" --work "$W" --units U-09 --kind advise --codex 2>&1)
 if [[ "$out" == *"--codex is for --kind review or recheck"* ]]; then ok "--codex is refused outside review and recheck"; else bad "--codex for advise: [$out]"; fi
 has "a recheck names its fix's newest report" "$(fixbrief --work "$W" --units U-06-fix1 --kind recheck)" "Fix report: $(cd "$W" && pwd -P)/report-U-06-fix1-fix-r91.md" 1
-if out=$(printf '%s\n' "$REVIEW_FIX" | "$SCRIPT" --work "$W" --units U-07-fix1 --kind recheck 2>&1); then bad "a recheck without a fix report accepted"
-elif [[ "$out" == *"no report-U-07-fix1-fix-r<N>.md"* ]]; then ok "a recheck without a fix report fails naming it"; else bad "recheck without a fix report: [$out]"; fi
+for lead in "" $'Fix commits:\n'; do
+  case=${lead:+ and an empty Fix commits: line}
+  if out=$(printf '%s%s\n' "$lead" "$REVIEW_FIX" | "$SCRIPT" --work "$W" --units U-07-fix1 --kind recheck 2>&1); then bad "a recheck without a fix report$case accepted"
+  elif [[ "$out" == *"no report-U-07-fix1-fix-r<N>.md"* ]]; then ok "a recheck without a fix report$case fails naming it"; else bad "recheck without a fix report$case: [$out]"; fi
+done
 b=$(IN=$'Fix commits: 0123abcd\n'"$REVIEW_FIX" brief --work "$W" --units U-07-fix1 --kind recheck)
 if [ -f "$b" ]; then has "a recheck naming its fix commits needs no fix report" "$b" "Fix report: " 0; else bad "recheck with Fix commits: refused"; fi
 has "gate repair carries its return contract once" "$g" "$RETURN" 1

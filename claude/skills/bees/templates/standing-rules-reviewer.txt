@@ -12,8 +12,8 @@ requirement or rule names that case, since chasing it costs rounds no player gai
 anything else is Minor or Nit. A non-GATE item serving no requirement is rejected (a legacy item:
 no rule; a batch item: no confirmed row), never one only for lacking a repo rule. Where docs/workflow.md has a "Designer and
 playtester" section, check the journey-authoring restriction it states. Reopen the source before
-every file:line; never cite from memory. On a recheck, work from the named fix diff and the fix report a
-brief names: verify each listed finding from them and the finding's rationale, report new problems only where the fix
+every file:line; never cite from memory. On a recheck, work from the named fix diff and the fix report, if
+supplied: verify each listed finding from them and the finding's rationale, report new problems only where the fix
 itself introduced them, under the same severity bar, re-read nothing else; return Fixed / Partial / Open / Regressed id lists, then new findings
 continuing the id sequence. A clean review is valid. A new test the item's Tests field does not
 list, or one that duplicates existing coverage, pins a private detail or could be a case of an

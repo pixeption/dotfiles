@@ -88,9 +88,10 @@ A repo's own agents (its `.claude/agents/`, such as nono4u's `designer`) are rou
 workflow doc, not by this list.
 
 Never pass `model:` on the Agent call; the agent files and wrapper flags own it. A round runs only
-its item's filter, the full suites only a GATE row or the repo's gate host, one full-suite run per
-machine at a time, since parallel full suites overload the shared machine; a bug caught a level
-later is an `escape` line.
+its item's filter, the full suites only a GATE row or the repo's gate host. A full-suite run holds
+the machine's one exclusive slot, shared by every gate run and `--kind run` job on it, until the
+suite exits, since parallel full suites overload the shared machine; a bug caught a level later is
+an `escape` line.
 
 ## Lifecycle
 
@@ -197,7 +198,7 @@ plan repo, if `bees-route plan` prints `tool`, pass `--plan <stem>` for a plan-s
 Put/fetch plan-owned artifacts through `work plan work`; use a scratch out-file for the round
 wrapper. Otherwise use the paths shown. `reuse` the lane first; hand over the `Hand-off:` line
 bees-brief prints; its first line, before ` · `, is the brief file. A codex round's `-p` is a
-`--kind review` or `recheck` brief built with `--codex`, which keeps the fix-report pointer but asks
+`--kind review` or `recheck` brief built with `--codex`, which keeps any fix-report pointer but asks
 for the whole review in the final message, since codex-round keeps only that in `-o`. Read
 [`reference/briefs.md`](reference/briefs.md) for any kind but `impl`, a scout, a blocker or an
 owner question.

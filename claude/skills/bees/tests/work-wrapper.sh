@@ -48,6 +48,10 @@ check route-per-stage '[ "$(cd "$S2" && "$SCRIPTS/bees-route" plan) $(cd "$S1" &
   "want tool unsupported unmigrated"
 NOJQ="$TMP/nojq"; mkdir -p "$NOJQ"; printf '#!/bin/sh\nexit 127\n' > "$NOJQ/jq"; chmod +x "$NOJQ/jq"
 check route-needs-no-jq '[ "$(cd "$S2" && PATH="$NOJQ:$PATH" "$SCRIPTS/bees-route" plan)" == tool ]' "want tool with a broken jq"
+NOPY="$TMP/nopy"; mkdir -p "$NOPY/bin"; cp "$SCRIPTS/bees-route" "$NOPY/"; printf '#!/bin/sh\necho {}\n' > "$NOPY/work"; chmod +x "$NOPY/work"
+for t in dirname mktemp cat rm; do ln -s "$(command -v $t)" "$NOPY/bin/"; done
+out=$(PATH="$NOPY/bin" "$(command -v bash)" "$NOPY/bees-route" plan 2>&1); code=$?
+check route-names-missing-python3 '[ $code == 2 ] && [[ "$out" == *"missing dependency python3"* ]]' "exit $code: $out"
 
 # Second stage: the plan and its rounds live in the tool.
 W="$TMP/in"; mkdir -p "$W"; printf '%s' "$PLAN" > "$W/plan.md"
