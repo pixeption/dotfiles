@@ -58,6 +58,10 @@ done
 
 out=$("$ROUND" start nope U-01 lane-1); code=$?; log="$BEES_ROUND_HOME/failed/nope-start.log"
 check missing-context-fails-with-log '[ $code == 2 ] && [ -f "$log" ] && [ "$out" == "$(failure start 2 "$log")" ]' "exit $code: $out"
+out=$("$ROUND" start ../x U-01 lane-1 2>&1); code=$?; log="$BEES_ROUND_HOME/failed/start.log"
+check invalid-context-name-fails-with-one-line-and-log '[ $code == 2 ] && [ "$out" == "$(failure start 2 "$log")" ]' "exit $code: $out"
+out=$(BEES_ROUND_HOME="$log/sub" "$ROUND" start nope U-01 lane-1 2>&1); code=$?
+check unopenable-log-fails-with-one-line-naming-no-log '[ $code == 1 ] && [ "$out" == "bees-round: start failed (exit 1): cannot write a log in $log/sub/failed" ]' "exit $code: $out"
 
 A="$TMP/repo-a"
 git -C "$A" branch ba/U-02 "$(git -C "$A" commit-tree "HEAD^{tree}" -p HEAD -m held)"

@@ -87,9 +87,9 @@
 #
 # Output: a command logs to <out>/<cmd>-<unit>-r<N>.log, or to <rounds home>/failed/<ctx>-<cmd>.log
 # before the context's out-dir is known (<rounds home>/failed/reviews.log for a malformed reviews
-# tuple). Success prints only the artifact path (for new, the
+# tuple, <rounds home>/failed/<cmd>.log for an invalid context name). Success prints only the artifact path (for new, the
 # context) and exits 0; failure prints `bees-round: <cmd> failed (exit <n>): <last log line>; log
-# <path>` and exits <n>.
+# <path>` and exits <n>, or without `; log` when the log cannot be written.
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 templates="$(dirname "$here")/templates"
@@ -117,7 +117,8 @@ first_error() { # first_error <log>: its first "<tool>: …" diagnostic line, el
 report_path() { [ -z "${BEES_ROUND_PATH_FD:-}" ] || printf '%s\n' "$1" >&"$BEES_ROUND_PATH_FD"; }
 logged() { # logged <cmd> <log> <function> [args…]: runs the function with its output in the log
   local cmd=$1 log=$2; shift 2
-  mkdir -p "$(dirname "$log")"
+  { mkdir -p "$(dirname "$log")" && : > "$log"; } 2>/dev/null ||
+    { echo "bees-round: $cmd failed (exit 1): cannot write a log in $(dirname "$log")"; exit 1; }
   ("$@") > "$log" 2>&1
   finish "$cmd" "$log" $?
 }
@@ -400,7 +401,9 @@ enter() { # enter <cmd> <ctx> <args ok: 1|0> <usage> [plan|entry|any]: loads the
 }
 
 first=${2:-x}; [ "${1:-}" != reviews ] || first=${first%%:*}
-[ "${1:-}" = reviews ] || [[ $first =~ ^[A-Za-z0-9._-]+$ ]] || { usage >&2; exit 2; }
+case ${1:-} in new | start | review | recheck | attach | verdict | land)
+  [[ $first =~ ^[A-Za-z0-9._-]+$ ]] || logged "$1" "$home/failed/$1.log" refuse 2 "$1: invalid context name: $first" ;;
+esac
 ctx=${2:-} codex_round="$HOME/.claude/skills/codex-implementor/scripts/codex-round"
 case ${1:-} in
   -h | --help) usage ;;
