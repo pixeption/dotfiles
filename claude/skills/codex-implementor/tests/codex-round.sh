@@ -304,6 +304,8 @@ for job in find phase draw read; do
   if round 2 "$job" --url "$live" && ! called opencode && ! called codex && [ ! -e "$out" ] && grep -q 'usage: codex-round' "$TMP/err/$n"
   then ok "$job is no job: usage"; else bad "$job is no job" "$(cat "$TMP/err/$n")"; fi
 done
+if PROMPT="$TMP/no-prompt" round 2 review --url "$live" && ! called opencode && ! called codex && grep -qF "prompt file $TMP/no-prompt not found" "$TMP/err/$n"
+then ok "a missing prompt file is named"; else bad "a missing prompt file" "$(cat "$TMP/err/$n")"; fi
 # stop: fake rounds on a second stub server, so the recorded .url (not the default port) is used.
 gone() { local stat; ! stat="$(ps -o stat= -p "$1" 2>/dev/null)" || [[ $stat == Z* ]]; }
 fake_round() { # fake_round <out> <session> [--log]: a round process with a child and a grandchild

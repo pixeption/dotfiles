@@ -126,7 +126,8 @@ while [ $# -gt 0 ]; do
 done
 case "$fast:$model" in 1:openai/*) run_model="${model}-fast" ;; *) run_model="$model" ;; esac
 [ -n "$workdir" ] && [ -d "$workdir" ] || die 2 "need -C <existing directory>"
-[ -n "$promptfile" ] && [ -f "$promptfile" ] || die 2 "need -p <prompt-file>"
+[ -n "$promptfile" ] || die 2 "need -p <prompt-file>"
+[ -f "$promptfile" ] || die 2 "prompt file $promptfile not found"
 [ -n "$outfile" ] || die 2 "need -o <out-file>"
 [ -z "$session" ] || [ -z "$fresh" ] || die 2 "-s and --fresh exclude each other"
 [ "$job" = tester ] || [ -z "$tester_role$lane" ] || die 2 "--role and --lane are for tester"
