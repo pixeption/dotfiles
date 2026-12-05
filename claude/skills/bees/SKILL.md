@@ -88,7 +88,8 @@ A repo's own agents (its `.claude/agents/`, such as nono4u's `designer`) are rou
 workflow doc, not by this list.
 
 Never pass `model:` on the Agent call; the agent files and wrapper flags own it. A round runs only
-its item's filter, the full suites only a GATE row or the repo's gate host; a bug caught a level
+its item's filter, the full suites only a GATE row or the repo's gate host, one full-suite run per
+machine at a time, since parallel full suites overload the shared machine; a bug caught a level
 later is an `escape` line.
 
 ## Lifecycle
