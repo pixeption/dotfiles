@@ -199,6 +199,13 @@ out=$("$SK/scripts/bees-round" verdict e "$id" "$stale" clean); code=$?
 check verdict-refuses-a-sha-other-than-the-newest-tip '[ $code == 2 ] && [ "$out" == "bees-round: verdict failed (exit 2): verdict: $stale is not the tip $sha of the newest review $TMP/out-e/review-$id-r1.txt.result; log $log" ] && ! grep -q "^review " "$TMP/work.argv"' "exit $code: $out"
 out=$("$SK/scripts/bees-round" verdict e "$id" "$sha" clean --default "$sha:P-1" --default "$sha:P-2"); code=$?
 check verdict-passes-the-recorded-values '[ $code == 0 ] && [ "$out" == "$TMP/out-e/review-$id-r1.txt.result" ] && grep -qx "review $id --verdict clean --sha $sha --base $(git -C "$A" merge-base main "$sha") --file review-$id-r1.txt --default $sha:P-1 --default $sha:P-2" "$TMP/work.argv"' "exit $code: $out; $(grep "^review " "$TMP/work.argv")"
+git -C "$lane" commit -q --allow-empty -m fix; fixed=$(git -C "$lane" rev-parse HEAD)
+rc=$("$SK/scripts/bees-round" recheck e "$id-fix1" "$fixed" MAJ-01 --fix-commits "$fixed")
+out=$("$SK/scripts/bees-round" verdict e "$id" "$fixed" clean); code=$?
+check verdict-refuses-a-tip-only-an-unapproved-recheck-covered '[ $code == 2 ] && [[ $out == *"$fixed is not the tip $sha"* ]]' "exit $code: $out"
+echo APPROVE >> "$rc"
+out=$("$SK/scripts/bees-round" verdict e "$id" "$fixed" clean); code=$?
+check verdict-records-an-approving-recheck-tip '[ $code == 0 ] && [ "$out" == "$rc.result" ] && grep -qx "review $id --verdict clean --sha $fixed --base $(git -C "$A" merge-base main "$fixed") --file ${rc##*/}" "$TMP/work.argv"' "exit $code: $out; $(grep "^review " "$TMP/work.argv")"
 ln -s "$A" "$TMP/répo"
 "$SK/scripts/bees-round" new u --work-repo "$TMP/répo" --entry "$id" --branch bu --out "$TMP/out-u" >/dev/null || bad "new u"
 out=$(export LC_ALL=C; "$SK/scripts/bees-round" review u "$id" "$sha" >/dev/null && "$SK/scripts/bees-round" verdict u "$id" "$sha" clean 2>&1); code=$?

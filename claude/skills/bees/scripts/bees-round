@@ -77,7 +77,9 @@
 # --repo <repo name> for another repo, and each --default. The recorded --base makes the reviewed
 # range the whole branch, not the tip's first parent. Pass --default when a reviewed commit relies
 # on an open proposal's default: `work land` refuses one that "declares no commit that does", so
-# rerun verdict with it. verdict prints the .result it passed.
+# rerun verdict with it. A <sha> that is not the review's tip is accepted from the newest
+# review-<unit>-fix<k>-r<N>.txt.result recording it whose out-file's last line is APPROVE, and that
+# recheck's values are passed instead. verdict prints the .result it passed.
 # land runs `work land <ID>` in an entry context, else `work land <stem> <item>`, with --from <sha>,
 # --repo <repo name> for another repo and --check-filter; pass --check-filter when the landing
 # closes an entry an open spec's Check names, so the spec's Check moves to the fix's filter. land
@@ -340,6 +342,15 @@ cmd_attach() {
   echo "$name"
 }
 
+approving_recheck() { # approving_recheck <unit> <tip>: the newest .result of a <unit>-fix<k> recheck of <tip> whose out-file ends in APPROVE
+  local name f
+  for name in $(out_names | sed -nE "s/^review-$(unit_re "$1")-fix([0-9]+)-r([0-9]+)\.txt\.result$/\1 \2 &/p" | sort -k1,1nr -k2,2nr | cut -d' ' -f3); do
+    f="$OUT/$name"
+    [ -n "$2" ] && grep -qx "tip=$2" "$f" && [ "$(sed '/^[[:space:]]*$/d' "${f%.result}" | tail -n 1)" = APPROVE ] && { echo "$f"; return; }
+  done
+  return 1
+}
+
 cmd_verdict() {
   local unit=$1 sha=$2 verdict=$3 n result tip opts r_repo r_repo_name r_base r_tip r_artifact
   shift 3
@@ -348,7 +359,8 @@ cmd_verdict() {
   result="$OUT/review-$unit-r$n.txt.result"
   [ "$n" -gt 0 ] && read_result "$result" || refuse 2 "verdict: no readable review-$unit-r<N>.txt.result in $OUT; run bees-round review first"
   tip=$(git -C "$REPO" rev-parse -q --verify "$sha^{commit}") && [ "$tip" = "$r_tip" ] ||
-    refuse 2 "verdict: $sha is not the tip $r_tip of the newest review $result"
+    { result=$(approving_recheck "$unit" "$tip") && read_result "$result"; } ||
+    refuse 2 "verdict: $sha is not the tip $r_tip of the newest review $OUT/review-$unit-r$n.txt.result"
   [ "$r_repo" = "$REPO" ] || refuse 2 "verdict: $result reviewed $r_repo, not the context's repo $REPO"
   opts=(--verdict "$verdict" --sha "$r_tip" --base "$r_base" --file "$r_artifact" ${r_repo_name:+--repo "$r_repo_name"} "$@")
   if [ -n "$ENTRY" ]; then
