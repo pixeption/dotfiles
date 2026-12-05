@@ -1,7 +1,7 @@
 # <plan title> — status
 
 ## Now
-Stage: <brief draft | brief review | expand | plan review | ready | running | waiting on owner | closed>
+Stage: <brief draft | brief review | expand | plan review | ready | in progress | waiting on owner | closed>
 - <ID> · <lane> · <agent> · since <HH:MM>
 - <ID> · landed <sha> · review <out-file>
 

@@ -143,7 +143,7 @@ are for unmigrated repos; on the tool, "Repos on the work tool" replaces them:
    plan, brings that plan into the round (step 3). None → step 5.
 3. **Plan** them as one plan (on the work tool, one per `next` group) (plan-lifecycle "Planning a plan"), a delegated plan, then run it
    through "Lifecycle" 5–8 to its close (step 7) and "Plan close". A plan a row brought skips
-   planning: commit its `Stage: running` before its first dispatch, so no other round takes it, and
+   planning: commit its `Stage: in progress` before its first dispatch, so no other round takes it, and
    run it through "Lifecycle" 5–8 beside the new one. Any unit the round cannot complete — three
    reds, a question with no default, a blocker nothing in the round clears, a missing capability —
    **defers**, so one stuck item never holds its plan's close; a fix unit defers its item. Collect

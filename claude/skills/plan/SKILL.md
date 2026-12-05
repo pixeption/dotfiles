@@ -193,7 +193,7 @@ read output the other changes.
   however many items it needs, because the request is already the approved brief and the full
   lifecycle costs more than the task. Its header's Focus quotes the request and names the rows it
   takes on a `Rows:` line. It has no Requirements, coverage table, brief review, expansion or plan
-  review: the session writes the checklist and items itself, starts at `Stage: running`, and
+  review: the session writes the checklist and items itself, starts at `Stage: in progress`, and
   reshapes items as measurements come in. Items still land on green as one commit each and are
   reviewed after landing, and it closes as "Review, landing and the gate" says. The full lifecycle runs only
   when the owner asks for a plan, or a round selects the work (bees "Round").
