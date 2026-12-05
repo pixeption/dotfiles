@@ -96,6 +96,8 @@ fix_refused() { # fix_refused <name> <stdin> <want-in-error>
 fix_refused "fix without Fixes" $'Review: r\nFilter: f' "Fixes:"
 fix_refused "fix without Filter" $'Fixes: x\nGate: g' "Filter:"
 fix_refused "fix without Review or Gate" $'Fixes: x\nFilter: f' "Review: or Gate:"
+if out=$(printf '' | "$SCRIPT" --plan "$PLAN" --units U-07-fix1 --kind fix 2>&1); then bad "fix with nothing accepted"
+elif [[ "$out" == *"takes --work"*"needs Fixes:, Filter:, Review: or Gate: on stdin"* ]]; then ok "fix with nothing names every missing input at once"; else bad "fix with nothing: [$out]"; fi
 b=$(fixbrief --work "$W" --units U-01-fix2 --kind fix)
 while IFS= read -r line; do has "review fix carries [${line%% *}] exactly" "$b" "$line" 1; done <<<"$REVIEW_FIX"
 has "review fix carries its return contract once" "$b" "$RETURN" 1

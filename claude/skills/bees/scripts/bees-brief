@@ -225,7 +225,14 @@ if a.codex and a.kind not in ("review", "recheck"):
     fail("--codex is for --kind review or recheck: a codex round's -p")
 if a.round < 1:
     fail("--round starts at 1")
-if a.plan and a.kind in WORK_ONLY:
+body = sys.stdin.read().strip()
+wrong_form = a.plan and a.kind in WORK_ONLY
+if a.kind == "fix":
+    missing = missing_fix_labels(body)
+    problems = (["takes --work <plan>.work, not --plan"] if wrong_form else []) + ([f"needs {', '.join(missing)} on stdin"] if missing else [])
+    if problems:
+        fail(f"--kind fix {'; '.join(problems)}")
+if wrong_form:
     fail(f"--kind {a.kind} takes --work <plan>.work, not --plan: a fix unit has no plan section")
 has_requirements = False
 if a.plan and a.kind != "run":
@@ -255,14 +262,11 @@ if report.name in stored:
 if a.kind == "recheck":
     fix_report = newest_fix_report()
 
-body = sys.stdin.read().strip()
 if not body:
     fail("no unit lines on stdin (piece, decisions, conflicts)")
 if a.kind == "recheck" and not fix_report and not re.search(r"^Fix commits:[ \t]*\S", body, re.M):
     fail(f"no report-{'_'.join(units)}-fix-r<N>.md and no Fix commits: line on stdin: a recheck checks "
          "the evidence its fix recorded, or the commits of a fix the orchestrator made")
-if a.kind == "fix" and missing_fix_labels(body):
-    fail(f"--kind fix needs {', '.join(missing_fix_labels(body))} on stdin")
 
 values = dict(s.split("=", 1) for s in a.set if "=" in s)
 if len(values) != len(a.set):
