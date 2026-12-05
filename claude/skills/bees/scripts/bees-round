@@ -8,6 +8,8 @@
 #   bees-round review <ctx> [--fresh <reason>] <unit> <sha> [note]
 #   bees-round recheck <ctx> [--fresh <reason>] <unit>-fix<k> <sha> <ids> [--fix-commits <sha>[,<sha>…]]
 #   bees-round attach <ctx> <file>
+#   bees-round verdict <ctx> <unit> <sha> <clean|findings> [--default <commit>:<proposal>]…
+#   bees-round land <ctx> <sha> [<item>] [--check-filter <filter>]
 #   bees-round --help
 #
 # new writes the context <rounds home>/<ctx>; every other command reads only that file, never the
@@ -51,6 +53,19 @@
 # attach, for an entry context, stores <file> on the entry with `work attach <ID> <file> --name
 # <basename>` and prints that name; the orchestrator attaches a worker's report before its review
 # and a handoff before spawning the successor, since a worker never writes work state.
+# A successful review or recheck writes <out-file>.result beside its out-file: the repo, repo name,
+# base, tip and artifact name the review saw.
+# verdict reads the unit's newest review-<unit>-r<N>.txt.result and, before any `work` call,
+# refuses unless its tip is <sha> resolved in the repo and its repo is the context's. It passes only
+# the recorded values: `work review <ID>` in an entry context, else `work plan work put` of the
+# out-file then `work plan review <stem> <unit>`, with --sha <tip> --base <base> --file <artifact>,
+# --repo <repo name> for another repo, and each --default. The recorded --base makes the reviewed
+# range the whole branch, not the tip's first parent. Pass --default when a reviewed commit relies
+# on an open proposal's default: `work land` refuses one that "declares no commit that does", so
+# rerun verdict with it.
+# land runs `work land <ID>` in an entry context, else `work land <stem> <item>`, with --from <sha>,
+# --repo <repo name> for another repo and --check-filter; pass --check-filter when the landing
+# closes an entry an open spec's Check names, so the spec's Check moves to the fix's filter.
 #
 # Output: a command logs to <out>/<cmd>-<unit>-r<N>.log, or to <rounds home>/failed/<ctx>-<cmd>.log
 # before the context's out-dir is known. Success prints only the artifact path (for new, the
@@ -218,6 +233,19 @@ cmd_start() {
   echo "$path"
 }
 
+record() { # record <out-file> <base> <sha>: writes <out-file>.result, the values verdict passes to work
+  local tip; tip=$(git -C "$REPO" rev-parse "$3^{commit}") || return
+  printf '%s=%q\n' repo "$REPO" repo-name "$REPO_NAME" base "$2" tip "$tip" artifact "${1##*/}" > "$1.result"
+}
+read_result() { # read_result <file>: sets r_repo, r_repo_name, r_base, r_tip and r_artifact from record's lines
+  local line
+  r_repo="" r_repo_name="" r_base="" r_tip="" r_artifact=""
+  while IFS= read -r line; do
+    [[ $line =~ ^(repo|repo-name|base|tip|artifact)=(.*)$ ]] || return 1
+    eval "r_${BASH_REMATCH[1]/-/_}=${BASH_REMATCH[2]}"
+  done < "$1"
+  [ -n "$r_tip" ]
+}
 attach_out() { [ -z "$ENTRY" ] || { work_in attach "$ENTRY" "$1" --name "${1##*/}" && echo "$1"; }; }
 
 cmd_review() {
@@ -227,7 +255,7 @@ cmd_review() {
   path=$(fill "$templates/round-review.txt" unit "$unit" base "$base" sha "$sha" branch "$BRANCH/$unit" note "$note" |
     run_brief "${scope[@]}" --units "$unit" --kind review --codex --round "$round") || return
   codex_review "$unit" "$sha" "$path" ${fresh[@]+"${fresh[@]}"} || return
-  attach_out "$out"
+  record "$out" "$base" "$sha" && attach_out "$out"
 }
 
 cmd_recheck() {
@@ -241,7 +269,7 @@ cmd_recheck() {
     [ -z "$commits" ] || echo "Fix commits: $commits"; } |
     run_brief "${where[@]}" --units "$fix" --kind recheck --codex --round "$round") || return
   codex_review "$fix" "$sha" "$path" --no-subagents ${fresh[@]+"${fresh[@]}"} || return
-  attach_out "$out"
+  record "$out" "$base" "$sha" && attach_out "$out"
 }
 
 cmd_attach() {
@@ -251,6 +279,32 @@ cmd_attach() {
   file=$(cd "$(dirname "$1")" && pwd)/$name
   work_in attach "$ENTRY" "$file" --name "$name" || return
   echo "$name"
+}
+
+cmd_verdict() {
+  local unit=$1 sha=$2 verdict=$3 n result tip opts r_repo r_repo_name r_base r_tip r_artifact
+  shift 3
+  need git sed "$here/work"
+  n=$(out_names | max_round "s/^review-$(unit_re "$unit")-r([0-9]+)\.txt\.result$/\1/p")
+  result="$OUT/review-$unit-r$n.txt.result"
+  [ "$n" -gt 0 ] && read_result "$result" || refuse 2 "verdict: no readable review-$unit-r<N>.txt.result in $OUT; run bees-round review first"
+  tip=$(git -C "$REPO" rev-parse -q --verify "$sha^{commit}") && [ "$tip" = "$r_tip" ] ||
+    refuse 2 "verdict: $sha is not the tip $r_tip of the newest review $result"
+  [ "$r_repo" = "$REPO" ] || refuse 2 "verdict: $result reviewed $r_repo, not the context's repo $REPO"
+  opts=(--verdict "$verdict" --sha "$r_tip" --base "$r_base" --file "$r_artifact" ${r_repo_name:+--repo "$r_repo_name"} "$@")
+  if [ -n "$ENTRY" ]; then
+    work_in review "$ENTRY" "${opts[@]}"
+  else
+    work_in plan work put "$PLAN" "${result%.result}" && work_in plan review "$PLAN" "$unit" "${opts[@]}"
+  fi
+}
+
+cmd_land() { # cmd_land <sha> [<item>] [--check-filter <filter>]: the item only in a plan context
+  local sha=$1 target=("$ENTRY")
+  shift
+  [ -n "$ENTRY" ] || { target=("$PLAN" "$1"); shift; }
+  need "$here/work"
+  work_in land "${target[@]}" --from "$sha" ${REPO_NAME:+--repo "$REPO_NAME"} "$@"
 }
 
 enter() { # enter <cmd> <ctx> <args ok: 1|0> <usage> [plan|entry|any]: loads the context in that mode, else fails with a log under failed/
@@ -296,5 +350,18 @@ case ${1:-} in
     shift 2
     enter attach "$ctx" $(($# == 1)) "<file>" entry
     logged attach "$OUT/attach-${1##*/}.log" cmd_attach "$1" ;;
+  verdict)
+    shift 2; ok=0
+    [ $# -ge 3 ] && [[ $3 =~ ^(clean|findings)$ ]] && ok=1
+    for ((i = 4; i <= $#; i += 2)); do [ "${!i}" = --default ] && [ $i -lt $# ] || ok=0; done
+    enter verdict "$ctx" $ok "<unit> <sha> <clean|findings> [--default <commit>:<proposal>]…" any
+    logged verdict "$OUT/verdict-$1.log" cmd_verdict "$@" ;;
+  land)
+    shift 2; n=$#; [ "${*: -2:1}" != --check-filter ] || n=$(($# - 2))
+    enter land "$ctx" $((n >= 1 && n <= 2)) "<sha> [<item>] [--check-filter <filter>]" any
+    items=0; [ -z "$PLAN" ] || items=1
+    [ "$n" -eq $((items + 1)) ] ||
+      logged land "$home/failed/$ctx-land.log" refuse 2 "land: a plan context needs <sha> <item>, an entry context <sha> alone"
+    logged land "$OUT/land-${ENTRY:-$2}.log" cmd_land "$@" ;;
   *) usage >&2; exit 2 ;;
 esac

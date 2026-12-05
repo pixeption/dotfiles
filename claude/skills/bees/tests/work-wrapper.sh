@@ -160,6 +160,11 @@ fixed=$(grep -om1 "[^ ']*/report-$id-fix1-fix-r[0-9]*\.md" "$TMP/recheck-back.tx
 check entry-recheck-takes-the-newest-attached-fix-report '[ $code == 0 ] && [ "$out" == "$TMP/out-x/review-$id-fix1-r1.txt" ] && grep -qx FIX-R10 "$fixed"' "exit $code: $out; fix report ${fixed:-none}"
 out=$(TMPDIR="$TMP" "$SCRIPTS/bees-round" recheck x "$id-fix2" "$sha" MAJ-01 --fix-commits "$sha"); code=$?
 check entry-recheck-without-fix-report-names-fix-commits '[ $code == 0 ] && grep -qx "Fix commits: $sha" "$out"' "exit $code: $out"
+init=$(git -C "$C" rev-parse main)
+out=$("$SCRIPTS/bees-round" verdict x "$id" "$sha" clean && "$SCRIPTS/bees-round" land x "$sha"); code=$?
+status=$( (cd "$E" && "$SCRIPTS/work" show "$id" --json) | python3 -c 'import json,sys; print(json.load(sys.stdin)["history"][-1]["how"])')
+plans=$(cd "$E" && "$SCRIPTS/work" list plans --json)
+check entry-verdict-and-land-fast-forward-the-code-repo '[ $code == 0 ] && [ "$(git -C "$C" rev-parse main)" == "$sha" ] && [ "$(git -C "$C" rev-list --count "$init..main")" == 2 ] && [ "$status" == closed ] && [ "$plans" == "[]" ]' "exit $code: $out; status $status; plans $plans"
 
 STUB="$TMP/stub"; mkdir -p "$STUB/.local/bin"
 printf '#!/bin/sh\necho "$BEES_ACTIVE_SKILL"\n' > "$STUB/.local/bin/bees-work"; chmod +x "$STUB/.local/bin/bees-work"

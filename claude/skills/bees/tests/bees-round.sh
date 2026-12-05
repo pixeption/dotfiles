@@ -145,6 +145,13 @@ git -C "$lane" commit -q --allow-empty -m work
 sha=$(git -C "$lane" rev-parse HEAD)
 out=$out$'\n'$("$SK/scripts/bees-round" review e "$id" "$sha"); code=$code$?
 out=$out$'\n'$("$SK/scripts/bees-round" recheck e "$id-fix1" "$sha" MAJ-01 --fix-commits "$sha"); code=$code$?
-check entry-start-review-and-recheck-call-no-plan '[ $code == 000 ] && grep -qx "start $id --lane lane-4" "$TMP/work.argv" && ! grep -q "^plan " "$TMP/work.argv"' "exit $code: $out; $(cat "$TMP/work.argv")"
+check entry-start-review-and-recheck-pass '[ $code == 000 ]' "exit $code: $out"
+stale=$(git -C "$lane" rev-parse HEAD^); log="$TMP/out-e/verdict-$id.log"
+out=$("$SK/scripts/bees-round" verdict e "$id" "$stale" clean); code=$?
+check verdict-refuses-a-sha-other-than-the-newest-tip '[ $code == 2 ] && [ "$out" == "bees-round: verdict failed (exit 2): verdict: $stale is not the tip $sha of the newest review $TMP/out-e/review-$id-r1.txt.result; log $log" ] && ! grep -q "^review " "$TMP/work.argv"' "exit $code: $out"
+out=$("$SK/scripts/bees-round" verdict e "$id" "$sha" clean --default "$sha:P-1" --default "$sha:P-2"); code=$?
+check verdict-passes-the-recorded-values '[ $code == 0 ] && grep -qx "review $id --verdict clean --sha $sha --base $(git -C "$A" merge-base main "$sha") --file review-$id-r1.txt --default $sha:P-1 --default $sha:P-2" "$TMP/work.argv"' "exit $code: $out; $(grep "^review " "$TMP/work.argv")"
+out=$("$SK/scripts/bees-round" land e "$sha" --check-filter F)
+check entry-round-calls-no-plan-and-land-takes-the-filter 'grep -qx "start $id --lane lane-4" "$TMP/work.argv" && grep -qx "land $id --from $sha --check-filter F" "$TMP/work.argv" && ! grep -q "^plan " "$TMP/work.argv"' "$out; $(cat "$TMP/work.argv")"
 
 exit $fail
