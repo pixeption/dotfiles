@@ -56,7 +56,8 @@
 # and a handoff before spawning the successor, since a worker never writes work state.
 # review and recheck resolve <sha> once, before briefing, so the review, its brief and its record
 # name one commit. A successful one attaches its out-file in an entry context, then writes
-# <out-file>.result beside it: the repo, repo name, base, tip and artifact name the review saw.
+# <out-file>.result beside it: the repo, repo name, base, tip and artifact name the review saw, as
+# plain key=value lines; a value holding a newline is refused.
 # verdict reads the unit's newest review-<unit>-r<N>.txt.result and, before any `work` call,
 # refuses unless its tip is <sha> resolved in the repo and its repo is the context's. It passes only
 # the recorded values: `work review <ID>` in an entry context, else `work plan work put` of the
@@ -240,28 +241,18 @@ cmd_start() {
 resolve() { git -C "$REPO" rev-parse -q --verify "$1^{commit}" || { echo "no commit $1 in $REPO" >&2; return 2; }; }
 publish() { # publish <out-file> <base> <tip>: attaches the out-file in an entry context, then writes <out-file>.result
   local tmp="$1.result.tmp"
+  [[ $REPO$REPO_NAME$2$3$1 != *$'\n'* ]] || { echo "review: a recorded value holds a newline" >&2; return 2; }
   [ -z "$ENTRY" ] || work_in attach "$ENTRY" "$1" --name "${1##*/}" || return
-  printf '%s=%q\n' repo "$REPO" repo-name "$REPO_NAME" base "$2" tip "$3" artifact "${1##*/}" > "$tmp" && mv "$tmp" "$1.result" || return
+  printf '%s=%s\n' repo "$REPO" repo-name "$REPO_NAME" base "$2" tip "$3" artifact "${1##*/}" > "$tmp" && mv "$tmp" "$1.result" || return
   echo "$1"
 }
-unquote() { # unquote <var> <word>: sets <var> to the literal value of a printf %q word, refusing any other quoting
-  local s=$2 out=""
-  [ "$s" != "''" ] || s=""
-  while [ -n "$s" ]; do
-    case $s in
-      \\?*) out+=${s:1:1}; s=${s:2} ;;
-      [\\\'\"\$\`\ ]*) return 1 ;;
-      *) out+=${s:0:1}; s=${s:1} ;;
-    esac
-  done
-  printf -v "$1" '%s' "$out"
-}
-read_result() { # read_result <file>: sets r_repo, r_repo_name, r_base, r_tip and r_artifact, each from exactly one line
-  local line k seen=" " fields="repo repo-name base tip artifact"
+read_result() { # read_result <file>: sets r_repo, r_repo_name, r_base, r_tip and r_artifact, each from exactly one key=value line
+  local line k seen=" " fields=" repo repo-name base tip artifact "
   while IFS= read -r line || [ -n "$line" ]; do
-    [[ $line =~ ^(${fields// /|})=(.+)$ ]] && [[ $seen != *" ${BASH_REMATCH[1]} "* ]] || return 1
-    k=${BASH_REMATCH[1]}; seen+="$k "
-    unquote "r_${k/-/_}" "${BASH_REMATCH[2]}" || return 1
+    k=${line%%=*}
+    [[ $line == *=* && $k != *" "* && $fields == *" $k "* && $seen != *" $k "* ]] || return 1
+    seen+="$k "
+    printf -v "r_${k/-/_}" '%s' "${line#*=}"
   done < "$1"
   for k in $fields; do [[ $seen == *" $k "* ]] || return 1; done
   [ -n "$r_tip" ]

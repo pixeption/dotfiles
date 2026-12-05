@@ -162,6 +162,10 @@ out=$("$SK/scripts/bees-round" verdict e "$id" "$stale" clean); code=$?
 check verdict-refuses-a-sha-other-than-the-newest-tip '[ $code == 2 ] && [ "$out" == "bees-round: verdict failed (exit 2): verdict: $stale is not the tip $sha of the newest review $TMP/out-e/review-$id-r1.txt.result; log $log" ] && ! grep -q "^review " "$TMP/work.argv"' "exit $code: $out"
 out=$("$SK/scripts/bees-round" verdict e "$id" "$sha" clean --default "$sha:P-1" --default "$sha:P-2"); code=$?
 check verdict-passes-the-recorded-values '[ $code == 0 ] && [ "$out" == "$TMP/out-e/review-$id-r1.txt.result" ] && grep -qx "review $id --verdict clean --sha $sha --base $(git -C "$A" merge-base main "$sha") --file review-$id-r1.txt --default $sha:P-1 --default $sha:P-2" "$TMP/work.argv"' "exit $code: $out; $(grep "^review " "$TMP/work.argv")"
+ln -s "$A" "$TMP/répo"
+"$SK/scripts/bees-round" new u --work-repo "$TMP/répo" --entry "$id" --branch bu --out "$TMP/out-u" >/dev/null || bad "new u"
+out=$(export LC_ALL=C; "$SK/scripts/bees-round" review u "$id" "$sha" >/dev/null && "$SK/scripts/bees-round" verdict u "$id" "$sha" clean 2>&1); code=$?
+check verdict-reads-a-non-ascii-repo-review-under-lc-all-c '[ $code == 0 ] && [[ $out == "$TMP/out-u/review-$id-r"*.txt.result ]]' "exit $code: $out"
 result="$TMP/out-e/review-$id-r9.txt.result" reviews=$(grep -c "^review " "$TMP/work.argv")
 good=$(cat "$TMP/out-e/review-$id-r1.txt.result")
 for bad in "repo=\$(touch $TMP/pwned)" "tip=$sha" "MISSING-BASE"; do
