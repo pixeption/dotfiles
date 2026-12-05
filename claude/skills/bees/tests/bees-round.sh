@@ -67,7 +67,21 @@ for case in "U-02:already exists" "U-03:already started"; do
 done
 
 SHIM="$TMP/shim"; mkdir -p "$SHIM"
-printf '#!/bin/sh\nfor a; do [ "$a" = switch ] && exit 5; done\nexec %s "$@"\n' "$(command -v git)" > "$SHIM/git"; chmod +x "$SHIM/git"
+shim() { # shim <arg> <exit>: a git on PATH that exits <exit> silently when called with <arg>
+  printf '#!/bin/sh\nfor a; do [ "$a" = %s ] && exit %s; done\nexec %s "$@"\n' "$1" "$2" "$(command -v git)" > "$SHIM/git"; chmod +x "$SHIM/git"
+}
+refused_start() { # refused_start <label> <log> <start args…>: start exits 2 with its log line and leaves U-04 as it was
+  local label=$1 log=$2 before; shift 2; before=$(snapshot "$A" pa U-04 lane-2)
+  out=$(PATH="$SHIM:$PATH" timeout 20 "$ROUND" start a "$@"); code=$?
+  check "$label-fails-with-log" '[ $code == 2 ] && [ "$out" == "$(failure start 2 "$log")" ]' "exit $code: $out"
+  check "$label-changes-nothing" '[ "$(snapshot "$A" pa U-04 lane-2)" == "$before" ]' "before: $before"
+}
+git init -q -b main "$A/.claude/worktrees/foreign" && git -C "$A/.claude/worktrees/foreign" commit -q --allow-empty -m foreign
+refused_start foreign-lane "$TMP/out-a/start-U-04-r1.log" U-04 foreign
+refused_start trailing-round "$BEES_ROUND_HOME/failed/a-start.log" --round
+refused_start round-zero "$BEES_ROUND_HOME/failed/a-start.log" --round 0 U-04 lane-2
+shim status 1; refused_start failed-status "$TMP/out-a/start-U-04-r1.log" U-04 lane-2
+shim switch 5
 out=$(PATH="$SHIM:$PATH" "$ROUND" start a U-04 lane-2); code=$?
 check failed-switch-stops-the-item '[ $code == 5 ] && [ "$out" == "$(failure start 5 "$TMP/out-a/start-U-04-r1.log")" ] && status_of "$A" pa U-04 | grep -q 🔴 && [ "$(claim "$A" "$(task_of "$A" pa U-04)")" == None ]' "exit $code: $out"
 
@@ -75,8 +89,10 @@ check failed-switch-stops-the-item '[ $code == 5 ] && [ "$out" == "$(failure sta
 CODEX="$HOME/.claude/skills/codex-implementor/scripts/codex-round"; mkdir -p "${CODEX%/*}"
 cat > "$CODEX" <<'STUB'
 #!/bin/sh
-# codex-round stub: writes the out-file, its .log/.usage/.session and its argv, then exits $STUB_EXIT
+# codex-round stub: writes the out-file, its .log/.usage/.session and its argv (none under
+# $STUB_SILENT), then exits $STUB_EXIT
 o=$(printf '%s\n' "$@" | awk 'p { print; exit } $0 == "-o" { p = 1 }')
+[ -z "${STUB_SILENT:-}" ] || exit "${STUB_EXIT:-0}"
 printf '%s\n' "$@" > "$o.argv"
 for f in "$o" "$o.log" "$o.usage" "$o.session"; do echo stub > "$f"; done
 echo "codex-round stub exit ${STUB_EXIT:-0}"; exit "${STUB_EXIT:-0}"
@@ -92,7 +108,7 @@ for p in a b; do
   check "review-$p-briefs-the-merge-base" 'grep -qF "commit range $base..$sha (branch b$p/U-01)" "$(arg "$out" -p)"' "$(arg "$out" -p)"
   [ $p == a ] && fix=() || fix=(--fix-commits "$sha")
   [ $p == b ] || { echo done > "$TMP/fix.md"; work "$repo" plan work put pa "$TMP/fix.md" --name report-U-01-fix1-fix-r1.md >/dev/null; }
-  out=$("$ROUND" recheck "$p" U-01-fix1 "$sha" MAJ-01 "${fix[@]}"); code=$?; brief=$(arg "$out" -p)
+  out=$("$ROUND" recheck "$p" U-01-fix1 "$sha" MAJ-01 ${fix[@]+"${fix[@]}"}); code=$?; brief=$(arg "$out" -p)
   check "recheck-$p-prints-its-out-file" '[ $code == 0 ] && [ "$out" == "$o/review-U-01-fix1-r1.txt" ]' "exit $code: $out"
   check "recheck-$p-r1-is-fresh" '[ "$(arg "$out" -o)" == "$out" ] && ! grep -qx -- -s "$out.argv" && grep -qx -- --no-subagents "$out.argv" && [ "$(arg "$out" -u)" == U-01-fix1 ]' "$(tr '\n' ' ' < "$out.argv")"
   check "recheck-$p-names-the-review" 'grep -qF "The findings are in $o/review-U-01-r1.txt." "$brief"' "$brief"
@@ -106,5 +122,8 @@ out=$(STUB_EXIT=3 "$ROUND" review a U-01 "$sha"); code=$?; log="$o/review-U-01-r
 check review-failure-keeps-the-log '[ $code == 3 ] && [ "$out" == "$(failure review 3 "$log")" ] && [[ $out == *"stub exit 3"* ]]' "exit $code: $out"
 out=$(STUB_EXIT=4 "$ROUND" recheck a U-01-fix1 "$sha" MAJ-01); code=$?; log="$o/recheck-U-01-fix1-r3.log"
 check recheck-failure-keeps-the-log '[ $code == 4 ] && [ "$out" == "$(failure recheck 4 "$log")" ] && [[ $out == *"stub exit 4"* ]]' "exit $code: $out"
+STUB_SILENT=1 STUB_EXIT=6 "$ROUND" review a U-01 "$sha" >/dev/null; code=$?
+out=$("$ROUND" review a U-01 "$sha")
+check review-retry-skips-a-briefed-round '[ $code == 6 ] && [ "$out" == "$o/review-U-01-r4.txt" ]' "exit $code: $out"
 
 exit $fail

@@ -20,18 +20,19 @@
 #   --effort     unset, so no -e reaches codex-round and its own default applies; one value per
 #                context keeps every round of a unit on the same -m/-e, which a recheck's resume needs.
 #
-# start preflights before claiming: <lanes>/<lane> is a worktree with no uncommitted changes,
+# start preflights before claiming: <lanes>/<lane> is a worktree of <repo> with a clean status,
 # <base> resolves and <branch>/<item> does not exist. Then it runs `work item start` and switches the
 # lane to a new <branch>/<item> off <base>. If that switch fails, it runs `work stop` on the item it
 # just started (the lane's claims are released; the item goes 🔴 and restarts with `work item
 # start`). A refused start's failure line carries the tool's reason: run `work overlaps`, settle,
-# then retry. --resume only switches the lane to the existing branch and claims nothing. --round
-# (default 1, the first round) numbers the brief. start prints the impl brief's path, built from
-# templates/round-impl.txt.
+# then retry. --resume only switches the lane to the existing local branch and claims nothing.
+# --round <N> (default 1, the first round) numbers the brief. start prints the impl brief's path,
+# built from templates/round-impl.txt.
 #
 # review briefs a codex review of <merge-base of <base> and <sha>>..<sha> from
 # templates/round-review.txt and runs codex-round over a review worktree keyed <ctx>/<unit>; it
-# prints <out>/review-<unit>-r<N>.txt, N one past the unit's highest round.
+# prints <out>/review-<unit>-r<N>.txt, N one past the highest round a stored brief, result or
+# codex sidecar of the unit reserves, so a round that failed midway is never reused.
 # recheck briefs a codex recheck of fix unit <unit>-fix<k> (bees "Fixes") from
 # templates/round-recheck.txt, naming the unit's newest review as the findings; bees-brief adds the
 # fix's newest report, and --fix-commits names the commits of a fix the orchestrator made, which
@@ -48,6 +49,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 templates="$(dirname "$here")/templates"
 home="${BEES_ROUND_HOME:-${XDG_STATE_HOME:-$HOME/.local/state}/bees/rounds}"
 keys="WORK_REPO PLAN BRANCH OUT REPO REPO_NAME BASE LANES EFFORT"
+required="WORK_REPO PLAN BRANCH OUT REPO BASE LANES"
 
 usage() { awk 'NR > 1 && !/^#/ { exit } NR > 1 { sub(/^# ?/, ""); print }' "$0"; }
 refuse() { echo "$2"; exit "$1"; }
@@ -66,16 +68,25 @@ logged() { # logged <cmd> <log> <function> [args…]: runs the function with its
 }
 
 need() { # need <command|path>…: refuses naming the first missing dependency and its fix
-  local d
+  local d skill test
   for d in "$@"; do
-    if [[ $d == /* ]]; then [ -e "$d" ] || refuse 127 "missing dependency $d; restore it from the bees skill"
-    else command -v "$d" >/dev/null || refuse 127 "missing dependency $d; install $d"; fi
+    case $d in
+      "$codex_round") skill=codex-implementor test=-x ;;
+      "$templates"/*) skill=bees test=-r ;;
+      /*) skill=bees test=-x ;;
+      *) command -v "$d" >/dev/null || refuse 127 "missing dependency $d; install $d"; continue ;;
+    esac
+    [ $test "$d" ] || refuse 127 "missing dependency $d (absent, unreadable or not executable); restore it from the $skill skill"
   done
 }
 
-load() { # load <ctx>: sets the context's values, never the environment's
-  local k; for k in $keys; do unset "$k"; done
-  [ -r "$home/$1" ] && . "$home/$1"
+load() { # load <ctx>: sets the context's values, never the environment's; else sets why and fails
+  local f="$home/$1" k
+  for k in $keys; do unset "$k"; done
+  [ -f "$f" ] && [ -r "$f" ] || { why="no round context $f; create it with bees-round new"; return 1; }
+  why=$(. "$f" 2>&1 >/dev/null; for k in $required; do [ -n "${!k:-}" ] || echo "sets no $k"; done)
+  [ -z "$why" ] || { why="round context $f is malformed: ${why//$'\n'/; }; recreate it with bees-round new"; return 1; }
+  . "$f"
 }
 
 sed_escape() { printf '%s' "$1" | sed 's/[\\&|]/\\&/g'; }
@@ -105,6 +116,7 @@ cmd_new() {
   [ "$REPO" = "$WORK_REPO" ] || [ -n "$REPO_NAME" ] ||
     refuse 2 "new: --repo $REPO is not the work repo, so it needs --repo-name, its key in the store config's repos"
   OUT=$(mkdir -p "$OUT" && cd "$OUT" && pwd) || refuse 2 "new: cannot create out-dir $OUT"
+  [ -z "$LANES" ] || LANES=$(cd "$LANES" && pwd) || refuse 2 "new: cannot resolve --lanes to a directory"
   LANES=${LANES:-$REPO/.claude/worktrees}
   for k in $keys; do printf '%s=%q\n' "$k" "${!k}"; done > "$home/$ctx" || refuse 2 "new: cannot write $home/$ctx"
   echo "$home/$ctx"
@@ -120,13 +132,18 @@ run_brief() { # run_brief <bees-brief args…> < piece lines: logs bees-brief's 
   echo "$path"
 }
 
+max_round() { # max_round <sed -E script printing rounds>: the highest round among stdin's names, 0 if none
+  local n; n=$({ echo 0; sed -nE "$1"; } | sort -n | tail -n 1)
+  echo $((10#$n))
+}
+unit_re() { printf '%s' "${1//./\\.}"; }
 last_round() { # last_round <unit>: the highest N of <out>/review-<unit>-r<N>.txt, 0 if none
-  local f n max=0
-  for f in "$OUT/review-$1-r"*.txt; do
-    n=${f##*-r}; n=${n%.txt}
-    [[ $n =~ ^[0-9]+$ ]] && ((10#$n > max)) && max=$((10#$n))
-  done
-  echo "$max"
+  ls -1 "$OUT" | max_round "s/^review-$(unit_re "$1")-r([0-9]+)\.txt$/\1/p"
+}
+next_round() { # next_round <unit>: one past the highest round a stored brief, a result or its codex sidecar reserves
+  local u; u=$(unit_re "$1")
+  echo $(($({ ls -1 "$OUT"; (cd "$WORK_REPO" && "$here/work" plan work list "$PLAN") 2>/dev/null; } |
+    max_round "s/^review-$u-r([0-9]+)\.txt.*/\1/p; s/^brief-$u-(review|recheck)-r([0-9]+)\.txt$/\2/p") + 1))
 }
 
 codex_review() { # codex_review <unit> <sha> <brief> [codex-round args…]: prints the out-file
@@ -136,15 +153,19 @@ codex_review() { # codex_review <unit> <sha> <brief> [codex-round args…]: prin
   echo "$out"
 }
 
+common_dir() { (cd "$1" && cd "$(git rev-parse --git-common-dir)" && pwd -P); }
+
 need_review() { need git sed awk python3 "$here/bees-brief" "$here/bees-review-worktree" "$codex_round" "$templates/$1"; }
 
 cmd_start() {
-  local item=$1 lane=$2 note=${3:-} wt="$LANES/$2" branch="$BRANCH/$1" status path
+  local item=$1 lane=$2 note=${3:-} wt="$LANES/$2" branch="$BRANCH/$1" status path dirty
   need git python3 sed awk "$here/work" "$here/bees-brief" "$templates/round-impl.txt"
-  [ "$(git -C "$wt" rev-parse --show-toplevel 2>/dev/null)" -ef "$wt" ] || refuse 2 "start: $wt is not a worktree"
-  [ -z "$(git -C "$wt" status --porcelain)" ] || refuse 2 "start: lane $wt has uncommitted changes"
+  [ "$(git -C "$wt" rev-parse --show-toplevel 2>/dev/null)" -ef "$wt" ] && [ "$(common_dir "$wt")" = "$(common_dir "$REPO")" ] ||
+    refuse 2 "start: $wt is not a worktree of $REPO"
+  dirty=$(git -C "$wt" status --porcelain) && [ -z "$dirty" ] || refuse 2 "start: lane $wt has uncommitted changes or no readable status"
   if [ -n "$resume" ]; then
-    git -C "$wt" switch "$branch" || return
+    git -C "$wt" rev-parse -q --verify "refs/heads/$branch" >/dev/null || refuse 2 "start: no local branch $branch to resume"
+    git -C "$wt" switch --no-guess "$branch" || return
   else
     git -C "$wt" rev-parse -q --verify "$BASE^{commit}" >/dev/null || refuse 2 "start: base $BASE does not resolve"
     ! git -C "$wt" rev-parse -q --verify "refs/heads/$branch" >/dev/null ||
@@ -152,7 +173,8 @@ cmd_start() {
     (cd "$WORK_REPO" && "$here/work" item start "$PLAN" "$item" --lane "$lane") || return
     git -C "$wt" switch -c "$branch" "$BASE" || {
       status=$?
-      (cd "$WORK_REPO" && "$here/work" stop "$PLAN" "$item")
+      (cd "$WORK_REPO" && "$here/work" stop "$PLAN" "$item") ||
+        refuse "$status" "start: switching $wt to $branch failed and so did work stop, so $item may still hold its claims; release them with: cd $WORK_REPO && $here/work stop $PLAN $item"
       refuse "$status" "start: switching $wt to $branch failed, so $item is stopped; restart it with work item start"
     }
   fi
@@ -183,8 +205,8 @@ cmd_recheck() {
 }
 
 enter() { # enter <cmd> <ctx> <args ok: 1|0> <usage>: loads the context, else fails with a log under failed/
-  local failed="$home/failed/$2-$1.log"
-  load "$2" || logged "$1" "$failed" refuse 2 "$1: no round context $home/$2; create it with bees-round new"
+  local failed="$home/failed/$2-$1.log" why
+  load "$2" || logged "$1" "$failed" refuse 2 "$1: $why"
   [ "$3" -eq 1 ] || logged "$1" "$failed" refuse 2 "$1: usage: bees-round $1 <ctx> $4"
 }
 
@@ -196,21 +218,25 @@ case ${1:-} in
   start)
     shift 2; resume=""; round=1
     while [[ ${1:-} == --* ]]; do
-      case $1 in --resume) resume=1; shift ;; --round) round=${2:-}; shift 2 ;; *) break ;; esac
+      case $1 in
+        --resume) resume=1; shift ;;
+        --round) [[ ${2:-} =~ ^[1-9][0-9]*$ ]] || { round=""; break; }; round=$2; shift 2 ;;
+        *) break ;;
+      esac
     done
-    ok=0; [ $# -ge 2 ] && [[ $round =~ ^[0-9]+$ ]] && ok=1
+    ok=0; [ $# -ge 2 ] && [ -n "$round" ] && ok=1
     enter start "$ctx" $ok "[--resume] [--round <N>] <item> <lane> [note]"
     logged start "$OUT/start-$1-r$round.log" cmd_start "$@" ;;
   review)
     shift 2
     enter review "$ctx" $(($# >= 2 && $# <= 3)) "<unit> <sha> [note]"
-    round=$(($(last_round "$1") + 1))
+    round=$(next_round "$1")
     logged review "$OUT/review-$1-r$round.log" cmd_review "$@" ;;
   recheck)
     shift 2
     ok=0; [[ ${1:-} =~ -fix[0-9]+$ ]] && { [ $# -eq 3 ] || [ "$#:${4:-}" = 5:--fix-commits ]; } && ok=1
     enter recheck "$ctx" $ok "<unit>-fix<k> <sha> <ids> [--fix-commits <sha>[,<sha>…]]"
-    round=$(($(last_round "$1") + 1))
+    round=$(next_round "$1")
     logged recheck "$OUT/recheck-$1-r$round.log" cmd_recheck "$@" ;;
   *) usage >&2; exit 2 ;;
 esac
