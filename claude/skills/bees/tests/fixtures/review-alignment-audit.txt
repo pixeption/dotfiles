@@ -1,0 +1,11 @@
+Alignment audit of the plan against the owner's rules.
+
+AL-01 — Major — rule read differently — 3f2a1c0 — claude/skills/bees/SKILL.md:40
+The brief says scouts are optional; the global rule makes them the default.
+Fix: state the scout rule once and link to it.
+
+AL-02 — Minor — stale link — claude/skills/bees/reference/briefs.md:12
+The Consults pointer links handoff.md instead of SKILL.md.
+
+BEES: reviews=AUDIT:AL-01,AL-02
+CHANGES_REQUIRED

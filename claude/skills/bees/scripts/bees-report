@@ -23,7 +23,7 @@ SHOWN = ("Verification", "Concerns", "Blocker", "Options", "Need from orchestrat
 BULLET = re.compile(r"^(?:[-*]|\d+[.)])\s+")
 NEED_NONE = re.compile(r"^[\s:*_-]*(none|nothing|n/?a)?\W*$", re.I)
 KEEP = re.compile(r"^(Blocked:|STOP\.|\d+/\d+ passed, |report: .* · finished |BEES: )")
-FINDING_ID = re.compile(r"^(?:#+\s*)?[-*_\s]*((?:CRIT|MAJ|MIN|NIT)-\d+|[FR]\d+)(?=\b|_)")
+FINDING_ID = re.compile(r"^(?:#+\s*)?[-*_\s]*((?:CRIT|MAJ|MIN|NIT|AL)-\d+|[FR]\d+)(?=\b|_)")
 VERDICT = ("APPROVE", "CHANGES_REQUIRED")
 FINDING_CHARS = 200  # the claim and usually its file:line; --finding prints the whole block
 
