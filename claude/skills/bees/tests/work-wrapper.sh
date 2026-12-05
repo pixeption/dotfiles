@@ -97,6 +97,35 @@ for case in "S1:the work tool has no plan commands" "U:this repo is not on the t
   check "$name-watch-stem-says-why" '[ $code == 2 ] && grep -qF "$why" <<<"$out"' "exit $code: $out"
 done
 
+# Entry mode: no plan; the brief points at the entry and its spec, and the orchestrator attaches the report.
+E="$TMP/entry"; fixture "$E" init
+python3 -I - "$BEES_WORK_REPO" "$E" <<'PY' || bad "spec fixture"
+import json, subprocess, sys; sys.path.insert(0, sys.argv[1])
+from pathlib import Path
+from worktool import config as configs
+from worktool.specs import save_spec
+from worktool.store import Store
+root = Path(sys.argv[2]); config = configs.load(root)
+config.update(spec_areas=["UI"], match=dict(config["match"], command=["true"]))
+(root / configs.CONFIG).write_text(json.dumps(config))
+subprocess.run(["git", "-C", root, "commit", "-qam", "spec areas"], check=True)
+save_spec(Store(root), configs.load(root), {"id": "UI-1", "area": "UI", "topic": "layout", "subject": "Spacing",
+          "title": "Spacing rule", "strength": "must", "statement": "SPEC-STATEMENT", "except": None,
+          "why": "agents get it wrong", "check": None, "origin": {"date": "2026-11-28", "commit": "5102e74"}}, "work: spec UI-1")
+PY
+id=$(cd "$E" && "$SCRIPTS/work" add task '{"title":"ENTRY-TITLE","specs":["UI-1"]}' | tail -n 1)
+head=$(git -C "$E" rev-parse HEAD)
+out=$(brief "$E" --entry "$id" --units "$id" --kind impl); code=$?
+eb=$(head -1 <<<"$out" | sed 's/ · .*//')
+pointed() { (cd "$E" && eval "$(grep -m1 "/scripts/work show $1\$" "$eb")"); }
+check entry-brief-points-at-entry-and-spec '[ $code == 0 ] && pointed "$id" | grep -q ENTRY-TITLE && pointed UI-1 | grep -q SPEC-STATEMENT' "exit $code: $out"
+check entry-brief-holds-no-work-mutation '[ "$(grep -c /scripts/work "$eb")" == 2 ] && [ "$(git -C "$E" rev-parse HEAD)" == "$head" ]' "$(grep /scripts/work "$eb")"
+report=$(grep -om1 "[^ ']*/report-$id-impl-r1\.md" "$eb" | head -1); echo REPORT-BODY > "$report"; export BEES_ROUND_HOME="$TMP/rounds"
+"$SCRIPTS/bees-round" new e --work-repo "$E" --entry "$id" --branch be --out "$TMP/out-e" >/dev/null || bad "bees-round new --entry"
+name=$("$SCRIPTS/bees-round" attach e "$report"); code=$?
+(cd "$E" && "$SCRIPTS/work" show "$id" --attachment "$name" --out "$TMP/back.md")
+check entry-attach-reads-back-by-id '[ $code == 0 ] && [ "$name" == "${report##*/}" ] && cmp -s "$report" "$TMP/back.md"' "exit $code: $name"
+
 STUB="$TMP/stub"; mkdir -p "$STUB/.local/bin"
 printf '#!/bin/sh\necho "$BEES_ACTIVE_SKILL"\n' > "$STUB/.local/bin/bees-work"; chmod +x "$STUB/.local/bin/bees-work"
 active=$(HOME="$STUB" BEES_ACTIVE_SKILL="$TMP/other/SKILL.md" "$SCRIPTS/work")

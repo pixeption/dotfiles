@@ -1,18 +1,20 @@
 #!/usr/bin/env bash
-# Runs a bees round's commands for one plan from a named round context, so no call repeats the
-# repo, plan, branch or out-dir.
+# Runs a bees round's commands for one plan or one plan-less entry from a named round context, so
+# no call repeats the repo, plan or entry, branch or out-dir.
 #
-#   bees-round new <ctx> --work-repo <dir> --plan <stem> --branch <prefix> --out <dir>
+#   bees-round new <ctx> --work-repo <dir> (--plan <stem> | --entry <ID>) --branch <prefix> --out <dir>
 #                  [--repo <dir> --repo-name <name>] [--base <branch>] [--lanes <dir>] [--effort <e>]
 #   bees-round start <ctx> [--resume] [--round <N>] <item> <lane> [note]
 #   bees-round review <ctx> [--fresh <reason>] <unit> <sha> [note]
 #   bees-round recheck <ctx> [--fresh <reason>] <unit>-fix<k> <sha> <ids> [--fix-commits <sha>[,<sha>…]]
+#   bees-round attach <ctx> <file>
 #   bees-round --help
 #
 # new writes the context <rounds home>/<ctx>; every other command reads only that file, never the
 # environment, and refuses a missing context. <rounds home> is $BEES_ROUND_HOME, else
 # ${XDG_STATE_HOME:-~/.local/state}/bees/rounds, because a context outlives a session, so a
-# successor reuses it. new's defaults:
+# successor reuses it. --plan or --entry, exactly one, picks the mode, never inferred: an entry
+# context's commands never read or create a plan. new's defaults:
 #   --repo       the work repo; another repo needs --repo-name, its key in the store config's
 #                `repos`, because `work review`/`work land --repo` take that name.
 #   --base main  the branch the tool lands onto.
@@ -41,6 +43,10 @@
 # codex-round resumes each later round from the newest earlier round's .session itself.
 # --fresh <reason> on review or recheck reaches codex-round, which then starts a new session instead
 # of resuming one, e.g. after it refused to resume an expired session and named --fresh.
+# start, review and recheck take a plan context; an entry context refuses them.
+# attach, for an entry context, stores <file> on the entry with `work attach <ID> <file> --name
+# <basename>` and prints that name; the orchestrator attaches a worker's report before its review
+# and a handoff before spawning the successor, since a worker never writes work state.
 #
 # Output: a command logs to <out>/<cmd>-<unit>-r<N>.log, or to <rounds home>/failed/<ctx>-<cmd>.log
 # before the context's out-dir is known. Success prints only the artifact path (for new, the
@@ -50,8 +56,8 @@ set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 templates="$(dirname "$here")/templates"
 home="${BEES_ROUND_HOME:-${XDG_STATE_HOME:-$HOME/.local/state}/bees/rounds}"
-keys="WORK_REPO PLAN BRANCH OUT REPO REPO_NAME BASE LANES EFFORT"
-required="WORK_REPO PLAN BRANCH OUT REPO BASE LANES"
+keys="WORK_REPO PLAN ENTRY BRANCH OUT REPO REPO_NAME BASE LANES EFFORT"
+required="WORK_REPO BRANCH OUT REPO BASE LANES"
 
 usage() { awk 'NR > 1 && !/^#/ { exit } NR > 1 { sub(/^# ?/, ""); print }' "$0"; }
 refuse() { echo "$2"; exit "$1"; }
@@ -92,6 +98,7 @@ load() { # load <ctx>: sets the context's <key>=<value> lines, executing nothing
     if [[ $v =~ $re ]]; then printf -v "${BASH_REMATCH[1]}" '%s' "${BASH_REMATCH[2]}"; else why+="; line $n is no <key>=<value>"; fi
   done < "$f"
   for k in $required; do [ -n "${!k:-}" ] || why+="; sets no $k"; done
+  [ "${PLAN:+1}${ENTRY:+1}" = 1 ] || why+="; sets not exactly one of PLAN and ENTRY"
   [ -z "$why" ] || { why="round context $f is malformed: ${why#; }; recreate it with bees-round new"; return 1; }
 }
 
@@ -103,20 +110,20 @@ fill() { # fill <template> [<placeholder> <value>]…: the template with each <p
 }
 
 cmd_new() {
-  local ctx=$1 WORK_REPO="" PLAN="" BRANCH="" OUT="" REPO="" REPO_NAME="" BASE=main LANES="" EFFORT="" k
+  local ctx=$1 WORK_REPO="" PLAN="" ENTRY="" BRANCH="" OUT="" REPO="" REPO_NAME="" BASE=main LANES="" EFFORT="" k
   shift
   while [ $# -gt 0 ]; do
     [ $# -ge 2 ] || refuse 2 "new: $1 needs a value"
     case $1 in
-      --work-repo) WORK_REPO=$2 ;; --plan) PLAN=$2 ;; --branch) BRANCH=$2 ;; --out) OUT=$2 ;;
+      --work-repo) WORK_REPO=$2 ;; --plan) PLAN=$2 ;; --entry) ENTRY=$2 ;; --branch) BRANCH=$2 ;; --out) OUT=$2 ;;
       --repo) REPO=$2 ;; --repo-name) REPO_NAME=$2 ;; --base) BASE=$2 ;; --lanes) LANES=$2 ;;
       --effort) EFFORT=$2 ;;
       *) refuse 2 "new: unknown option $1" ;;
     esac
     shift 2
   done
-  [ -n "$WORK_REPO" ] && [ -n "$PLAN" ] && [ -n "$BRANCH" ] && [ -n "$OUT" ] ||
-    refuse 2 "new needs --work-repo, --plan, --branch and --out"
+  [ -n "$WORK_REPO" ] && [ "${PLAN:+1}${ENTRY:+1}" = 1 ] && [ -n "$BRANCH" ] && [ -n "$OUT" ] ||
+    refuse 2 "new needs --work-repo, exactly one of --plan and --entry, --branch and --out"
   WORK_REPO=$(cd "$WORK_REPO" && pwd) || refuse 2 "new: no work repo $WORK_REPO"
   REPO=$(cd "${REPO:-$WORK_REPO}" && pwd) || refuse 2 "new: no repo $REPO"
   [ "$REPO" = "$WORK_REPO" ] || [ -n "$REPO_NAME" ] ||
@@ -218,10 +225,23 @@ cmd_recheck() {
   codex_review "$fix" "$sha" "$path" --no-subagents ${fresh[@]+"${fresh[@]}"}
 }
 
-enter() { # enter <cmd> <ctx> <args ok: 1|0> <usage>: loads the context, else fails with a log under failed/
+cmd_attach() {
+  local name=${1##*/} file
+  need "$here/work"
+  [ -f "$1" ] || refuse 2 "attach: no file $1"
+  file=$(cd "$(dirname "$1")" && pwd)/$name
+  (cd "$WORK_REPO" && "$here/work" attach "$ENTRY" "$file" --name "$name") || return
+  echo "$name"
+}
+
+enter() { # enter <cmd> <ctx> <args ok: 1|0> <usage> [plan|entry]: loads the context in that mode, else fails with a log under failed/
   local failed="$home/failed/$2-$1.log" why
   load "$2" || logged "$1" "$failed" refuse 2 "$1: $why"
   [ "$3" -eq 1 ] || logged "$1" "$failed" refuse 2 "$1: usage: bees-round $1 <ctx> $4"
+  case ${5:-plan} in
+    plan) [ -n "$PLAN" ] || logged "$1" "$failed" refuse 2 "$1: $2 is an entry context; $1 needs a plan context" ;;
+    entry) [ -n "$ENTRY" ] || logged "$1" "$failed" refuse 2 "$1: $2 is a plan context; $1 needs an entry context" ;;
+  esac
 }
 
 [[ ${2:-x} =~ ^[A-Za-z0-9._-]+$ ]] || { usage >&2; exit 2; }
@@ -252,5 +272,9 @@ case ${1:-} in
     enter recheck "$ctx" $ok "[--fresh <reason>] <unit>-fix<k> <sha> <ids> [--fix-commits <sha>[,<sha>…]]"
     round=$(next_round "$1")
     logged recheck "$OUT/recheck-$1-r$round.log" cmd_recheck "$@" ;;
+  attach)
+    shift 2
+    enter attach "$ctx" $(($# == 1)) "<file>" entry
+    logged attach "$OUT/attach-${1##*/}.log" cmd_attach "$1" ;;
   *) usage >&2; exit 2 ;;
 esac
