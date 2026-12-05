@@ -62,8 +62,9 @@
 # report from the entry's attachments, so the orchestrator attaches it before the recheck.
 # bees-round runs every `work` call from the work repo; verdict and land add --repo <repo name>
 # when the context sets one.
-# attach, for an entry context, stores <file> on the entry with `work attach <ID> <file> --name
-# <basename>` and prints that name; the orchestrator attaches a worker's report before its review
+# attach stores <file> under its basename, on the entry with `work attach <ID> <file> --name
+# <basename>` or in a plan's work with `work plan work put <stem> <file> --name <basename>`, and
+# prints that name; the orchestrator attaches a worker's report before its review
 # and a handoff before spawning the successor, since a worker never writes work state.
 # review and recheck resolve <sha> once, before briefing, so the review, its brief and its record
 # name one commit. A successful one attaches its out-file in an entry context, then writes
@@ -335,7 +336,7 @@ cmd_attach() {
   need "$here/work"
   [ -f "$1" ] || refuse 2 "attach: no file $1"
   file=$(cd "$(dirname "$1")" && pwd)/$name
-  work_in attach "$ENTRY" "$file" --name "$name" || return
+  if [ -n "$ENTRY" ]; then work_in attach "$ENTRY" "$file" --name "$name"; else work_in plan work put "$PLAN" "$file" --name "$name"; fi >/dev/null || return
   echo "$name"
 }
 
@@ -422,7 +423,7 @@ case ${1:-} in
     logged recheck "$OUT/recheck-$1-r$round.log" cmd_recheck "$@" ;;
   attach)
     shift 2
-    enter attach "$ctx" $(($# == 1)) "<file>" entry
+    enter attach "$ctx" $(($# == 1)) "<file>" any
     logged attach "$OUT/attach-${1##*/}.log" cmd_attach "$1" ;;
   verdict)
     shift 2; ok=0
