@@ -116,11 +116,10 @@ first_error() { # first_error <log>: its first "<tool>: …" diagnostic line, el
 }
 report_path() { [ -z "${BEES_ROUND_PATH_FD:-}" ] || printf '%s\n' "$1" >&"$BEES_ROUND_PATH_FD"; }
 logged() { # logged <cmd> <log> <function> [args…]: runs the function with its output in the log
-  local cmd=$1 log=$2; shift 2
-  { mkdir -p "$(dirname "$log")" && : > "$log"; } 2>/dev/null ||
+  local cmd=$1 log=$2 status; shift 2
+  { mkdir -p "$(dirname "$log")" && { ("$@") 2>&1; status=$?; } > "$log"; } 2>/dev/null ||
     { echo "bees-round: $cmd failed (exit 1): cannot write a log in $(dirname "$log")"; exit 1; }
-  ("$@") > "$log" 2>&1
-  finish "$cmd" "$log" $?
+  finish "$cmd" "$log" "$status"
 }
 
 need() { # need <command|path>…: refuses naming the first missing dependency and its fix
@@ -432,8 +431,8 @@ case ${1:-} in
     for t in "$@"; do [[ $t =~ ^[A-Za-z0-9._-]+:[^:[:space:]]+:[^:[:space:]]+$ ]] || ok=0; done
     [ $ok -eq 1 ] || logged reviews "$home/failed/reviews.log" refuse 2 "reviews: usage: bees-round reviews <ctx>:<unit>:<sha>…"
     enter reviews "$first" 1 "<ctx>:<unit>:<sha>…" any
-    summary=$(mkdir -p "$OUT" && mktemp "$OUT/reviews-$(date +%Y%m%d-%H%M%S)-XXXXXX" 2>&1) ||
-      logged reviews "$home/failed/$first-reviews.log" refuse $? "reviews: no summary file in $OUT: $summary"
+    summary=$({ mkdir -p "$OUT" && mktemp "$OUT/reviews-$(date +%Y%m%d-%H%M%S)-XXXXXX"; } 2>/dev/null) ||
+      logged reviews "$home/failed/$first-reviews.log" refuse $? "reviews: cannot create a summary file in $OUT"
     cmd_reviews "$summary" "$@"; status=$?
     [ "$status" -ne 0 ] || { echo "$summary"; exit 0; }
     echo "bees-round: reviews failed (exit $status): $(grep -m 1 -v ' exit 0 ' "$summary"); log $summary"; exit "$status" ;;
