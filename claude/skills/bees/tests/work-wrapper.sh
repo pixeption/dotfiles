@@ -46,6 +46,8 @@ U="$TMP/unmigrated"; fixture "$U"
 
 check route-per-stage '[ "$(cd "$S2" && "$SCRIPTS/bees-route" plan) $(cd "$S1" && BEES_WORK_REPO="$TOOL1" "$SCRIPTS/bees-route" plan) $(cd "$U" && "$SCRIPTS/bees-route" plan)" == "tool unsupported unmigrated" ]' \
   "want tool unsupported unmigrated"
+NOJQ="$TMP/nojq"; mkdir -p "$NOJQ"; printf '#!/bin/sh\nexit 127\n' > "$NOJQ/jq"; chmod +x "$NOJQ/jq"
+check route-needs-no-jq '[ "$(cd "$S2" && PATH="$NOJQ:$PATH" "$SCRIPTS/bees-route" plan)" == tool ]' "want tool with a broken jq"
 
 # Second stage: the plan and its rounds live in the tool.
 W="$TMP/in"; mkdir -p "$W"; printf '%s' "$PLAN" > "$W/plan.md"

@@ -6,21 +6,23 @@
 # Prints `tool` when the pinned tool's `work commands` lists <command>, `unsupported` when the repo
 # is on the tool but its pinned stage lacks <command> (the concern stays on its legacy text), and
 # `unmigrated` when the wrapper answers `not on the tool`.
-# Exit 2 on bad usage, a missing jq, `work commands --json` that is not an object of command arrays,
+# Exit 2 on bad usage, `work commands --json` that is not an object of command arrays,
 # or any other wrapper failure (a missing launcher included), whose message is passed through.
 set -uo pipefail
 [ $# -eq 1 ] || { echo "usage: bees-route <command>" >&2; exit 2; }
 work="$(dirname "$0")/work"
 errf="$(mktemp)"; out="$("$work" commands --json 2>"$errf")"; code=$?; err="$(cat "$errf")"; rm -f "$errf"
 case "$code" in
-  0) command -v jq >/dev/null || { echo "bees-route: missing dependency jq — install it (brew install jq)" >&2; exit 2; }
-     jq -e --arg c "$1" 'if type == "object" and all(.[]; type == "array")
-       then any(.[][]; . == $c) else error("not an object of command arrays") end' >/dev/null <<<"$out"
-     case $? in
-       0) echo tool ;;
-       1) echo unsupported ;;
-       *) echo "bees-route: work commands --json is not an object of command arrays: $out" >&2; exit 2 ;;
-     esac ;;
+  0) python3 -I -c '
+import json, sys
+try:
+    commands = json.loads(sys.stdin.read())
+except ValueError:
+    commands = None
+if not isinstance(commands, dict) or not all(isinstance(v, list) for v in commands.values()):
+    sys.exit(1)
+print("tool" if any(sys.argv[1] in v for v in commands.values()) else "unsupported")' "$1" <<<"$out" ||
+       { echo "bees-route: work commands --json is not an object of command arrays: $out" >&2; exit 2; } ;;
   3) echo unmigrated ;;
   *) echo "bees-route: work commands failed (exit $code): $err" >&2; exit 2 ;;
 esac
