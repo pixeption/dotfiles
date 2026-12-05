@@ -1,1 +1,1 @@
-Piece: review <unit> commit range <base>..<sha> (branch <branch>) against the item section and the entry it quotes; run the verification the item section names for the touched code. <note>
+Piece: review <unit> commit range <base>..<sha> (branch <branch>) against the acceptance this brief names; run the verification it names for the touched code. <note>

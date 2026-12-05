@@ -12,7 +12,7 @@ ok() { echo "ok   $1"; }
 bad() { echo "FAIL $1"; fail=1; }
 
 SKILL="Invoke a skill's entry point once with the Skill tool"
-SECTION="Start from the unit-section pointer in the brief"
+SECTION="Start from the acceptance pointer in the brief"
 SAVED="Inspect a truncated output's saved file by search or bounded ranges"
 FILTER="Filter long command output to the actionable lines"
 
@@ -20,13 +20,12 @@ PAUSE="When the context hook tells you to pause"
 BUDGET="budgets.md"
 PLAN="$TMP/plan.md"
 printf '# Plan\n\n### U-01 · first\n\nSECTION-BODY Tests: --filter SectionTests\n\n### U-02 · second\n\ny\n\n### U-03 · unrelated\n\nz\n\n### U-04 · item\n\nshared\n\n#### U-04.1 · sub\n\nw\n\n##### U-04.1.1 · nested\n\nv\n' > "$PLAN"
-round=0
 IN="Objective: test."
-brief() { # brief <args…>: builds a fresh round from $IN and prints the brief's path
-  round=$((round + 1))
+brief() { # brief <args…>: builds a fresh round from $IN and prints the brief's path; the count outlives the $(…) subshell, since plan and work dir share plan.work
+  local round=$(($(cat "$TMP/round" 2>/dev/null || echo 0) + 1)); echo "$round" > "$TMP/round"
   printf '%s\n' "$IN" | "$SCRIPT" "$@" --round "$round" | head -1 | sed 's/ · .*//'
 }
-W="$TMP/work"
+W="$TMP/plan.work"
 REVIEW_FIX=$'Fixes: MAJ-01 — guard the empty list — a.py:3\nReview: /r/review-U-01-r1.txt, ids MAJ-01\nFilter: --filter SectionTests'
 GATE_FIX=$'Fixes: restore the shard count\nGate: /r/gate-1.txt, tested 0123abcd, failing ShardTests.Count\nFilter: --filter ShardTests'
 fixbrief() { IN="$REVIEW_FIX" brief "$@"; }
@@ -38,6 +37,10 @@ has() { if [ "$(count "$2" "$3")" == "$4" ]; then ok "$1"; else bad "$1: want $4
 expect_rules() { # expect_rules <name> <brief> <want-skill> <want-section> <want-saved> <want-filter>
   local got="$(count "$2" "$SKILL") $(count "$2" "$SECTION") $(count "$2" "$SAVED") $(count "$2" "$FILTER")"
   if [ "$got" == "$3 $4 $5 $6" ]; then ok "$1"; else bad "$1: hygiene rule counts want [$3 $4 $5 $6] got [$got]"; fi
+}
+points_at() { # points_at <name> <brief> <item>: the brief's one section pointer prints <item>'s own section
+  local p; p=$(grep "sed -En '/^### " "$2")
+  if [ "$(grep -c . <<<"$p")" == 1 ] && [ "$(eval "$p" | head -1)" == "$(grep -m1 "^### $3 · " "$PLAN")" ]; then ok "$1"; else bad "$1: [$p]"; fi
 }
 expect_pause() { # expect_pause <kind> <brief>: pauses when the hook says, once, citing no threshold or budgets.md
   has "$1 rules pause when the hook says" "$2" "$PAUSE" 1
@@ -51,7 +54,9 @@ for role in implementor planner advisor reviewer; do has "$role template has no 
 SCOUT='the global "Scouts" rule'
 for role in implementor planner advisor reviewer; do has "$role template has no scout rule of its own" "$T/standing-rules-$role.txt" "sub-agent" 0; done
 for kind in impl advise review plan-expand; do has "$kind brief points at the global scout rule once" "$(brief --plan "$PLAN" --units U-02 --kind $kind)" "$SCOUT" 1; done
-expect_rules "fix gets the four hygiene rules" "$(fixbrief --work "$W" --units U-01-fix1 --kind fix)" 1 1 1 1
+b=$(fixbrief --work "$W" --units U-01-fix1 --kind fix)
+expect_rules "fix gets the four hygiene rules" "$b" 1 1 1 1
+points_at "a plan fix points at its item's section" "$b" U-01
 for mode in "--plan $PLAN" "--work $W"; do
   b=$(brief $mode --units GATE-1 --kind run)
   if [ -f "$b" ] && ! grep -q "sed -En" "$b"; then ok "run ($mode) has no section pointer"; else bad "run ($mode): brief [$b]"; fi
@@ -62,6 +67,7 @@ done
 for kind in review recheck; do
   if [ $kind == review ]; then b=$(brief --plan "$PLAN" --units U-01 --kind $kind); else b=$(brief --work "$W" --units U-01-fix1 --kind $kind); fi
   expect_rules "$kind gets the first three" "$b" 1 1 1 0
+  points_at "$kind points at the item's section" "$b" U-01
   expect_pause "$kind" "$b"
   has "$kind pause returns the unreviewed rest" "$b" "\`Paused: <files and Tests not yet reviewed>\`, verdict \`CHANGES_REQUIRED\`" 1
 done
@@ -80,6 +86,7 @@ has "a nested sub-item points at its own section" "$b" "sed -En '/^##### U-04.1.
 
 b=$(brief --plan "$PLAN" --units U-01 --kind impl)
 expect_rules "impl gets the four hygiene rules" "$b" 1 1 1 1
+points_at "impl points at the item's section" "$b" U-01
 has "impl points at the section without copying it" "$b" "SECTION-BODY" 0
 has "impl copies no section filter" "$b" "SectionTests" 0
 has "impl carries its return contract once" "$b" "$RETURN" 1
@@ -106,6 +113,8 @@ r=$(IN="$GATE_FIX" brief --work "$W" --units GATE-1-fix1 --kind recheck)
 while IFS= read -r line; do
   has "gate repair carries [${line%% *}]" "$g" "$line" 1; has "its recheck carries [${line%% *}]" "$r" "$line" 1
 done <<<"$GATE_FIX"
+has "gate repair has no item pointer" "$g" "sed -En" 0
+has "its recheck has no item pointer" "$r" "sed -En" 0
 for kind in review recheck; do
   if [ $kind == review ]; then c=$(brief --work "$W" --units U-09 --kind $kind --codex); else c=$(fixbrief --work "$W" --units U-08-fix1 --kind $kind --codex); fi
   has "codex $kind asks for the whole review in the final message" "$c" "put the whole review there and write no report file" 1

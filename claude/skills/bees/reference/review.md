@@ -8,7 +8,7 @@ Codex only reviews (SKILL.md "Routing"), so no model checks its own habits:
 
 | implementor | reviewer | slot |
 |---|---|---|
-| Claude (`bee-opus-*`) | codex via `codex-review` (`codex-round review -m openai/gpt-6.2-sol`, effort per SKILL.md "Routing", CLI fallback) | one (background) |
+| Claude (`bee-opus-*`) | codex via `codex-review` (`~/.claude/skills/codex-implementor/scripts/codex-round review -m openai/gpt-6.2-sol`, effort per SKILL.md "Routing", CLI fallback) | one (background) |
 
 When codex is unavailable (both channels down or a usage limit), the review is skipped and logged
 `review: skipped, codex unavailable`.
@@ -22,7 +22,8 @@ When codex is unavailable (both channels down or a usage limit), the review is s
 | Every fix unit | fix → recheck before it lands (SKILL.md "Fixes"), skipped and logged only when codex is unavailable; then the repository's landing-review rule (nono4u PROC-10) |
 
 Code reviews check the change against the item's section, the requirements its Covers names and
-its Tests (a legacy item: its brief fields; a batch item: its quoted row). The reviewed SHA is the landed
+its Tests (a legacy item: its brief fields; a batch item: its quoted row); a plan-less entry's,
+against the entry's Description and the specs it is governed by, with their Checks. The reviewed SHA is the landed
 SHA, and its verdict is the item's `review:` log line. Recheck 1 of a fix unit starts a fresh
 session pointed at the review file; every later recheck of that fix unit resumes the previous round's
 session (codex-review "One session for the whole loop").
@@ -51,7 +52,7 @@ the fix itself introduced, and re-reads nothing else. It returns `Fixed / Partia
 Regressed` id lists plus new findings continuing the id sequence. A finding closed by evidence or
 a reasoned disposition, with no change to the reviewed artifact, gets no recheck (SKILL.md "Fixes");
 a changed artifact — code, prose, prompts or configuration — gets this targeted recheck. No sub-agent but a scout in a
-recheck; a codex recheck runs `codex-round review --no-subagents`.
+recheck; a codex recheck runs `~/.claude/skills/codex-implementor/scripts/codex-round review --no-subagents`.
 
 Under bees, an ordinary item gets one landed-commit discovery review; its findings become Fixes. A
 fix unit gets targeted rechecks until clean, with no holistic final pass, then the repository's

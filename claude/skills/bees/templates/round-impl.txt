@@ -1,1 +1,1 @@
-Piece: <item> in lane <lane dir> on branch <branch> (already switched from <base>). Implement the item section and verify it as the plan specifies, commit on the branch. Do not edit plan state or run work mutations. <note>
+Piece: <item> in lane <lane dir> on branch <branch> (already switched from <base>). Implement the acceptance this brief names and verify it as that acceptance specifies, commit on the branch. Do not edit plan state or run work mutations. <note>

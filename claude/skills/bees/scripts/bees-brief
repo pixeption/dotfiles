@@ -29,7 +29,10 @@ a worker never writes work state, so the orchestrator attaches its report or han
 attach`. A recheck fetches its fix report from the entry's attachments.
 --kind run runs the commands stdin names (slot, target SHA, commands): no plan section, only
 codex-implementor's run contract.
---kind fix and --kind recheck take --work only, since a fix unit has no plan section. A fix's stdin
+--kind fix and --kind recheck take --work only, since a fix unit has no plan section of its own; a
+fix unit <item>-fix<n> whose plan (the stem's `work plan show --doc`, else the .md beside
+<plan>.work) has the item's section points at that section as its acceptance, as --plan would, while
+a gate repair (GATE-<n>-fix<m>, a row with no section) or an audit points at none. A fix's stdin
 needs Fixes: and Filter: lines and Review: (the review report and finding ids; the original item's
 filter) or Gate: (the gate evidence, tested SHA and failing checks; the repair's verification
 filter). A gate repair of unknown cause is a codex diagnosis first
@@ -75,10 +78,15 @@ def read(path):
 
 SPEC = {
     "implementor": "Spec: read each unit's section in {plan} and follow it as written: start "
-                   "from the files and symbols its Approach names, and run the `--filter` its "
-                   "Tests field names, narrowed to your piece's classes when this brief names a piece; "
+                   "from the files and symbols its Approach names, add only the tests its Tests field "
+                   "lists, and run as your test filter the `--filter` it names — its own test classes "
+                   "and its callers', narrowed to your piece's classes when this brief names a piece; "
+                   "a batch item, with no Tests field, adds at most one test or case per row, and its "
+                   "`tests:` line is the verification list the orchestrator accepts before landing; "
                    "its acceptance holds unless this brief overrides it:",
-    "reviewer": "Spec: each unit's section in {plan} is the acceptance the diff is reviewed against:",
+    "reviewer": "Spec: each unit's section in {plan} is the acceptance the diff is reviewed against: "
+                "its Covers (a legacy item's Rules) names the rule IDs it cites, and its Tests field "
+                "the tests it lists:",
     "advisor": "Context: each unit's section in {plan}; decide the question above, never implement:",
     "plan-brief": "Draft: each unit's section in {plan} is the row or item you draft the brief for, read-only:",
     "plan-expand": "Expand: each unit's section in {plan} is an item you expand, read-only:",
@@ -91,6 +99,7 @@ ACCEPTANCE = {
 }
 SPEC_MARKERS = {"unsorted", "feedback", "none"}
 ENTRY_KINDS = ("impl", "fix", "review", "recheck")
+FIX_UNIT = re.compile(r"(.+)-fix\d+")
 CREATE = "Expand: create the items of {plan} from its Requirements section and the code, read-only:"
 
 
@@ -102,7 +111,7 @@ def pointer(expr):
     """The command printing the plan lines sed selects, from the file or from the tool."""
     if stem:
         return f"  {in_work_repo()} {shlex.quote(str(WORK))} plan show {stem} --doc | sed -En '{expr}'"
-    return f"  sed -En '{expr}' {shlex.quote(str(a.plan.resolve()))}"
+    return f"  sed -En '{expr}' {shlex.quote(str(plan_file.resolve()))}"
 
 
 def spec_lines(plan, units, role, kind, has_requirements):
@@ -156,6 +165,10 @@ def plan_stem(arg):
     if not given and route == "tool":
         fail(f"{arg}: plans are on the tool here; pass the plan's stem")
     return arg if given else None
+
+
+def has_section(text, unit):
+    return re.search(rf"^{'#' * (3 + unit.count('.'))} {re.escape(unit)} · ", text, re.M)
 
 
 def has_label(text, label):
@@ -260,14 +273,21 @@ if a.kind == "fix":
     problems = (["takes --work <plan>.work, not --plan"] if wrong_form else []) + ([f"needs {', '.join(missing)} on stdin"] if missing else [])
     if problems:
         fail(f"--kind fix {'; '.join(problems)}")
-has_requirements = False
+plan_file, sections, plan_text = a.plan, None, ""
 if a.plan and a.kind != "run":
     plan_text = work("plan", "show", stem, "--doc") if stem else read(a.plan)
-    has_requirements = bool(REQUIREMENTS.search(plan_text))
-    creates = a.kind == "plan-expand" and has_requirements
-    missing = [] if creates else [u for u in units if not re.search(rf"^{'#' * (3 + u.count('.'))} {re.escape(u)} · ", plan_text, re.M)]
+    creates = a.kind == "plan-expand" and REQUIREMENTS.search(plan_text)
+    missing = [] if creates else [u for u in units if not has_section(plan_text, u)]
     if missing:
         fail(f"{a.plan}: no '### <ID> · ' section for {', '.join(missing)} (one more '#' per sub-item level)")
+    sections = units
+elif a.work and a.kind in WORK_ONLY:
+    plan_file = None if stem else a.work.with_suffix(".md")
+    plan_text = work("plan", "show", stem, "--doc") if stem else read(plan_file) if plan_file.is_file() else ""
+    items = [m[1] for u in units if (m := FIX_UNIT.fullmatch(u))]
+    if len(items) == len(units) and all(has_section(plan_text, i) for i in items):
+        sections = items
+has_requirements = bool(REQUIREMENTS.search(plan_text))
 role = ROLE[a.kind]
 name = f"{'_'.join(units)}-{a.kind}-r{a.round}"
 brief, report = pathlib.Path(f"brief-{name}.txt"), pathlib.Path(f"report-{name}.md")
@@ -303,8 +323,8 @@ used = set()
 as_reviewed = (lambda t: for_plan_doc(t, doc_edit[1])) if doc_edit else (lambda t: t)
 bees = "" if role == "advisor" else " — your BEES line has one entry per unit, in this order"
 parts = [body, f"Units: {', '.join(units)}{bees}."]
-if a.plan and a.kind != "run":
-    parts.append("\n".join(spec_lines(f"plan {stem}" if stem else a.plan.resolve(), units, role, a.kind, has_requirements)))
+if sections:
+    parts.append("\n".join(spec_lines(f"plan {stem}" if stem else plan_file.resolve(), sections, role, a.kind, has_requirements)))
 if a.entry:
     parts.append("\n".join(entry_lines(a.entry, [s for s in entry.get("specs", []) if s not in SPEC_MARKERS], role)))
 for inc in a.include:

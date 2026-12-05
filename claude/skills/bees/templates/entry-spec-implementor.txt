@@ -1,1 +1,1 @@
-Spec: the entry and the specs it is governed by are the acceptance; follow its Description, and run what the Description and the specs' Checks name:
+Spec: the entry and the specs it is governed by are the acceptance: follow the entry's Description, and add and run the tests the Description and the specs' Checks name:

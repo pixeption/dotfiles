@@ -28,7 +28,9 @@ The lane is `reuse`d before dispatch because the bee only claims it.
   never copying it.
 - A run (a gate's suites, a baseline) is `--kind run --units GATE-<n>`, stdin naming the slot, target SHA
   and commands, carrying codex-implementor's `templates/run-contract.md` and no plan section.
-- `--kind fix` and `--kind recheck` take `--work <plan>.work`, since a fix unit has no section. A
+- `--kind fix` and `--kind recheck` take `--work <plan>.work`, or `--entry <ID>` for a plan-less
+  entry, since a fix unit has no section of its own; a plan fix unit `<item>-fix<n>` points at its
+  item's section, a gate repair or `AUDIT` at none. A
   review-finding fix's stdin carries `Fixes:`, `Review:` (report, finding ids) and `Filter:` (the
   original item's); a gate repair's `Fixes:`, `Gate:` (gate evidence, tested SHA, failing checks)
   and `Filter:` (the repair's verification). A gate repair of unknown cause is a diagnosis first,

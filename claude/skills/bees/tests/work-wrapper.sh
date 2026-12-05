@@ -142,8 +142,12 @@ C="$TMP/code"; fixture "$C"; echo .claude/ >> "$C/.git/info/exclude"; lane="$C/.
 git -C "$C" worktree add -q --detach "$lane"
 python3 -I -c 'import json,sys; p=sys.argv[1]; c=json.load(open(p)); c["repos"]={"code": sys.argv[2]}; json.dump(c,open(p,"w"))' "$E/.bees/config.json" "$C"
 git -C "$E" commit -qam repos || bad "repos fixture"
-id=$(cd "$E" && "$SCRIPTS/work" add task '{"title":"CROSS"}' | tail -n 1) && (cd "$E" && "$SCRIPTS/work" overlaps >/dev/null) || bad "cross-repo entry"
+id=$(cd "$E" && "$SCRIPTS/work" add task '{"title":"CROSS","specs":["UI-1"]}' | tail -n 1) && (cd "$E" && "$SCRIPTS/work" overlaps >/dev/null) || bad "cross-repo entry"
 "$SCRIPTS/bees-round" new x --work-repo "$E" --entry "$id" --repo "$C" --repo-name code --branch bx --out "$TMP/out-x" >/dev/null || bad "bees-round new cross-repo"
+entry_acceptance() { # entry_acceptance <kind> <prompt>: looks up the entry and UI-1, and points at no item section, Covers or Tests field
+  local f=$2
+  check "entry-$1-takes-the-entry-and-its-specs" 'grep -q "/scripts/work show $id\$" "$f" && grep -q "/scripts/work show UI-1\$" "$f" && ! grep -qiE "item.s? section|unit-section|Covers|Tests field" "$f"' "$(grep -iE "work show|section|Covers|Tests field" "$f")"
+}
 claimed() { (cd "$E" && "$SCRIPTS/work" show "$id" --json) | python3 -c 'import json,sys; print(json.load(sys.stdin)["entry"].get("claim"))'; }
 SHIM="$TMP/shim"; mkdir -p "$SHIM"
 printf '#!/bin/sh\nfor a; do [ "$a" = switch ] && exit 5; done\nexec %s "$@"\n' "$(command -v git)" > "$SHIM/git"; chmod +x "$SHIM/git"
@@ -151,6 +155,9 @@ out=$(PATH="$SHIM:$PATH" "$SCRIPTS/bees-round" start x "$id" lane-1); code=$?
 check entry-failed-switch-releases-the-claim '[ $code == 5 ] && [ "$(claimed)" == None ]' "exit $code: $out; claim $(claimed)"
 out=$("$SCRIPTS/bees-round" start x "$id" lane-1); code=$?
 check entry-start-claims-and-switches '[ $code == 0 ] && [ -f "$out" ] && [ "$(claimed)" != None ] && [ "$(git -C "$lane" branch --show-current)" == "bx/$id" ]' "exit $code: $out"
+entry_acceptance impl "$out"
+fb=$(cd "$E" && printf 'Fixes: MAJ-01 — x — a.py:1\nReview: r, ids MAJ-01\nFilter: --filter X\n' | BEES_WORK_REPO="$(tool_of "$E")" "$SCRIPTS/bees-brief" --kind fix --entry "$id" --units "$id-fix1" | head -1 | sed 's/ · .*//')
+entry_acceptance fix "$fb"
 CODEX="$HOME/.claude/skills/codex-implementor/scripts/codex-round"; mkdir -p "${CODEX%/*}"
 cat > "$CODEX" <<'STUB'
 #!/bin/sh
@@ -162,11 +169,13 @@ for i in 1 2; do git -C "$lane" commit -q --allow-empty -m "work $i"; done
 out=$(TMPDIR="$TMP" "$SCRIPTS/bees-round" review x "$id" "$(git -C "$lane" rev-parse HEAD)"); code=$?
 (cd "$E" && "$SCRIPTS/work" show "$id" --attachment "review-$id-r1.txt" --out "$TMP/review-back.txt")
 check entry-review-attaches-its-out-file '[ $code == 0 ] && [ "$out" == "$TMP/out-x/review-$id-r1.txt" ] && grep -qx REVIEW-BODY "$TMP/review-back.txt"' "exit $code: $out"
+entry_acceptance review "$TMP/review-back.txt"
 for n in 2 10; do echo "FIX-R$n" > "$TMP/report-$id-fix1-fix-r$n.md"; "$SCRIPTS/bees-round" attach x "$TMP/report-$id-fix1-fix-r$n.md" >/dev/null || bad "attach fix report r$n"; done
 sha=$(git -C "$lane" rev-parse HEAD)
 out=$(TMPDIR="$TMP" "$SCRIPTS/bees-round" recheck x "$id-fix1" "$sha" MAJ-01); code=$?
 (cd "$E" && "$SCRIPTS/work" show "$id" --attachment "review-$id-fix1-r1.txt" --out "$TMP/recheck-back.txt")
 fixed=$(grep -om1 "[^ ']*/report-$id-fix1-fix-r[0-9]*\.md" "$TMP/recheck-back.txt")
+entry_acceptance recheck "$TMP/recheck-back.txt"
 check entry-recheck-takes-the-newest-attached-fix-report '[ $code == 0 ] && [ "$out" == "$TMP/out-x/review-$id-fix1-r1.txt" ] && grep -qx FIX-R10 "$fixed"' "exit $code: $out; fix report ${fixed:-none}"
 out=$(TMPDIR="$TMP" "$SCRIPTS/bees-round" recheck x "$id-fix2" "$sha" MAJ-01 --fix-commits "$sha"); code=$?
 check entry-recheck-without-fix-report-names-fix-commits '[ $code == 0 ] && grep -qx "Fix commits: $sha" "$out"' "exit $code: $out"

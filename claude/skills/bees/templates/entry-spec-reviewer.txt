@@ -1,1 +1,1 @@
-Spec: the entry and the specs it is governed by are the acceptance the diff is reviewed against, verified by what the Description and the specs' Checks name:
+Spec: the entry and the specs it is governed by are the acceptance the diff is reviewed against: the entry's Description, the specs as the rule IDs it cites, and the tests the Description and the specs' Checks name:
