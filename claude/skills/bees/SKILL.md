@@ -12,12 +12,16 @@ brief's work, a **round** one wrapper call; context × turns is the cost the rul
 
 ## Setup (every new bees session)
 
-Read, in order, nothing else: each plan the owner names — if `bees-route plan` prints `tool`,
-`work plan show <stem> --doc` and `work plan show <stem> --state`, its Rules from that state and item
-sections from `--doc`; otherwise the plan and its `<plan>.status.md`, whole (`plan` skill
-"Checklist") — then `tools/workspace.sh list`: the whole state, committed at every landing and every stop, so any
-machine resumes from it. Open a unit's section (`sed -En '/^### <unit> ·/,/^#{1,3} /p'`, over `--doc` on the tool) only when
-a decision of yours turns on it. The plan's Rules override the defaults. Every decision takes the first row that fits;
+Read, in order, nothing else: each plan the owner names — on the tool ("Repos on the work tool"),
+`work plan show <stem> --state`, its Rules from that state; otherwise the plan and its
+`<plan>.status.md`, whole (`plan` skill "Checklist") — then `tools/workspace.sh list`: the whole
+state, committed at every landing and every stop, so any machine resumes from it. Open one section
+only when a decision of yours turns on it, by
+`work plan show <stem> --doc | awk -v id='<ID>' '/^#+ /{ if (d && length($1) <= d) exit; if ($2 == id) d = length($1) } d'`
+(the same `awk` over `<plan>.md` on the legacy route), which matches `<ID>` literally at any depth
+and stops before the next peer or ancestor heading. A tool plan is read only by `work plan show
+<stem>`, `--state`, `--events` or that one section, never whole, and a helper only by its `--help`,
+never `cat` or Read, since a dump stays in your context every turn. The plan's Rules override the defaults. Every decision takes the first row that fits;
 on the legacy decision route the owner is never asked mid-run, since a question stalls the run on
 them (on the tool, owner decisions follow "Repos on the work tool"):
 
@@ -49,7 +53,12 @@ Read [`reference/plan-lifecycle.md`](reference/plan-lifecycle.md) to plan or cho
 5. **Delegate execution, including reading**: more than one diff, a few definitions or two reports
    is a **scout**, whose evidence lands once while files you read stay every turn. Read a report or
    out-file only with `~/.claude/skills/bees/scripts/bees-report <file>...` (adding `--finding
-   <IDs>` or `--lane <path> --since <sha>` in the same call), never Read or `cat`.
+   <IDs>` or `--lane <path> --since <sha>` in the same call), never Read or `cat`. Side work the
+   owner asks for mid-session — a script, a settings edit, a process hunt — goes to a bee or a
+   `handoff` session, never your context; an action only the owner can take keeps its Intake route
+   ([`reference/intake.md`](reference/intake.md) "An action only the owner can take"). The bee or
+   session given a known settings.json edit writes it directly, its brief saying so, without loading
+   `update-config`, overriding that skill's trigger, since the skill's load dwarfs a small edit.
 6. **A unit stops after three reds**: a unit (item, sub-item or fix unit) whose acceptance or a gate
    is red on the same check three times, or a plan past the budget in its status Rules, stops — a
    `Blocked` line and a `stop:` log line with the reason, reported, never rebriefed — since a fourth
@@ -193,11 +202,12 @@ reviewed as usual, against its quoted row and the rules its Covers cites, and th
 builds a Claude bee's brief, `--include`-ing the slot block (nono4u
 `.claude/skills/workspaces/templates/lane-brief.txt`) with a `--set` per placeholder; stdin, a
 quoted heredoc, carries only `Piece:`, `Decision:` and `Conflicts:` lines the plan lacks. From the
-plan repo, if `bees-route plan` prints `tool`, pass `--plan <stem>` for a plan-section brief,
-`--work <stem>` for a work-only brief, and `bees-watch --plan <stem>` for plan-wide monitoring.
-Put/fetch plan-owned artifacts through `work plan work`; use a scratch out-file for the round
-wrapper. Otherwise use the paths shown. `reuse` the lane first; hand over the `Hand-off:` line
-bees-brief prints; its first line, before ` · `, is the brief file. A codex round's `-p` is a
+plan repo, for a plan on the tool, pass `--plan <stem>` for a plan-section brief, `--work <stem>`
+for a work-only brief or `--entry <ID>` for a plan-less entry's brief, and watch plan-wide with
+`~/.claude/skills/bees/scripts/bees-watch --plan <stem>`. Put/fetch plan-owned artifacts through
+`work plan work`; a round's commands run through `bees-round` ("Repos on the work tool"). Otherwise
+use the paths shown. `reuse` the lane first; hand over the `Hand-off:` line `bees-brief` prints;
+its first line, before ` · `, is the brief file. A codex round's `-p` is a
 `--kind review` or `recheck` brief built with `--codex`, which keeps any fix-report pointer but asks
 for the whole review in the final message, since codex-round keeps only that in `-o`. Read
 [`reference/briefs.md`](reference/briefs.md) for any kind but `impl`, a scout, a blocker or an
@@ -217,21 +227,23 @@ reviews <ctx>:<unit>:<sha>…`, so they notify once; an independent lane's revie
 group. A legacy round has no round context, so it groups its existing absolute-path review commands
 in one background shell only when they feed one decision, and runs every other review as its own
 call. Every
-background command writes its output to a file and answers with one line: the artifact's path and
-exit 0, or its failure with the exit status and the retained log's path, exiting with that status,
-so a notification costs one line. Each round's out-file is `review-<unit>-r<N>.txt`, N counting up
-per unit. On the tool route, launch with a scratch out-file and watch the live round with
-`~/.claude/skills/bees/scripts/bees-watch <scratch-out-file>`; put the round output and sidecars with
-`work plan work put <stem> <file>` so `bees-watch --plan <stem>` can inspect them. On the legacy
-route, use `docs/plans/<plan>.work/review-<unit>-r<N>.txt` and watch it by path or with `--dir
-<plan>.work`. Read [`reference/watching.md`](reference/watching.md) on a flag or a
+background command writes its output to a file and prints exactly one line: on success only the
+artifact's path, exiting 0; on failure its actual exit status and the retained log's path (`bees-round:
+<cmd> failed (exit <n>): <last log line>; log <path>`), exiting with that status, so a notification
+costs one line. Each round's out-file is `review-<unit>-r<N>.txt`, N counting up per unit. On the
+tool route it lands in the context's out-dir; watch the live round with
+`~/.claude/skills/bees/scripts/bees-watch <out-file>`, and an entry context attaches it to the
+entry itself, while a plan's `verdict` puts it with `work plan work put` so
+`~/.claude/skills/bees/scripts/bees-watch --plan <stem>` can inspect it. On the legacy route, use
+`docs/plans/<plan>.work/review-<unit>-r<N>.txt` and watch it by path or with
+`~/.claude/skills/bees/scripts/bees-watch --dir <plan>.work`. Read [`reference/watching.md`](reference/watching.md) on a flag or a
 termination; a stuck round goes to the owner in one line. A bee's hand-back with a BEES line is
 final even when the harness says it still waits on its own background work: in the same turn,
 `TaskStop` it and act on the result, since no later notification is due.
 
 ## Status and acceptance
 
-Unless `bees-route plan` prints `tool` (then "Repos on the work tool"), a plan keeps state in `<plan>.status.md`, a copy of [`templates/status.md`](templates/status.md),
+Unless the plan is on the tool (then "Repos on the work tool"), a plan keeps state in `<plan>.status.md`, a copy of [`templates/status.md`](templates/status.md),
 and `<plan>.log.md`, committed, nothing derived. The status file holds only unfinished work: a
 line whose work is done is deleted, never struck or marked ✅, because the checklist, the log and
 `git log --grep` already record it and a growing file is reread every session. `Next` lists only
@@ -253,7 +265,8 @@ item with `--message` naming it and its sub-items.
 repo is its `~/.config`), which reviews `git show <new>` minus `docs/plans/<plan>.*` against the
 item's section over a detached worktree it removes however the review ends, at one path per `--key` so a recheck resumes its session and another plan's same item ID does not collide
 ([`reference/review.md`](reference/review.md) to choose or brief a reviewer); log `[<ID>] review:
-<new> <clean | findings <ids> → Fixes> (<file>)`.
+<new> <clean | findings <ids> → Fixes> (<file>)`. On the tool, the round context's `review` and `verdict`
+replace both ("Repos on the work tool").
 
 Log lines, their kinds (`accept`, `review`, `gate`, `decision`, `default`, `stop`, `escape`,
 `handoff`) and the owner-event markers follow the `plan` skill "Log"; `tools/digest.sh` reads them
@@ -271,8 +284,9 @@ through `work plan state put`, removed only after `work plan fix <stem> <id> --s
 not-started item depending on the faulty one; a Minor runs only in an idle lane, else is routed
 like any gap ("Intake"); a Nit rides with a fix unit. No exact fix: a diagnosis first.
 One review's lines are one fix unit `<item>-fix<n>`: `reuse <lane> --unit <item>-fix<n> --base
-<target tip> --target <target>`, `bees-brief --kind fix` (briefs "Composing a brief"); once it
-hands back, codex `--kind recheck` on `git diff <base>..HEAD` until every id is Fixed
+<target tip> --target <target>`, `~/.claude/skills/bees/scripts/bees-brief --kind fix` (briefs
+"Composing a brief"); once it hands back, codex `--kind recheck` (on the tool,
+`~/.claude/skills/bees/scripts/bees-round recheck <ctx> <item>-fix<n> <sha> <ids>`) on `git diff <base>..HEAD` until every id is Fixed
 ([review.md "Once per unit"](reference/review.md#once-per-unit)); then land it
 (nono4u: `workspaces` "Integrate a lane") with the subject `fix(<scope>): <item> <ids> — <summary>`
 and no mark; a rebase conflict returns to the implementor, and its resolution diff is rechecked
@@ -301,8 +315,9 @@ No row is ever added to a plan already past `ready` ([plan-lifecycle "Planning a
 ## Repos on the work tool
 
 A repo is on the tool unless `~/.claude/skills/bees/scripts/work` answers `not on the tool`; a
-concern (backlog, specs, plans) is on it when `scripts/bees-route` prints `tool` for its command,
-read from the pinned stage's `work commands`. For a concern on the tool these rules replace the
+concern (backlog, specs, plans) is on it when `~/.claude/skills/bees/scripts/bees-route <concern>`
+prints `tool`, read from the pinned stage's `work commands`. Every `work …` in this skill runs as
+`~/.claude/skills/bees/scripts/work …`, from the work repo's checkout. For a concern on the tool these rules replace the
 text this skill scopes to unmigrated repos — backlog writes, status and log edits, `Q<n>` owner
 questions, deferral and landing — since a rule the tool enforces and a skill restates drifts:
 
@@ -338,9 +353,24 @@ questions, deferral and landing — since a rule the tool enforces and a skill r
   accepted with `--skill-commit <sha>`, since the tool checks that commit makes the edit.
 - **Planning and landing on the tool**: update the plan with `work plan doc put <stem> --from
   <file>` and move it with `work plan stage <stem> <stage>`; record the group in item Covers, not
-  `Rows:`. Start with `work item start <stem> <item> --lane <lane>`; record a clean tip review with
-  `work plan review <stem> <item> --sha <tip> --base <reviewed-base> --verdict clean --file
-  <review-artifact-name>`, then `work land <stem> <item> --from <tip>` and review the landing. Status-file stage moves, `Rows:` reservations and
+  `Rows:`. A plan's or entry's round runs through one context, made once by `new` and named by
+  every later call, so no call repeats the repo, plan or entry, branch or out-dir; a successor
+  reuses it. Its commands, in order (others: `--help`):
+
+  ```sh
+  ~/.claude/skills/bees/scripts/bees-round new <ctx> --work-repo <dir> (--plan <stem> | --entry <ID>) --branch <prefix> --out <dir>
+  ~/.claude/skills/bees/scripts/bees-round start <ctx> <item> <lane>
+  ~/.claude/skills/bees/scripts/bees-round review <ctx> <item> <sha>
+  ~/.claude/skills/bees/scripts/bees-round verdict <ctx> <item> <tip> clean
+  ~/.claude/skills/bees/scripts/bees-round land <ctx> <tip> <item>
+  ```
+
+  Give `new` `--effort <e>` only when "Routing" names a review effort other than codex-round's
+  default (`high` for 5 or more points), since the context holds one effort so a recheck's resume
+  runs on it. Add `--default <commit>:<proposal>` to `verdict` when a reviewed commit relies on an
+  open proposal's default, and `--check-filter <filter>` to `land` when the landing closes an
+  entry a spec's Check names. `verdict` and `land` replace a typed `work plan review` or `work
+  land`; then review the landing. Status-file stage moves, `Rows:` reservations and
   land-before-review are the legacy route.
 - **Round** steps 2–3 select by `work overlaps`, each pair settled (`work settle`), then whole
   `work next --groups` groups in order, one plan per group, replacing the 15–20-row selection.

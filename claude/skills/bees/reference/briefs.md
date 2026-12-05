@@ -11,7 +11,7 @@ finding's first line, the `.usage` context, BEES and verdict; `--finding MAJ-02,
 whole blocks (an id the file lacks prints `MISSING:`). A Claude bee's report path is absolute,
 since a lane bee runs in another worktree:
 `<repo>/docs/plans/<plan>.work/report-<unit>-<kind>-r<N>.md`; the `report-` prefix keeps it out of
-`bees-watch --dir`.
+`~/.claude/skills/bees/scripts/bees-watch --dir`.
 
 ## Composing a brief
 

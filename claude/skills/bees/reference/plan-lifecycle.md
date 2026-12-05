@@ -15,8 +15,8 @@ handoff needs only the preflight.
 
 A task plan (`plan` skill "Other plan formats") skips this section. SKILL.md "Lifecycle" steps 1–4, from `brief draft` to `ready`; the stage moves at
 each step. On the legacy route, change the status file's `Stage:` and commit by path only when
-stopping for the owner or reaching `ready` (SKILL.md "Status and acceptance"). On the tool route,
-where `bees-route plan` prints `tool`, update the plan with `work plan doc put <stem> --from <file>`
+stopping for the owner or reaching `ready` (SKILL.md "Status and acceptance"). On the tool route
+(SKILL.md "Repos on the work tool"), update the plan with `work plan doc put <stem> --from <file>`
 and move it with `work plan stage <stem> '<stage>'`; the tool records each transition (SKILL.md
 "Repos on the work tool"). Each review stage is at most two codex rounds, one discovery and one recheck of the
 fixes, never a round 3. While an owner answer holds the plan, `Stage: waiting on owner`, its
@@ -98,12 +98,13 @@ logged `review: skipped, codex unavailable` until then.
 ## Plan close
 
 Once, when SKILL.md "Lifecycle" step 7 lets the plan close, by the orchestrator holding the plan,
-after any gate runner has handed back and exited. Where `bees-route plan` prints `tool`, use the
-plan skill's `work plan close` route. Read the report inputs with `work plan show <stem> --doc`,
-`--state` and `--events`; record each routed audit finding with `work plan alignment <stem>
+after any gate runner has handed back and exited. Where the plan is on the tool, use the
+plan skill's `work plan close` route. Read the report inputs with `work plan show <stem> --state`
+and `--events`, and any section the report quotes by SKILL.md "Setup"'s one-section read, never
+the whole plan; record each routed audit finding with `work plan alignment <stem>
 --finding <finding> --disposition <entry-or-proposal-id>` and send the report before closing. The
 audit runs as in step 0 with a scratch out-file stored by `work plan work put <stem> <file>`, and
-`bees-brief --work <stem>`; the status-file, `[AUDIT]` log line and close-commit steps below are the
+`~/.claude/skills/bees/scripts/bees-brief --work <stem>`; the status-file, `[AUDIT]` log line and close-commit steps below are the
 legacy route:
 
 0. Run the alignment audit: drift shows across landings, not in one review. Codex reads, over a
@@ -113,8 +114,8 @@ legacy route:
    `Deviation:`/`default:` lines, by the verbatim prompt
    `~/.claude/skills/codex-review/templates/alignment-audit-prompt.txt`: `codex-round review -e
    high -u AUDIT -o <plan>.work/review-AUDIT-r1.txt`, one discovery round, no recheck. When codex
-   is unavailable it is never skipped: a `bee-opus-high` runs it from `bees-brief --work
-   <plan>.work --kind review --units AUDIT`, stdin pointing at that prompt and naming the target
+   is unavailable it is never skipped: a `bee-opus-high` runs it from
+   `~/.claude/skills/bees/scripts/bees-brief --work <plan>.work --kind review --units AUDIT`, stdin pointing at that prompt and naming the target
    SHA, rules, commits and log. Route each `AL-<n>` finding, never fix it: one a rule backs → a
    backlog row naming its Rules (SKILL.md "Intake"); one no rule covers → a row with Rules `none`, or a question only when the owner must decide (SKILL.md "Intake"). Log
    `[AUDIT] review: <n> findings → rows <ids>, Q<ids> (<file>)`.
@@ -125,7 +126,7 @@ legacy route:
 3. Stop the OpenCode server with `opencode-preflight --stop`, which stops only an idle one;
    otherwise record why it remains running.
 4. Send the report.
-5. If `bees-route plan` prints `tool`, `work plan close <stem> --target <sha>` makes the close commit ("plan" skill
+5. If the plan is on the tool, `work plan close <stem> --target <sha>` makes the close commit ("plan" skill
    "Review, landing and the gate"). Elsewhere, make the one close commit by path: the status file's `Stage: closed` and the report under its
    `## Report`, the report in the body too. Subject: `docs(plans): close <plan> — <one clause>`.
 

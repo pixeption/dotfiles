@@ -35,7 +35,7 @@ successor could only wait and the relay pays every report twice.
       more deletions than those edits mean a truncated write — restore the plan before spawning.
 - [ ] On the work tool: the successor resumes from tool state, so write a handoff file outside
       the repo (`mktemp -t bees-handoff`) holding only what the tool lacks — each in-flight unit
-      with its lane and out-file or report path, this relay's name, the owner rules the tool does
+      with its lane, round context and out-file or report path, this relay's name, the owner rules the tool does
       not record — and pass it by path.
 - [ ] Log `handoff: <tab name>` and commit nothing: the successor works in this checkout, so the
       plan-file edits ride its next commit (bees "Status and acceptance").
@@ -77,5 +77,6 @@ to the successor's name:
 ## After a compaction
 
 Compaction stays enabled only as the fallback for a single unit that overruns the window before a
-safe point. The first action after one is to read the plan's checklist and its status file (bees
-"Setup") and run `bees-watch`, not to trust the summary.
+safe point. The first action after one is to reread each plan as bees "Setup" reads it (on the
+tool `work plan show <stem> --state`, never the whole plan) and run
+`~/.claude/skills/bees/scripts/bees-watch` on each in-flight out-file, not to trust the summary.
