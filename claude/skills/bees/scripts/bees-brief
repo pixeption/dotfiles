@@ -34,8 +34,9 @@ needs Fixes: and Filter: lines and Review: (the review report and finding ids; t
 filter) or Gate: (the gate evidence, tested SHA and failing checks; the repair's verification
 filter). A gate repair of unknown cause is a codex diagnosis first
 (--kind advise); its recheck names the same gate evidence. A recheck names its fix unit's newest
-report-<units>[-fix<n>]-fix-r<N>.md (fetched to a scratch file on the tool), so evidence the fix recorded
-outside its diff is checked; a fix the orchestrator made itself has no report, so its recheck's
+report-<units>[-fix<n>]-fix-r<N>.md, read beside its brief in the scratch dir, which is shared per
+repo and plan or entry, or else fetched from the tool, so evidence the fix recorded outside its diff
+is checked; a fix the orchestrator made itself has no report, so its recheck's
 stdin names the commits on a Fix commits: line instead, and a recheck with neither fails.
 --codex, for --kind review or recheck, briefs a codex round's -p: codex-round keeps only the final
 message, so templates/return-reviewer-codex.txt asks for the whole review there and no report file.
@@ -50,7 +51,7 @@ Exit 1 on a missing template, an existing brief or report (rounds are never over
 concurrent reviews never share a report), an unfilled placeholder in an include, a --set that
 fills nothing, --plan for fix or recheck, or a fix brief missing a label.
 """
-import argparse, json, pathlib, re, shlex, subprocess, sys, tempfile
+import argparse, hashlib, json, pathlib, re, shlex, subprocess, sys, tempfile
 
 TEMPLATES = pathlib.Path(__file__).resolve().parent.parent / "templates"
 RUN_CONTRACT = TEMPLATES.parent.parent / "codex-implementor" / "templates" / "run-contract.md"
@@ -185,13 +186,24 @@ def newest_fix_report():
     if not rounds:
         return None
     name = rounds[max(rounds)]
-    if a.entry:
-        work("show", a.entry, "--attachment", name, "--out", str(scratch_dir / name))
-    elif stem:
-        work("plan", "work", "get", stem, name, "--out", str(scratch_dir / name))
-    else:
+    if not (stem or a.entry):
         return work_dir / name
-    return scratch_dir / name
+    local = scratch_dir / name
+    if local.exists():
+        return local
+    if a.entry:
+        work("show", a.entry, "--attachment", name, "--out", str(local))
+    else:
+        work("plan", "work", "get", stem, name, "--out", str(local))
+    return local
+
+
+def shared_scratch(key):
+    """One scratch dir per repo and plan or entry, so a recheck finds the report its fix wrote beside its brief."""
+    repo = hashlib.sha1(str(pathlib.Path.cwd().resolve()).encode()).hexdigest()[:12]
+    path = pathlib.Path(tempfile.gettempdir()) / f"bees-brief-{repo}-{key}"
+    path.mkdir(mode=0o700, exist_ok=True)
+    return path
 
 
 def fill(text, values, used):
@@ -250,8 +262,9 @@ name = f"{'_'.join(units)}-{a.kind}-r{a.round}"
 brief, report = pathlib.Path(f"brief-{name}.txt"), pathlib.Path(f"report-{name}.md")
 if stem or a.entry:
     entry = json.loads(work("show", a.entry, "--json"))["entry"] if a.entry else None
-    stored = set(entry.get("attachments", [])) if a.entry else set(work("plan", "work", "list", stem).splitlines())
-    scratch_dir = pathlib.Path(tempfile.mkdtemp(prefix="bees-brief-"))
+    published = set(entry.get("attachments", [])) if a.entry else set(work("plan", "work", "list", stem).splitlines())
+    scratch_dir = shared_scratch(a.entry or stem)
+    stored = published | {p.name for p in scratch_dir.iterdir()}
     report_file = scratch_dir / report.name
 else:
     work_dir = (a.work or a.plan.with_suffix(".work")).resolve()
