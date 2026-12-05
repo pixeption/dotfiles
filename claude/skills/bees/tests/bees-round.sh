@@ -78,6 +78,9 @@ refused_start() { # refused_start <label> <log> <start args…>: start exits 2 w
 }
 git init -q -b main "$A/.claude/worktrees/foreign" && git -C "$A/.claude/worktrees/foreign" commit -q --allow-empty -m foreign
 refused_start foreign-lane "$TMP/out-a/start-U-04-r1.log" U-04 foreign
+grep -v '^ENTRY=' "$BEES_ROUND_HOME/a" > "$BEES_ROUND_HOME/a-old"
+out=$("$ROUND" start a-old U-04 foreign); code=$?
+check context-without-entry-key-loads '[ $code == 2 ] && [ "$out" == "$(failure start 2 "$TMP/out-a/start-U-04-r1.log")" ]' "exit $code: $out"
 refused_start trailing-round "$BEES_ROUND_HOME/failed/a-start.log" --round
 refused_start round-zero "$BEES_ROUND_HOME/failed/a-start.log" --round 0 U-04 lane-2
 shim status 1; refused_start failed-status "$TMP/out-a/start-U-04-r1.log" U-04 lane-2
@@ -90,9 +93,10 @@ CODEX="$HOME/.claude/skills/codex-implementor/scripts/codex-round"; mkdir -p "${
 cat > "$CODEX" <<'STUB'
 #!/bin/sh
 # codex-round stub: writes the out-file, its .log/.usage/.session and its argv (none under
-# $STUB_SILENT), then exits $STUB_EXIT
+# $STUB_SILENT), runs $STUB_RUN, then exits $STUB_EXIT
 o=$(printf '%s\n' "$@" | awk 'p { print; exit } $0 == "-o" { p = 1 }')
 [ -z "${STUB_SILENT:-}" ] || exit "${STUB_EXIT:-0}"
+[ -z "${STUB_RUN:-}" ] || sh -c "$STUB_RUN"
 printf '%s\n' "$@" > "$o.argv"
 for f in "$o" "$o.log" "$o.usage" "$o.session"; do echo stub > "$f"; done
 echo "codex-round stub exit ${STUB_EXIT:-0}"; exit "${STUB_EXIT:-0}"
@@ -136,21 +140,36 @@ check review-without-out-dir-prints-one-line '[ $code == 0 ] && [ "$(wc -l <<<"$
 
 # Entry mode: a copy of the scripts whose work is a shim logging each call's argv before the real tool.
 SK="$TMP/skills/bees"; mkdir -p "$SK"; cp -R "$here/../scripts" "$here/../templates" "$SK/"; ln -s "$here/../../codex-implementor" "$TMP/skills/"
-printf '#!/bin/sh\necho "$*" >> %s\nexec %s "$@"\n' "$TMP/work.argv" "$here/../scripts/work" > "$SK/scripts/work"
+printf '#!/bin/sh\necho "$*" >> %s\n[ "$1:${FAIL_ATTACH:-}" != attach:1 ] || exit 7\nexec %s "$@"\n' "$TMP/work.argv" "$here/../scripts/work" > "$SK/scripts/work"
 id=$(work "$A" add task '{"title":"lone"}' | tail -n 1); work "$A" overlaps >/dev/null
 lane="$A/.claude/worktrees/lane-4"; git -C "$A" worktree add -q --detach "$lane"
 "$SK/scripts/bees-round" new e --work-repo "$A" --entry "$id" --branch be --out "$TMP/out-e" >/dev/null || bad "new --entry"
+for resume in "" --resume; do
+  out=$("$SK/scripts/bees-round" start e $resume OTHER lane-4); code=$?
+  check "entry-start${resume}-refuses-another-item" '[ $code == 2 ] && [[ $out == *"start: OTHER is not the context'"'"'s entry $id"* ]] && ! grep -q "^start " "$TMP/work.argv"' "exit $code: $out"
+done
 out=$("$SK/scripts/bees-round" start e "$id" lane-4); code=$?
 git -C "$lane" commit -q --allow-empty -m work
-sha=$(git -C "$lane" rev-parse HEAD)
-out=$out$'\n'$("$SK/scripts/bees-round" review e "$id" "$sha"); code=$code$?
+sha=$(git -C "$lane" rev-parse HEAD); git -C "$A" branch moving "$sha"
+out=$out$'\n'$(STUB_RUN="git -C '$A' branch -f moving $sha^" "$SK/scripts/bees-round" review e "$id" moving); code=$code$?
+check review-records-the-tip-it-resolved-first 'grep -qx "tip=$sha" "$TMP/out-e/review-$id-r1.txt.result"' "$(cat "$TMP/out-e/review-$id-r1.txt.result")"
 out=$out$'\n'$("$SK/scripts/bees-round" recheck e "$id-fix1" "$sha" MAJ-01 --fix-commits "$sha"); code=$code$?
 check entry-start-review-and-recheck-pass '[ $code == 000 ]' "exit $code: $out"
+FAIL_ATTACH=1 "$SK/scripts/bees-round" review e "$id" "$sha" >/dev/null; code=$?
+check review-whose-attach-fails-records-nothing '[ $code == 7 ] && [ -f "$TMP/out-e/review-$id-r2.txt" ] && [ ! -e "$TMP/out-e/review-$id-r2.txt.result" ]' "exit $code: $(ls "$TMP/out-e")"
 stale=$(git -C "$lane" rev-parse HEAD^); log="$TMP/out-e/verdict-$id.log"
 out=$("$SK/scripts/bees-round" verdict e "$id" "$stale" clean); code=$?
 check verdict-refuses-a-sha-other-than-the-newest-tip '[ $code == 2 ] && [ "$out" == "bees-round: verdict failed (exit 2): verdict: $stale is not the tip $sha of the newest review $TMP/out-e/review-$id-r1.txt.result; log $log" ] && ! grep -q "^review " "$TMP/work.argv"' "exit $code: $out"
 out=$("$SK/scripts/bees-round" verdict e "$id" "$sha" clean --default "$sha:P-1" --default "$sha:P-2"); code=$?
-check verdict-passes-the-recorded-values '[ $code == 0 ] && grep -qx "review $id --verdict clean --sha $sha --base $(git -C "$A" merge-base main "$sha") --file review-$id-r1.txt --default $sha:P-1 --default $sha:P-2" "$TMP/work.argv"' "exit $code: $out; $(grep "^review " "$TMP/work.argv")"
+check verdict-passes-the-recorded-values '[ $code == 0 ] && [ "$out" == "$TMP/out-e/review-$id-r1.txt.result" ] && grep -qx "review $id --verdict clean --sha $sha --base $(git -C "$A" merge-base main "$sha") --file review-$id-r1.txt --default $sha:P-1 --default $sha:P-2" "$TMP/work.argv"' "exit $code: $out; $(grep "^review " "$TMP/work.argv")"
+result="$TMP/out-e/review-$id-r9.txt.result" reviews=$(grep -c "^review " "$TMP/work.argv")
+good=$(cat "$TMP/out-e/review-$id-r1.txt.result")
+for bad in "repo=\$(touch $TMP/pwned)" "tip=$sha" "MISSING-BASE"; do
+  case $bad in MISSING-BASE) grep -v '^base=' <<<"$good" ;; *) echo "$good"; echo "$bad" ;; esac > "$result"
+  out=$("$SK/scripts/bees-round" verdict e "$id" "$sha" clean); code=$?
+  check "verdict-refuses-a-malformed-result-${bad%%=*}" '[ $code == 2 ] && [[ $out == *"no readable review-$id-r<N>.txt.result"* ]] && [ ! -e "$TMP/pwned" ] && [ "$(grep -c "^review " "$TMP/work.argv")" == $reviews ]' "exit $code: $out"
+done
+rm "$result"
 out=$("$SK/scripts/bees-round" land e "$sha" --check-filter F)
 check entry-round-calls-no-plan-and-land-takes-the-filter 'grep -qx "start $id --lane lane-4" "$TMP/work.argv" && grep -qx "land $id --from $sha --check-filter F" "$TMP/work.argv" && ! grep -q "^plan " "$TMP/work.argv"' "$out; $(cat "$TMP/work.argv")"
 

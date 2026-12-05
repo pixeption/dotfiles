@@ -94,12 +94,6 @@ ACCEPTANCE = {
 }
 SPEC_MARKERS = {"unsorted", "feedback", "none"}
 ENTRY_KINDS = ("impl", "fix", "review", "recheck")
-ENTRY_SPEC = {
-    "implementor": "Spec: the entry and the specs it is governed by are the acceptance; follow its "
-                   "Description, and run what the Description and the specs' Checks name:",
-    "reviewer": "Spec: the entry and the specs it is governed by are the acceptance the diff is "
-                "reviewed against, verified by what the Description and the specs' Checks name:",
-}
 CREATE = "Expand: create the items of {plan} from its Requirements section and the code, read-only:"
 
 
@@ -123,7 +117,10 @@ def spec_lines(plan, units, role, kind, has_requirements):
 
 
 def entry_lines(entry, specs, role):
-    return [ENTRY_SPEC[role]] + [f"  {shlex.join([str(WORK), 'show', i])}" for i in [entry, *specs]]
+    """The entry-spec template, then a lookup of the entry and each spec run from the work repo."""
+    cd = f"cd {shlex.quote(str(pathlib.Path.cwd()))} &&"
+    return [read(TEMPLATES / f"entry-spec-{role}.txt").strip()] + \
+           [f"  {cd} {shlex.join([str(WORK), 'show', i])}" for i in [entry, *specs]]
 
 
 def section_lines(unit):

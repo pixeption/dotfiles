@@ -49,12 +49,14 @@
 # `work item start` and `work stop <ID>` after a failed switch, and review and recheck brief with
 # --entry and attach their out-file to the entry under its basename; recheck's brief takes the fix
 # report from the entry's attachments, so the orchestrator attaches it before the recheck.
-# bees-round runs every `work` call from the work repo; none of them takes --repo.
+# bees-round runs every `work` call from the work repo; verdict and land add --repo <repo name>
+# when the context sets one.
 # attach, for an entry context, stores <file> on the entry with `work attach <ID> <file> --name
 # <basename>` and prints that name; the orchestrator attaches a worker's report before its review
 # and a handoff before spawning the successor, since a worker never writes work state.
-# A successful review or recheck writes <out-file>.result beside its out-file: the repo, repo name,
-# base, tip and artifact name the review saw.
+# review and recheck resolve <sha> once, before briefing, so the review, its brief and its record
+# name one commit. A successful one attaches its out-file in an entry context, then writes
+# <out-file>.result beside it: the repo, repo name, base, tip and artifact name the review saw.
 # verdict reads the unit's newest review-<unit>-r<N>.txt.result and, before any `work` call,
 # refuses unless its tip is <sha> resolved in the repo and its repo is the context's. It passes only
 # the recorded values: `work review <ID>` in an entry context, else `work plan work put` of the
@@ -62,10 +64,11 @@
 # --repo <repo name> for another repo, and each --default. The recorded --base makes the reviewed
 # range the whole branch, not the tip's first parent. Pass --default when a reviewed commit relies
 # on an open proposal's default: `work land` refuses one that "declares no commit that does", so
-# rerun verdict with it.
+# rerun verdict with it. verdict prints the .result it passed.
 # land runs `work land <ID>` in an entry context, else `work land <stem> <item>`, with --from <sha>,
 # --repo <repo name> for another repo and --check-filter; pass --check-filter when the landing
-# closes an entry an open spec's Check names, so the spec's Check moves to the fix's filter.
+# closes an entry an open spec's Check names, so the spec's Check moves to the fix's filter. land
+# prints its log's path, the log holding the tool's landing commit.
 #
 # Output: a command logs to <out>/<cmd>-<unit>-r<N>.log, or to <rounds home>/failed/<ctx>-<cmd>.log
 # before the context's out-dir is known. Success prints only the artifact path (for new, the
@@ -109,7 +112,7 @@ need() { # need <command|path>…: refuses naming the first missing dependency a
 
 load() { # load <ctx>: sets the context's <key>=<value> lines, executing nothing; else sets why and fails
   local f="$home/$1" re="^(${keys// /|})=(.*)$" k v n=0
-  for k in $keys; do unset "$k"; done
+  for k in $keys; do printf -v "$k" ''; done
   [ -f "$f" ] && [ -r "$f" ] || { why="no round context $f; create it with bees-round new"; return 1; }
   why=""
   while IFS= read -r v || [ -n "$v" ]; do
@@ -209,6 +212,7 @@ cmd_start() {
   local item=$1 lane=$2 note=${3:-} wt="$LANES/$2" branch="$BRANCH/$1" status path dirty
   local claim=(item start "$PLAN" "$item") release=(stop "$PLAN" "$item")
   [ -z "$ENTRY" ] || { claim=(start "$ENTRY"); release=(stop "$ENTRY"); }
+  [ -z "$ENTRY" ] || [ "$item" = "$ENTRY" ] || refuse 2 "start: $item is not the context's entry $ENTRY"
   need git python3 sed awk "$here/work" "$here/bees-brief" "$templates/round-impl.txt"
   [ "$(git -C "$wt" rev-parse --show-toplevel 2>/dev/null)" -ef "$wt" ] && [ "$(common_dir "$wt")" = "$(common_dir "$REPO")" ] ||
     refuse 2 "start: $wt is not a worktree of $REPO"
@@ -233,43 +237,58 @@ cmd_start() {
   echo "$path"
 }
 
-record() { # record <out-file> <base> <sha>: writes <out-file>.result, the values verdict passes to work
-  local tip; tip=$(git -C "$REPO" rev-parse "$3^{commit}") || return
-  printf '%s=%q\n' repo "$REPO" repo-name "$REPO_NAME" base "$2" tip "$tip" artifact "${1##*/}" > "$1.result"
+resolve() { git -C "$REPO" rev-parse -q --verify "$1^{commit}" || { echo "no commit $1 in $REPO" >&2; return 2; }; }
+publish() { # publish <out-file> <base> <tip>: attaches the out-file in an entry context, then writes <out-file>.result
+  local tmp="$1.result.tmp"
+  [ -z "$ENTRY" ] || work_in attach "$ENTRY" "$1" --name "${1##*/}" || return
+  printf '%s=%q\n' repo "$REPO" repo-name "$REPO_NAME" base "$2" tip "$3" artifact "${1##*/}" > "$tmp" && mv "$tmp" "$1.result" || return
+  echo "$1"
 }
-read_result() { # read_result <file>: sets r_repo, r_repo_name, r_base, r_tip and r_artifact from record's lines
-  local line
-  r_repo="" r_repo_name="" r_base="" r_tip="" r_artifact=""
-  while IFS= read -r line; do
-    [[ $line =~ ^(repo|repo-name|base|tip|artifact)=(.*)$ ]] || return 1
-    eval "r_${BASH_REMATCH[1]/-/_}=${BASH_REMATCH[2]}"
+unquote() { # unquote <var> <word>: sets <var> to the literal value of a printf %q word, refusing any other quoting
+  local s=$2 out=""
+  [ "$s" != "''" ] || s=""
+  while [ -n "$s" ]; do
+    case $s in
+      \\?*) out+=${s:1:1}; s=${s:2} ;;
+      [\\\'\"\$\`\ ]*) return 1 ;;
+      *) out+=${s:0:1}; s=${s:1} ;;
+    esac
+  done
+  printf -v "$1" '%s' "$out"
+}
+read_result() { # read_result <file>: sets r_repo, r_repo_name, r_base, r_tip and r_artifact, each from exactly one line
+  local line k seen=" " fields="repo repo-name base tip artifact"
+  while IFS= read -r line || [ -n "$line" ]; do
+    [[ $line =~ ^(${fields// /|})=(.+)$ ]] && [[ $seen != *" ${BASH_REMATCH[1]} "* ]] || return 1
+    k=${BASH_REMATCH[1]}; seen+="$k "
+    unquote "r_${k/-/_}" "${BASH_REMATCH[2]}" || return 1
   done < "$1"
+  for k in $fields; do [[ $seen == *" $k "* ]] || return 1; done
   [ -n "$r_tip" ]
 }
-attach_out() { [ -z "$ENTRY" ] || { work_in attach "$ENTRY" "$1" --name "${1##*/}" && echo "$1"; }; }
 
 cmd_review() {
-  local unit=$1 sha=$2 note=${3:-} base path out="$OUT/review-$1-r$round.txt"
+  local unit=$1 note=${3:-} sha base path out="$OUT/review-$1-r$round.txt"
   need_review round-review.txt
-  base=$(git -C "$REPO" merge-base "$BASE" "$sha") || return
+  sha=$(resolve "$2") && base=$(git -C "$REPO" merge-base "$BASE" "$sha") || return
   path=$(fill "$templates/round-review.txt" unit "$unit" base "$base" sha "$sha" branch "$BRANCH/$unit" note "$note" |
     run_brief "${scope[@]}" --units "$unit" --kind review --codex --round "$round") || return
   codex_review "$unit" "$sha" "$path" ${fresh[@]+"${fresh[@]}"} || return
-  record "$out" "$base" "$sha" && attach_out "$out"
+  publish "$out" "$base" "$sha"
 }
 
 cmd_recheck() {
-  local fix=$1 sha=$2 ids=$3 commits=${5:-} unit=${1%-fix*} base m path out="$OUT/review-$1-r$round.txt" where=(--work "$PLAN")
+  local fix=$1 ids=$3 commits=${5:-} unit=${1%-fix*} sha base m path out="$OUT/review-$1-r$round.txt" where=(--work "$PLAN")
   [ -z "$ENTRY" ] || where=(--entry "$ENTRY")
   need_review round-recheck.txt
   m=$(last_round "$unit")
   [ "$m" -gt 0 ] || refuse 2 "recheck: no review-$unit-r<N>.txt in $OUT to recheck"
-  base=$(git -C "$REPO" merge-base "$BASE" "$sha") || return
+  sha=$(resolve "$2") && base=$(git -C "$REPO" merge-base "$BASE" "$sha") || return
   path=$({ fill "$templates/round-recheck.txt" unit "$fix" ids "$ids" base "$base" sha "$sha" branch "$BRANCH/$unit" review "$OUT/review-$unit-r$m.txt"
     [ -z "$commits" ] || echo "Fix commits: $commits"; } |
     run_brief "${where[@]}" --units "$fix" --kind recheck --codex --round "$round") || return
   codex_review "$fix" "$sha" "$path" --no-subagents ${fresh[@]+"${fresh[@]}"} || return
-  record "$out" "$base" "$sha" && attach_out "$out"
+  publish "$out" "$base" "$sha"
 }
 
 cmd_attach() {
@@ -293,10 +312,11 @@ cmd_verdict() {
   [ "$r_repo" = "$REPO" ] || refuse 2 "verdict: $result reviewed $r_repo, not the context's repo $REPO"
   opts=(--verdict "$verdict" --sha "$r_tip" --base "$r_base" --file "$r_artifact" ${r_repo_name:+--repo "$r_repo_name"} "$@")
   if [ -n "$ENTRY" ]; then
-    work_in review "$ENTRY" "${opts[@]}"
+    work_in review "$ENTRY" "${opts[@]}" || return
   else
-    work_in plan work put "$PLAN" "${result%.result}" && work_in plan review "$PLAN" "$unit" "${opts[@]}"
+    work_in plan work put "$PLAN" "${result%.result}" && work_in plan review "$PLAN" "$unit" "${opts[@]}" || return
   fi
+  echo "$result"
 }
 
 cmd_land() { # cmd_land <sha> [<item>] [--check-filter <filter>]: the item only in a plan context
@@ -304,8 +324,10 @@ cmd_land() { # cmd_land <sha> [<item>] [--check-filter <filter>]: the item only 
   shift
   [ -n "$ENTRY" ] || { target=("$PLAN" "$1"); shift; }
   need "$here/work"
-  work_in land "${target[@]}" --from "$sha" ${REPO_NAME:+--repo "$REPO_NAME"} "$@"
+  work_in land "${target[@]}" --from "$sha" ${REPO_NAME:+--repo "$REPO_NAME"} "$@" || return
+  land_log "${target[1]:-}"
 }
+land_log() { echo "$OUT/land-${ENTRY:-$1}.log"; } # land_log <item>: the retained log of a landing
 
 enter() { # enter <cmd> <ctx> <args ok: 1|0> <usage> [plan|entry|any]: loads the context in that mode, else fails with a log under failed/
   local failed="$home/failed/$2-$1.log" why
@@ -362,6 +384,6 @@ case ${1:-} in
     items=0; [ -z "$PLAN" ] || items=1
     [ "$n" -eq $((items + 1)) ] ||
       logged land "$home/failed/$ctx-land.log" refuse 2 "land: a plan context needs <sha> <item>, an entry context <sha> alone"
-    logged land "$OUT/land-${ENTRY:-$2}.log" cmd_land "$@" ;;
+    logged land "$(land_log "${2:-}")" cmd_land "$@" ;;
   *) usage >&2; exit 2 ;;
 esac

@@ -117,7 +117,7 @@ id=$(cd "$E" && "$SCRIPTS/work" add task '{"title":"ENTRY-TITLE","specs":["UI-1"
 head=$(git -C "$E" rev-parse HEAD)
 out=$(brief "$E" --entry "$id" --units "$id" --kind impl); code=$?
 eb=$(head -1 <<<"$out" | sed 's/ · .*//')
-pointed() { (cd "$E" && eval "$(grep -m1 "/scripts/work show $1\$" "$eb")"); }
+pointed() { (cd "$TMP" && eval "$(grep -m1 "/scripts/work show $1\$" "$eb")"); }
 check entry-brief-points-at-entry-and-spec '[ $code == 0 ] && pointed "$id" | grep -q ENTRY-TITLE && pointed UI-1 | grep -q SPEC-STATEMENT' "exit $code: $out"
 check entry-brief-holds-no-work-mutation '[ "$(grep -c /scripts/work "$eb")" == 2 ] && [ "$(git -C "$E" rev-parse HEAD)" == "$head" ]' "$(grep /scripts/work "$eb")"
 report=$(grep -om1 "[^ ']*/report-$id-impl-r1\.md" "$eb" | head -1); echo REPORT-BODY > "$report"; export BEES_ROUND_HOME="$TMP/rounds"
@@ -161,10 +161,11 @@ check entry-recheck-takes-the-newest-attached-fix-report '[ $code == 0 ] && [ "$
 out=$(TMPDIR="$TMP" "$SCRIPTS/bees-round" recheck x "$id-fix2" "$sha" MAJ-01 --fix-commits "$sha"); code=$?
 check entry-recheck-without-fix-report-names-fix-commits '[ $code == 0 ] && grep -qx "Fix commits: $sha" "$out"' "exit $code: $out"
 init=$(git -C "$C" rev-parse main)
+want="$TMP/out-x/review-$id-r1.txt.result"$'\n'"$TMP/out-x/land-$id.log"
 out=$("$SCRIPTS/bees-round" verdict x "$id" "$sha" clean && "$SCRIPTS/bees-round" land x "$sha"); code=$?
 status=$( (cd "$E" && "$SCRIPTS/work" show "$id" --json) | python3 -c 'import json,sys; print(json.load(sys.stdin)["history"][-1]["how"])')
 plans=$(cd "$E" && "$SCRIPTS/work" list plans --json)
-check entry-verdict-and-land-fast-forward-the-code-repo '[ $code == 0 ] && [ "$(git -C "$C" rev-parse main)" == "$sha" ] && [ "$(git -C "$C" rev-list --count "$init..main")" == 2 ] && [ "$status" == closed ] && [ "$plans" == "[]" ]' "exit $code: $out; status $status; plans $plans"
+check entry-verdict-and-land-fast-forward-the-code-repo '[ $code == 0 ] && [ "$out" == "$want" ] && [ "$(git -C "$C" rev-parse main)" == "$sha" ] && [ "$(git -C "$C" rev-list --count "$init..main")" == 2 ] && [ "$status" == closed ] && [ "$plans" == "[]" ]' "exit $code: $out; status $status; plans $plans"
 
 STUB="$TMP/stub"; mkdir -p "$STUB/.local/bin"
 printf '#!/bin/sh\necho "$BEES_ACTIVE_SKILL"\n' > "$STUB/.local/bin/bees-work"; chmod +x "$STUB/.local/bin/bees-work"
