@@ -1,0 +1,13 @@
+[[plugin.prepend_previewers]]
+url = "*.md"
+run = 'piper -- CLICOLOR_FORCE=1 glow-lines -w=$w -s=dark "$1"'
+
+[opener]
+glow = [
+	{ run = "CLICOLOR_FORCE=1 glow-lines -p -s=dark -w=$(tput cols) %s1", desc = "Glow", for = "unix", block = true },
+]
+
+[open]
+prepend_rules = [
+	{ url = "*.md", use = [ "glow", "edit", "reveal" ] },
+]
