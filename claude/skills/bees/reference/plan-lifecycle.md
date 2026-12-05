@@ -71,7 +71,8 @@ repo's slot rules own the details (nono4u: the `workspaces` skill "Who works whe
 ## Choose the mode
 
 A direct owner request is done by the session itself or as a task plan (`plan` skill "Other plan
-formats"); everything else is a full plan, and a round's small rows a batch plan (SKILL.md "Round").
+formats"); everything else is a full plan, and a round's small rows a batch plan, or no plan for a
+lone entry (SKILL.md "Repos on the work tool" Round).
 
 ## Preflight
 

@@ -152,7 +152,7 @@ are for unmigrated repos; on the tool, "Repos on the work tool" replaces them:
    open row is merged as in step 1, and the next eligible row takes its place. A selected row
    whose Description holds `Plan: <plan>.md`, naming a `ready`
    plan, brings that plan into the round (step 3). None → step 5.
-3. **Plan** them as one plan (on the work tool, one per `next` group) (plan-lifecycle "Planning a plan"), a delegated plan, then run it
+3. **Plan** them as one plan (on the work tool, by group size: "Repos on the work tool" Round) (plan-lifecycle "Planning a plan"), a delegated plan, then run it
    through "Lifecycle" 5–8 to its close (step 7) and "Plan close". A plan a row brought skips
    planning: commit its `Stage: in progress` before its first dispatch, so no other round takes it, and
    run it through "Lifecycle" 5–8 beside the new one. Any unit the round cannot complete — three
@@ -184,9 +184,10 @@ are for unmigrated repos; on the tool, "Repos on the work tool" replaces them:
 A round never schedules or polls itself.
 
 **Small rows skip planning**, since the full lifecycle on a few-line fix costs more than the fix.
-Step 3 first splits the selected rows: a **small row** — one area, 2 points or less, its rule or
-`feedback` already confirmed — goes into one minimal **batch plan**; the rest are planned as step 3
-says. The batch plan holds a `Rows:` line, committed before any dispatch so it reserves them; a
+Step 3 first splits the selected rows: **small rows** — each in one area, 2 points or less, its
+rule or `feedback` already confirmed — go into one minimal **batch plan**; the rest are planned as
+step 3 says. On the work tool, batch plans and a lone entry follow "Repos on the work tool" Round
+instead. The batch plan holds a `Rows:` line, committed before any dispatch so it reserves them; a
 checklist; one `### <ID> · <title>` item per row, quoting the row's Item and Description verbatim
 when created, since landing deletes the row before its review, with `**Covers:** <its rule IDs> ·
 <row>`; `Stage: ready`; a log; and, where the repo gates in plans, one `GATE-1` depending on every
@@ -195,6 +196,11 @@ expansion or plan review: the implementor diagnoses, fixes and reports its verif
 which you accept under the `plan` skill's "Test budget" before landing; each item lands and is
 reviewed as usual, against its quoted row and the rules its Covers cites, and the gate, Fixes and
 "Plan close" rules hold unchanged.
+
+**Pilot: one bee, several rows.** In a batch plan, one bee may take a few rows that are
+independent, in one area, in one lane and 2 points or less each; each row keeps its own branch,
+commit, report line, review and landing. It trades less lane parallelism for fewer agent launches,
+since each launch costs the orchestrator context; it is a pilot, kept only if that saving shows.
 
 ## Briefing an agent
 
@@ -375,13 +381,25 @@ questions, deferral and landing — since a rule the tool enforces and a skill r
   land`; then review the landing. Status-file stage moves, `Rows:` reservations and
   land-before-review are the legacy route.
 - **Round** steps 2–3 select by `work overlaps`, each pair settled (`work settle`), then whole
-  `work next --groups` groups in order, one plan per group, replacing the 15–20-row selection.
-  A group of more than five entries gets a planner, who may split it. Groups of five or fewer
-  fill one batch plan ("Small rows skip planning"), whole and in order, up to `plan_size`, that
-  you write, one item per entry with its Covers, since a planner and a plan's fixed cost outweigh
-  so few fixes. Remove each planned drop during drafting, before staging the plan ready, with
-  `work plan cover <stem> <item> --remove <id>`, so approval never reserves it; it returns to
-  `next` unreserved.
+  `work next --groups` groups in order, replacing the 15–20-row selection, and dispatch them by
+  size. A group of more than five entries gets a planner, who may split it. Groups of five or
+  fewer combine whole, in `next` order, into batch plans ("Small rows skip planning") of up to
+  `plan_size` entries, the overflow starting the next, that you write, one item per entry with
+  its Covers, since a planner and a plan's fixed cost outweigh so few fixes. A batch candidate
+  holding one entry — the round's only eligible entry, or a `batch: groups <n> (1 entries)` line
+  of `work next --groups` after a planner group or an overflow — gets no plan, since a plan's
+  fixed cost buys nothing for one fix: run it by ID through an entry context, which runs `work
+  start`, `work review` and `work land` by ID:
+
+  ```sh
+  ~/.claude/skills/bees/scripts/bees-round new <ID> --work-repo <dir> --entry <ID> --branch <prefix> --out <dir> [--repo <dir> --repo-name <name>]
+  ```
+
+  then `start`, `attach` (the bee's report, before a recheck), `review`, `verdict` and `land`,
+  each by the same absolute path (`--help` gives their arguments). Done when: `work land` closed the entry. Remove each planned drop during drafting, before
+  staging the plan ready, with `work plan cover <stem> <item> --remove <id>`, so approval never
+  reserves it; the removal releases only this plan's reservation, and the entry is eligible for
+  `work next` only if no other plan or lane holds it.
 
 ## What you say to the user
 
