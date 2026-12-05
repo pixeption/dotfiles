@@ -337,9 +337,9 @@ questions, deferral and landing — since a rule the tool enforces and a skill r
   A group of more than five entries gets a planner, who may split it. Groups of five or fewer
   fill one batch plan ("Small rows skip planning"), whole and in order, up to `plan_size`, that
   you write, one item per entry with its Covers, since a planner and a plan's fixed cost outweigh
-  so few fixes. Record any planned drops during drafting.
-  Once the plan is approved and before dispatch, remove each covered drop with `work plan cover
-  <stem> <item> --remove <id>`; it returns to `next` unreserved.
+  so few fixes. Remove each planned drop during drafting, before staging the plan ready, with
+  `work plan cover <stem> <item> --remove <id>`, so approval never reserves it; it returns to
+  `next` unreserved.
 
 ## What you say to the user
 
