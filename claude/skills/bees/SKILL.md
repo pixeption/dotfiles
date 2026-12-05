@@ -330,9 +330,10 @@ questions, deferral and landing — since a rule the tool enforces and a skill r
   land-before-review are the legacy route.
 - **Round** steps 2–3 select by `work overlaps`, each pair settled (`work settle`), then whole
   `work next --groups` groups in order, one plan per group, replacing the 15–20-row selection.
-  A group of more than five entries gets a planner, who may split it; one of five or fewer is a
-  batch plan ("Small rows skip planning") that you write, one item per entry with its Covers,
-  since a planner costs more than so few fixes. Record any planned drops during drafting.
+  A group of more than five entries gets a planner, who may split it. Groups of five or fewer
+  fill one batch plan ("Small rows skip planning"), whole and in order, up to `plan_size`, that
+  you write, one item per entry with its Covers, since a planner and a plan's fixed cost outweigh
+  so few fixes. Record any planned drops during drafting.
   Once the plan is approved and before dispatch, remove each covered drop with `work plan cover
   <stem> <item> --remove <id>`; it returns to `next` unreserved.
 
