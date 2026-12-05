@@ -129,16 +129,17 @@ call A; expect big-tool-result "$(pause 230)"
 # SA-02 contract: the hook's pause text defers to the standing rules and names no role's outcome, so
 # every implementor brief must define a hook-triggered pause with Outcome: Handoff and a handoff BEES
 # entry, and no context figure.
-printf '# P\n\n### X-01 · unit\n\nBody.\n' > "$TMP/plan.md"
-has_context_figure() { grep -Eo '(^|[[:space:](])[0-9]+k\b'; }
-if echo "pause at 200k" | has_context_figure >/dev/null && ! echo "/tmp/tmp.Ab3k/x" | has_context_figure; then
+fixture="$TMP/fixture 3k/tmp.Ab3k"; mkdir -p "$fixture"
+printf '# P\n\n### X-01 · unit\n\nBody.\n' > "$fixture/plan.md"
+has_context_figure() { grep -Eq '(Past [0-9]+k of context|[Pp]ause at [0-9]+k context|[Cc]ontext at [0-9]+k:)'; }
+if echo "Pause at 200k context" | has_context_figure && ! echo "/tmp/fixture 3k/tmp.Ab3k/x" | has_context_figure; then
   echo "ok   context-figure ignores mktemp paths"; else echo "FAIL context-figure ignores mktemp paths"; fail=1; fi
 pause_text=$(pause 200 | jq -r .hookSpecificOutput.additionalContext)
 for kind in impl fix; do
-  if [ $kind == impl ]; then where=(--plan "$TMP/plan.md"); in="Objective: contract."
-  else where=(--work "$TMP/plan.work"); in=$'Fixes: x\nFilter: f\nReview: r'; fi
+  if [ $kind == impl ]; then where=(--plan "$fixture/plan.md"); in="Objective: contract."
+  else where=(--work "$fixture/plan.work"); in=$'Fixes: x\nFilter: f\nReview: r'; fi
   printf '%s\n' "$in" | "$here/../scripts/bees-brief" "${where[@]}" --units X-01 --kind $kind >/dev/null
-  brief="$TMP/plan.work/brief-X-01-$kind-r1.txt"
+  brief="$fixture/plan.work/brief-X-01-$kind-r1.txt"
   missing=""
   [[ $pause_text == *"your standing rules"* && $pause_text != *"Outcome"* ]] || missing+=" hook-text"
   grep -q "^Standing rules:" "$brief" || missing+=" standing-rules"
@@ -146,8 +147,8 @@ for kind in impl fix; do
   if has_context_figure < "$brief"; then missing+=" context-figure"; fi
   if [ -z "$missing" ]; then echo "ok   brief-contract $kind"; else echo "FAIL brief-contract $kind:$missing"; fail=1; fi
 done
-echo "Objective: run." | "$here/../scripts/bees-brief" --work "$TMP/plan.work" --units X-01 --kind run >/dev/null
-brief="$TMP/plan.work/brief-X-01-run-r1.txt"
+echo "Objective: run." | "$here/../scripts/bees-brief" --work "$fixture/plan.work" --units X-01 --kind run >/dev/null
+brief="$fixture/plan.work/brief-X-01-run-r1.txt"
 if [ "$(tail -n +2 "$brief" | sed '1,/^$/d')" == "$(cat "$here/../../codex-implementor/templates/run-contract.md")" ] && ! grep -q "When the context hook tells you to pause" "$brief"; then
   echo "ok   brief-contract run is the shared run contract"; else echo "FAIL brief-contract run"; fail=1; fi
 
