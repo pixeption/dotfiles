@@ -30,6 +30,7 @@ W="$TMP/work"
 REVIEW_FIX=$'Fixes: MAJ-01 — guard the empty list — a.py:3\nReview: /r/review-U-01-r1.txt, ids MAJ-01\nFilter: --filter SectionTests'
 GATE_FIX=$'Fixes: restore the shard count\nGate: /r/gate-1.txt, tested 0123abcd, failing ShardTests.Count\nFilter: --filter ShardTests'
 fixbrief() { IN="$REVIEW_FIX" brief "$@"; }
+mkdir -p "$W"; for u in U-01-fix1 GATE-1-fix1 U-06-fix1; do : > "$W/report-$u-fix-r90.md"; done; : > "$W/report-U-06-fix1-fix-r91.md"
 RUN="Run exactly the named commands"
 RETURN="Then hand back only these lines"
 count() { tr '\n' ' ' < "$1" | grep -oF -- "$2" | wc -l | tr -d ' '; }
@@ -103,6 +104,9 @@ r=$(IN="$GATE_FIX" brief --work "$W" --units GATE-1-fix1 --kind recheck)
 while IFS= read -r line; do
   has "gate repair carries [${line%% *}]" "$g" "$line" 1; has "its recheck carries [${line%% *}]" "$r" "$line" 1
 done <<<"$GATE_FIX"
+has "a recheck names its fix's newest report" "$(fixbrief --work "$W" --units U-06-fix1 --kind recheck)" "Fix report: $(cd "$W" && pwd -P)/report-U-06-fix1-fix-r91.md" 1
+if out=$(printf '%s\n' "$REVIEW_FIX" | "$SCRIPT" --work "$W" --units U-07-fix1 --kind recheck 2>&1); then bad "a recheck without a fix report accepted"
+elif [[ "$out" == *"no report-U-07-fix1-fix-r<N>.md"* ]]; then ok "a recheck without a fix report fails naming it"; else bad "recheck without a fix report: [$out]"; fi
 has "gate repair carries its return contract once" "$g" "$RETURN" 1
 has "gate repair is diagnosed first when its cause is unknown" "$g" "A gate repair whose cause is unknown requires a diagnosis first" 1
 

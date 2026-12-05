@@ -27,7 +27,9 @@ codex-implementor's run contract.
 needs Fixes: and Filter: lines and Review: (the review report and finding ids; the original item's
 filter) or Gate: (the gate evidence, tested SHA and failing checks; the repair's verification
 filter). A gate repair of unknown cause is a codex diagnosis first
-(--kind advise); its recheck names the same gate evidence.
+(--kind advise); its recheck names the same gate evidence. A recheck names its fix unit's newest
+report-<units>-fix-r<N>.md (fetched to a scratch file on the tool), so evidence the fix recorded
+outside its diff is checked, and fails without one.
 --kind advise asks an advisor a question meant for the owner: advisor rules, no return contract.
 --kind plan-brief drafts the plan's requirements (plan-brief needs no plan file); --kind plan-expand
 creates a plan's items from its Requirements section, needing no item section for --units, or expands
@@ -155,6 +157,19 @@ def standing_rules(role):
     return f"{first}\n{shared}\n{rest}"
 
 
+def newest_fix_report():
+    """The fix unit's newest report, copied to the scratch dir when it is stored on the tool."""
+    pattern = re.compile(rf"report-{re.escape('_'.join(units))}-fix-r(\d+)\.md")
+    rounds = {int(m[1]): n for n in stored if (m := pattern.fullmatch(n))}
+    if not rounds:
+        fail(f"no report-{'_'.join(units)}-fix-r<N>.md: a recheck checks the evidence its fix recorded")
+    name = rounds[max(rounds)]
+    if not stem:
+        return work_dir / name
+    work("plan", "work", "get", stem, name, "--out", str(scratch_dir / name))
+    return scratch_dir / name
+
+
 def fill(text, values, used):
     def sub(m):
         if m.group(1) in values:
@@ -209,6 +224,8 @@ if brief.name in stored:
     fail(f"{brief} exists; a new round takes the next --round")
 if report.name in stored:
     fail(f"{report} exists; a new round takes the next --round, a piece or fix unit its own --units")
+if a.kind == "recheck":
+    fix_report = newest_fix_report()
 
 body = sys.stdin.read().strip()
 if not body:
@@ -232,6 +249,8 @@ for inc in a.include:
     parts.append(text.strip())
 if set(values) - used:
     fail(f"--set filled nothing: {', '.join(sorted(set(values) - used))}")
+if a.kind == "recheck":
+    parts.append(read(TEMPLATES / "recheck-fix-report.txt").replace("<fix report>", shlex.quote(str(fix_report))).strip())
 if a.kind in STAGE_BLOCK:
     parts.append(read(TEMPLATES / STAGE_BLOCK[a.kind]).strip())
 if role == "runner":

@@ -33,6 +33,8 @@ The lane is `reuse`d before dispatch because the bee only claims it.
   original item's); a gate repair's `Fixes:`, `Gate:` (gate evidence, tested SHA, failing checks)
   and `Filter:` (the repair's verification). A gate repair of unknown cause is a diagnosis first,
   which supplies the cause and a scoped repair; its recheck judges the repair against that evidence.
+  A recheck's brief names the fix unit's newest `report-<unit>-fix-r<N>.md`, so evidence the fix
+  recorded outside its diff is checked; it fails until that report exists.
 - `--include` adds a repo's slot block (nono4u: the workspaces lane brief), its `<placeholders>`
   filled by `--set`; an unfilled one fails the run.
 
