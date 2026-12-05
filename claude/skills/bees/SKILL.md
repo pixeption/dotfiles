@@ -118,8 +118,8 @@ later is an `escape` line.
 ## Round
 
 A round (a repo's `/autopilot`) plans and runs the repo's delegated work with no owner step, until usage runs out. Its backlog,
-status and log edits, deferral and landing, step 2's selection and the batch plan below are for
-unmigrated repos; on the tool, "Repos on the work tool" replaces them:
+status and log edits, deferral and landing, step 2's selection and the batch plan's `Rows:` line
+are for unmigrated repos; on the tool, "Repos on the work tool" replaces them:
 
 1. **Sort**: brief the repo's designer `sort feedback` over every `unsorted` backlog row; write
    each verdict as the row's Rules — the rule it breaks, `feedback`, or `Q<n>` with a DESIGN row
@@ -329,8 +329,10 @@ questions, deferral and landing — since a rule the tool enforces and a skill r
   <review-artifact-name>`, then `work land <stem> <item> --from <tip>` and review the landing. Status-file stage moves, `Rows:` reservations and
   land-before-review are the legacy route.
 - **Round** steps 2–3 select by `work overlaps`, each pair settled (`work settle`), then whole
-  `work next --groups` groups in order, one planner per group, replacing the 15–20-row selection
-  and the batch plan. A planner may split its group. Record any planned drops during drafting.
+  `work next --groups` groups in order, one plan per group, replacing the 15–20-row selection.
+  A group of more than five entries gets a planner, who may split it; one of five or fewer is a
+  batch plan ("Small rows skip planning") that you write, one item per entry with its Covers,
+  since a planner costs more than so few fixes. Record any planned drops during drafting.
   Once the plan is approved and before dispatch, remove each covered drop with `work plan cover
   <stem> <item> --remove <id>`; it returns to `next` unreserved.
 
