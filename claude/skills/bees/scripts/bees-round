@@ -44,8 +44,9 @@
 # --fresh <reason> on review or recheck reaches codex-round, which then starts a new session instead
 # of resuming one, e.g. after it refused to resume an expired session and named --fresh.
 # In an entry context, start's <item> is the entry's ID; start runs `work start <ID>` instead of
-# `work item start` and `work stop <ID>` after a failed switch, and review briefs with --entry and
-# attaches its out-file to the entry under its basename; recheck takes a plan context only.
+# `work item start` and `work stop <ID>` after a failed switch, and review and recheck brief with
+# --entry and attach their out-file to the entry under its basename; recheck's brief takes the fix
+# report from the entry's attachments, so the orchestrator attaches it before the recheck.
 # bees-round runs every `work` call from the work repo; none of them takes --repo.
 # attach, for an entry context, stores <file> on the entry with `work attach <ID> <file> --name
 # <basename>` and prints that name; the orchestrator attaches a worker's report before its review
@@ -217,6 +218,8 @@ cmd_start() {
   echo "$path"
 }
 
+attach_out() { [ -z "$ENTRY" ] || { work_in attach "$ENTRY" "$1" --name "${1##*/}" && echo "$1"; }; }
+
 cmd_review() {
   local unit=$1 sha=$2 note=${3:-} base path out="$OUT/review-$1-r$round.txt"
   need_review round-review.txt
@@ -224,19 +227,21 @@ cmd_review() {
   path=$(fill "$templates/round-review.txt" unit "$unit" base "$base" sha "$sha" branch "$BRANCH/$unit" note "$note" |
     run_brief "${scope[@]}" --units "$unit" --kind review --codex --round "$round") || return
   codex_review "$unit" "$sha" "$path" ${fresh[@]+"${fresh[@]}"} || return
-  [ -z "$ENTRY" ] || { work_in attach "$ENTRY" "$out" --name "${out##*/}" && echo "$out"; }
+  attach_out "$out"
 }
 
 cmd_recheck() {
-  local fix=$1 sha=$2 ids=$3 commits=${5:-} unit=${1%-fix*} base m path
+  local fix=$1 sha=$2 ids=$3 commits=${5:-} unit=${1%-fix*} base m path out="$OUT/review-$1-r$round.txt" where=(--work "$PLAN")
+  [ -z "$ENTRY" ] || where=(--entry "$ENTRY")
   need_review round-recheck.txt
   m=$(last_round "$unit")
   [ "$m" -gt 0 ] || refuse 2 "recheck: no review-$unit-r<N>.txt in $OUT to recheck"
   base=$(git -C "$REPO" merge-base "$BASE" "$sha") || return
   path=$({ fill "$templates/round-recheck.txt" unit "$fix" ids "$ids" base "$base" sha "$sha" branch "$BRANCH/$unit" review "$OUT/review-$unit-r$m.txt"
     [ -z "$commits" ] || echo "Fix commits: $commits"; } |
-    run_brief --work "$PLAN" --units "$fix" --kind recheck --codex --round "$round") || return
-  codex_review "$fix" "$sha" "$path" --no-subagents ${fresh[@]+"${fresh[@]}"}
+    run_brief "${where[@]}" --units "$fix" --kind recheck --codex --round "$round") || return
+  codex_review "$fix" "$sha" "$path" --no-subagents ${fresh[@]+"${fresh[@]}"} || return
+  attach_out "$out"
 }
 
 cmd_attach() {
@@ -284,7 +289,7 @@ case ${1:-} in
   recheck)
     shift 2; fresh_opt "$@"; shift ${#fresh[@]} || shift $#
     ok=0; [ $fresh_ok == 1 ] && [[ ${1:-} =~ -fix[0-9]+$ ]] && { [ $# -eq 3 ] || [ "$#:${4:-}" = 5:--fix-commits ]; } && ok=1
-    enter recheck "$ctx" $ok "[--fresh <reason>] <unit>-fix<k> <sha> <ids> [--fix-commits <sha>[,<sha>…]]"
+    enter recheck "$ctx" $ok "[--fresh <reason>] <unit>-fix<k> <sha> <ids> [--fix-commits <sha>[,<sha>…]]" any
     round=$(next_round "$1")
     logged recheck "$OUT/recheck-$1-r$round.log" cmd_recheck "$@" ;;
   attach)

@@ -144,14 +144,22 @@ check entry-start-claims-and-switches '[ $code == 0 ] && [ -f "$out" ] && [ "$(c
 CODEX="$HOME/.claude/skills/codex-implementor/scripts/codex-round"; mkdir -p "${CODEX%/*}"
 cat > "$CODEX" <<'STUB'
 #!/bin/sh
-o=$(printf '%s\n' "$@" | awk 'p { print; exit } $0 == "-o" { p = 1 }')
-echo REVIEW-BODY > "$o"
+while [ $# -gt 0 ]; do case $1 in -o) o=$2 ;; -p) p=$2 ;; esac; shift; done
+{ echo REVIEW-BODY; cat "$p"; } > "$o"
 STUB
 chmod +x "$CODEX"
 for i in 1 2; do git -C "$lane" commit -q --allow-empty -m "work $i"; done
 out=$(TMPDIR="$TMP" "$SCRIPTS/bees-round" review x "$id" "$(git -C "$lane" rev-parse HEAD)"); code=$?
 (cd "$E" && "$SCRIPTS/work" show "$id" --attachment "review-$id-r1.txt" --out "$TMP/review-back.txt")
 check entry-review-attaches-its-out-file '[ $code == 0 ] && [ "$out" == "$TMP/out-x/review-$id-r1.txt" ] && grep -qx REVIEW-BODY "$TMP/review-back.txt"' "exit $code: $out"
+for n in 2 10; do echo "FIX-R$n" > "$TMP/report-$id-fix1-fix-r$n.md"; "$SCRIPTS/bees-round" attach x "$TMP/report-$id-fix1-fix-r$n.md" >/dev/null || bad "attach fix report r$n"; done
+sha=$(git -C "$lane" rev-parse HEAD)
+out=$(TMPDIR="$TMP" "$SCRIPTS/bees-round" recheck x "$id-fix1" "$sha" MAJ-01); code=$?
+(cd "$E" && "$SCRIPTS/work" show "$id" --attachment "review-$id-fix1-r1.txt" --out "$TMP/recheck-back.txt")
+fixed=$(grep -om1 "[^ ']*/report-$id-fix1-fix-r[0-9]*\.md" "$TMP/recheck-back.txt")
+check entry-recheck-takes-the-newest-attached-fix-report '[ $code == 0 ] && [ "$out" == "$TMP/out-x/review-$id-fix1-r1.txt" ] && grep -qx FIX-R10 "$fixed"' "exit $code: $out; fix report ${fixed:-none}"
+out=$(TMPDIR="$TMP" "$SCRIPTS/bees-round" recheck x "$id-fix2" "$sha" MAJ-01 --fix-commits "$sha"); code=$?
+check entry-recheck-without-fix-report-names-fix-commits '[ $code == 0 ] && grep -qx "Fix commits: $sha" "$out"' "exit $code: $out"
 
 STUB="$TMP/stub"; mkdir -p "$STUB/.local/bin"
 printf '#!/bin/sh\necho "$BEES_ACTIVE_SKILL"\n' > "$STUB/.local/bin/bees-work"; chmod +x "$STUB/.local/bin/bees-work"

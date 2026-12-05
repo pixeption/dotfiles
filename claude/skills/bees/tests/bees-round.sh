@@ -142,7 +142,9 @@ lane="$A/.claude/worktrees/lane-4"; git -C "$A" worktree add -q --detach "$lane"
 "$SK/scripts/bees-round" new e --work-repo "$A" --entry "$id" --branch be --out "$TMP/out-e" >/dev/null || bad "new --entry"
 out=$("$SK/scripts/bees-round" start e "$id" lane-4); code=$?
 git -C "$lane" commit -q --allow-empty -m work
-out=$out$'\n'$("$SK/scripts/bees-round" review e "$id" "$(git -C "$lane" rev-parse HEAD)"); code=$code$?
-check entry-start-and-review-call-no-plan '[ $code == 00 ] && grep -qx "start $id --lane lane-4" "$TMP/work.argv" && ! grep -q "^plan " "$TMP/work.argv"' "exit $code: $out; $(cat "$TMP/work.argv")"
+sha=$(git -C "$lane" rev-parse HEAD)
+out=$out$'\n'$("$SK/scripts/bees-round" review e "$id" "$sha"); code=$code$?
+out=$out$'\n'$("$SK/scripts/bees-round" recheck e "$id-fix1" "$sha" MAJ-01 --fix-commits "$sha"); code=$code$?
+check entry-start-review-and-recheck-call-no-plan '[ $code == 000 ] && grep -qx "start $id --lane lane-4" "$TMP/work.argv" && ! grep -q "^plan " "$TMP/work.argv"' "exit $code: $out; $(cat "$TMP/work.argv")"
 
 exit $fail
