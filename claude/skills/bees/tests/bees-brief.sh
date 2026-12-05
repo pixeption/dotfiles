@@ -120,8 +120,10 @@ has "an item's recheck finds its fix unit's report" "$(fixbrief --work "$W" --un
 for lead in "" $'Fix commits:\n'; do
   case=${lead:+ and an empty Fix commits: line}
   if out=$(printf '%s%s\n' "$lead" "$REVIEW_FIX" | "$SCRIPT" --work "$W" --units U-07-fix1 --kind recheck 2>&1); then bad "a recheck without a fix report$case accepted"
-  elif [[ "$out" == *"no report-U-07-fix1-fix-r<N>.md"* ]]; then ok "a recheck without a fix report$case fails naming it"; else bad "recheck without a fix report$case: [$out]"; fi
+  elif [[ "$out" == *"no report-U-07-fix1-fix-r<N>.md"*"Doc edit:"* ]]; then ok "a recheck without a fix report$case fails naming it"; else bad "recheck without a fix report$case: [$out]"; fi
 done
+b=$(IN=$'Doc edit: 12-05-x\n'"$REVIEW_FIX" brief --work "$W" --units U-10-fix1 --kind recheck)
+if [ -f "$b" ]; then has "a planning recheck points at its plan doc" "$b" "plan show 12-05-x --doc" 1; else bad "recheck with Doc edit: refused"; fi
 b=$(IN=$'Fix commits: 0123abcd\n'"$REVIEW_FIX" brief --work "$W" --units U-07-fix1 --kind recheck)
 if [ -f "$b" ]; then has "a recheck naming its fix commits needs no fix report" "$b" "Fix report: " 0; else bad "recheck with Fix commits: refused"; fi
 has "gate repair carries its return contract once" "$g" "$RETURN" 1

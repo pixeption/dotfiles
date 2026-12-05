@@ -35,7 +35,9 @@ The lane is `reuse`d before dispatch because the bee only claims it.
   which supplies the cause and a scoped repair; its recheck judges the repair against that evidence.
   A recheck's brief names the fix unit's newest `report-<unit>-fix-r<N>.md`, so evidence the fix
   recorded outside its diff is checked. A fix the orchestrator committed itself has no report: its
-  recheck's stdin carries `Fix commits:` (the commits) instead, and a recheck with neither fails.
+  recheck's stdin carries `Fix commits:` (the commits) instead. A planning review's fix is a doc put:
+  its recheck's stdin carries `Doc edit: <stem>`, and the brief points the reviewer at
+  `work plan show <stem> --doc`. A recheck with none of the three fails.
 - `--include` adds a repo's slot block (nono4u: the workspaces lane brief), its `<placeholders>`
   filled by `--set`; an unfilled one fails the run.
 

@@ -37,7 +37,8 @@ filter). A gate repair of unknown cause is a codex diagnosis first
 report-<units>[-fix<n>]-fix-r<N>.md, read beside its brief in the scratch dir, which is shared per
 repo and plan or entry, or else fetched from the tool, so evidence the fix recorded outside its diff
 is checked; a fix the orchestrator made itself has no report, so its recheck's
-stdin names the commits on a Fix commits: line instead, and a recheck with neither fails.
+stdin names the commits on a Fix commits: line instead; a planning review's fix is a doc put, named
+by a Doc edit: <stem> line that points the recheck at that plan doc; a recheck with none of the three fails.
 --codex, for --kind review or recheck, briefs a codex round's -p: codex-round keeps only the final
 message, so templates/return-reviewer-codex.txt asks for the whole review there and no report file.
 --kind advise asks an advisor a question meant for the owner: advisor rules, no return contract.
@@ -281,9 +282,10 @@ if a.kind == "recheck":
 
 if not body:
     fail("no unit lines on stdin (piece, decisions, conflicts)")
-if a.kind == "recheck" and not fix_report and not re.search(r"^Fix commits:[ \t]*\S", body, re.M):
-    fail(f"no report-{'_'.join(units)}-fix-r<N>.md and no Fix commits: line on stdin: a recheck checks "
-         "the evidence its fix recorded, or the commits of a fix the orchestrator made")
+doc_edit = re.search(r"^Doc edit:[ \t]*(\S+)", body, re.M) if a.kind == "recheck" else None
+if a.kind == "recheck" and not (fix_report or doc_edit or re.search(r"^Fix commits:[ \t]*\S", body, re.M)):
+    fail(f"no report-{'_'.join(units)}-fix-r<N>.md, no Fix commits: line and no Doc edit: line on stdin: a recheck "
+         "checks the evidence its fix recorded, the commits of a fix the orchestrator made, or a planning fix's plan doc")
 
 values = dict(s.split("=", 1) for s in a.set if "=" in s)
 if len(values) != len(a.set):
@@ -305,6 +307,9 @@ if set(values) - used:
     fail(f"--set filled nothing: {', '.join(sorted(set(values) - used))}")
 if a.kind == "recheck" and fix_report:
     parts.append(read(TEMPLATES / "recheck-fix-report.txt").replace("<fix report>", shlex.quote(str(fix_report))).strip())
+if doc_edit:
+    parts.append(f"Delta: the fix is an edit of plan {doc_edit[1]}; recheck it in\n"
+                 f"  {in_work_repo()} {shlex.quote(str(WORK))} plan show {shlex.quote(doc_edit[1])} --doc")
 if a.kind in STAGE_BLOCK:
     parts.append(read(TEMPLATES / STAGE_BLOCK[a.kind]).strip())
 if role == "runner":
