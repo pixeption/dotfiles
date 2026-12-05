@@ -21,14 +21,16 @@ successor could only wait and the relay pays every report twice.
 
 ```text
 - [ ] Every gap a report listed since the last handoff has been routed through bees "Intake".
+- [ ] Every owner rule that still applies is carried in the owner's own words, never
+      paraphrased: a priority stays an ordering, never a list of entries to leave, since the
+      successor acts on the words it reads.
 - [ ] Status file current (`<plan>.status.md`): Now, Next, Blocked, Resources, Rules, Fixes, so
       the successor needs nothing from this tab, and every finished line deleted (bees "Status
       and acceptance"). Each running unit's Now line ends `· in flight`, naming its out-file for a
       codex round. Resources names each lane's holder and
       editor/Play-mode state, each repo's branch, HEAD and uncommitted paths (owner WIP named),
-      accepted-but-unintegrated ranges and each kept codex session; Rules holds every owner
-      decision that still applies, in place; no environment lines — the successor re-runs
-      machine checks.
+      accepted-but-unintegrated ranges and each kept codex session; Rules holds the owner rules,
+      in place; no environment lines — the successor re-runs machine checks.
 - [ ] `git diff --numstat -- <plan>.md`: a handoff edits at most the checklist, so more deletions
       than those edits mean a truncated write — restore the plan before spawning.
 - [ ] Log `handoff: <tab name>` and commit nothing: the successor works in this checkout, so the
