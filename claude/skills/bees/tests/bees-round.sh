@@ -135,6 +135,9 @@ for cmd in review recheck; do
   out=$("$ROUND" $cmd a --fresh "session expired" "${args[@]}"); code=$?
   check "$cmd-fresh-reaches-codex-round" '[ $code == 0 ] && [ "$(arg "$out" --fresh)" == "session expired" ]' "exit $code: $out"
 done
+mkdir "$TMP/nopy" && for c in dirname mkdir tail rm; do ln -s "$(command -v $c)" "$TMP/nopy/$c"; done
+out=$(PATH="$TMP/nopy" "$BASH" "$ROUND" reviews a:U-02:"$sha"); code=$?
+check reviews-without-python3-names-it-and-keeps-a-log '[ $code == 127 ] && [ "$out" == "bees-round: reviews failed (exit 127): missing dependency python3; install python3; log $BEES_ROUND_HOME/failed/reviews.log" ] && [ -f "$BEES_ROUND_HOME/failed/reviews.log" ]' "exit $code: $out"
 shb=$(git -C "$TMP/repo-b/.claude/worktrees/lane-1" rev-parse HEAD); rel="$TMP/release"
 export STUB_RUN="case \$1 in */out-b/review-U-02-*) exit 3 ;; */review-U-03-*) while [ ! -e '$rel' ]; do sleep 0.1; done ;; esac"
 out=$("$ROUND" reviews a:U-02:"$sha" b:U-02:"$shb"); code=$?; sum=${out##*; log }
