@@ -265,8 +265,8 @@ item with `--message` naming it and its sub-items.
 repo is its `~/.config`), which reviews `git show <new>` minus `docs/plans/<plan>.*` against the
 item's section over a detached worktree it removes however the review ends, at one path per `--key` so a recheck resumes its session and another plan's same item ID does not collide
 ([`reference/review.md`](reference/review.md) to choose or brief a reviewer); log `[<ID>] review:
-<new> <clean | findings <ids> → Fixes> (<file>)`. On the tool, the round context's `review` and `verdict`
-replace both ("Repos on the work tool").
+<new> <clean | findings <ids> → Fixes> (<file>)`. On the tool, the context's `review` and `verdict`
+record the pre-landing review. After landing, use the detached-worktree `git show <new>` procedure above to review the landed commit.
 
 Log lines, their kinds (`accept`, `review`, `gate`, `decision`, `default`, `stop`, `escape`,
 `handoff`) and the owner-event markers follow the `plan` skill "Log"; `tools/digest.sh` reads them
@@ -362,12 +362,14 @@ questions, deferral and landing — since a rule the tool enforces and a skill r
   ~/.claude/skills/bees/scripts/bees-round start <ctx> <item> <lane>
   ~/.claude/skills/bees/scripts/bees-round review <ctx> <item> <sha>
   ~/.claude/skills/bees/scripts/bees-round verdict <ctx> <item> <tip> clean
+  # Plan
   ~/.claude/skills/bees/scripts/bees-round land <ctx> <tip> <item>
+  # Entry
+  ~/.claude/skills/bees/scripts/bees-round land <ctx> <tip>
   ```
 
-  Give `new` `--effort <e>` only when "Routing" names a review effort other than codex-round's
-  default (`high` for 5 or more points), since the context holds one effort so a recheck's resume
-  runs on it. Add `--default <commit>:<proposal>` to `verdict` when a reviewed commit relies on an
+  Pass `--effort high` to `new` when Routing calls for high; otherwise omit it to use codex-round's
+  `medium` default. The context keeps that effort for rechecks. Add `--default <commit>:<proposal>` to `verdict` when a reviewed commit relies on an
   open proposal's default, and `--check-filter <filter>` to `land` when the landing closes an
   entry a spec's Check names. `verdict` and `land` replace a typed `work plan review` or `work
   land`; then review the landing. Status-file stage moves, `Rows:` reservations and

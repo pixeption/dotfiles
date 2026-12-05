@@ -34,8 +34,9 @@ successor could only wait and the relay pays every report twice.
 - [ ] Legacy route: `git diff --numstat -- <plan>.md`: a handoff edits at most the checklist, so
       more deletions than those edits mean a truncated write — restore the plan before spawning.
 - [ ] On the work tool: the successor resumes from tool state, so write a handoff file outside
-      the repo (`mktemp -t bees-handoff`) holding only what the tool lacks — each in-flight unit
-      with its lane, round context and out-file or report path, this relay's name, the owner rules the tool does
+      the repo (`mktemp -t bees-handoff`) holding only what the tool lacks — the context name for
+      every active plan or entry, even when no unit is in flight; for each in-flight unit, also its
+      lane and out-file or report path; this relay's name; the owner rules the tool does
       not record — and pass it by path.
 - [ ] Log `handoff: <tab name>` and commit nothing: the successor works in this checkout, so the
       plan-file edits ride its next commit (bees "Status and acceptance").
