@@ -125,5 +125,8 @@ check recheck-failure-keeps-the-log '[ $code == 4 ] && [ "$out" == "$(failure re
 STUB_SILENT=1 STUB_EXIT=6 "$ROUND" review a U-01 "$sha" >/dev/null; code=$?
 out=$("$ROUND" review a U-01 "$sha")
 check review-retry-skips-a-briefed-round '[ $code == 6 ] && [ "$out" == "$o/review-U-01-r4.txt" ]' "exit $code: $out"
+rm -rf "$TMP/out-b"; sha=$(git -C "$TMP/repo-b/.claude/worktrees/lane-1" rev-parse HEAD)
+out=$("$ROUND" review b U-01 "$sha" 2>&1); code=$?
+check review-without-out-dir-prints-one-line '[ $code == 0 ] && [ "$(wc -l <<<"$out")" -eq 1 ] && [ -f "$out" ]' "exit $code: $out"
 
 exit $fail

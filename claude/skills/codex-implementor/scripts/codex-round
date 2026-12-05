@@ -30,9 +30,10 @@
 # CLI session (refused past codex's 30-minute prompt-cache TTL); a resume whose channel is down
 # exits 3. A usage limit on OpenCode does not try the CLI: it is the same account.
 #
-# Recheck loop: an -o named review-<unit>-r<N>.txt (N > 1) without -s resumes the session of
-# review-<unit>-r<N-1>.txt beside it when that has a .session, and only when it ran with the same -m
-# and -e (its .args); a different or unrecorded -m/-e is refused before any round file. --fresh
+# Recheck loop: an -o named review-<unit>-r<N>.txt (N > 1) without -s resumes the session of the
+# highest earlier review-<unit>-r<M>.txt beside it with a .session (a round that failed before
+# writing one is skipped), and only when that round ran with the same -m and -e (its .args); a
+# different or unrecorded -m/-e is refused before any round file. --fresh
 # <reason> starts a new session instead, printing the reason and writing it into the .log; an
 # explicit -s wins. A resume refusal of an auto-resume names --fresh.
 #
@@ -154,14 +155,18 @@ workdir="$(cd "$workdir" && pwd -P)"
 [ -n "$title" ] || { title="$(basename "$outfile")"; [ "$job" != review ] || title="review $title"; }
 logfile="${outfile}.log"; usagefile="${outfile}.usage"
 
-prev_round() { # prev_round <out-file>: review-<unit>-r<N-1>.txt for a review-<unit>-r<N>.txt with N > 1
-  [[ $(basename "$1") =~ ^(review-.+-r)([0-9]+)\.txt$ ]] && (( 10#${BASH_REMATCH[2]} > 1 )) &&
-    echo "$(dirname "$1")/${BASH_REMATCH[1]}$((10#${BASH_REMATCH[2]} - 1)).txt"
+prev_round() { # prev_round <out-file>: for a review-<unit>-r<N>.txt, the highest earlier round of it with a .session
+  [[ $(basename "$1") =~ ^(review-.+-r)([0-9]+)\.txt$ ]] || return
+  local stem="$(dirname "$1")/${BASH_REMATCH[1]}" m
+  for ((m = 10#${BASH_REMATCH[2]} - 1; m > 0; m--)); do
+    [ ! -s "$stem$m.txt.session" ] || { echo "$stem$m.txt"; return; }
+  done
+  return 1
 }
 # A recheck resumes the previous round so the reviewer keeps what it read; a different -m/-e would
 # re-read the whole history cold, so it must start fresh on purpose.
 round_args="-m $model -e $effort"; resumed_from=""
-if [ -z "$session" ] && [ -z "$fresh" ] && prev="$(prev_round "$outfile")" && [ -s "$prev.session" ]; then
+if [ -z "$session" ] && [ -z "$fresh" ] && prev="$(prev_round "$outfile")"; then
   prev_args="$(cat "$prev.args" 2>/dev/null)"
   [ "$prev_args" = "$round_args" ] ||
     die 1 "$prev ran with ${prev_args:-unrecorded -m/-e}, not $round_args: a resume needs the same -m/-e; start fresh with --fresh \"<reason>\" and hand the reviewer $prev"

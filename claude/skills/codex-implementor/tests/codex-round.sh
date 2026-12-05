@@ -223,6 +223,10 @@ if OUT_NAME=review-B-r2.txt round 0 review --url "$dead" --no-subagents --fresh 
 then ok "--fresh skips the auto-resume and logs its reason"; else bad "--fresh" "$(cat "$TMP/err/$n")"; fi
 if OUT_NAME=review-B-r3.txt round 0 review --url "$dead" --no-subagents -e high -s 0199-uuid && grep -q "resume 0199-uuid " "$STUB_CALLS/codex"
 then ok "an explicit -s wins over the auto-resume"; else bad "explicit -s" "$(cat "$TMP/err/$n")"; fi
+prior review-D-r1.txt 0199-uuid "-m openai/gpt-6.2-sol -e medium"; echo "-m openai/gpt-6.2-sol -e medium" > "$TMP/out/review-D-r2.txt.args"
+if OUT_NAME=review-D-r3.txt round 0 review --url "$dead" --no-subagents && grep -q "resume 0199-uuid " "$STUB_CALLS/codex" &&
+   grep -q "session 0199-uuid of .*review-D-r1.txt" "$TMP/err/$n"
+then ok "a retry after a round with no session resumes the newest round that has one"; else bad "retry over a gap" "$(cat "$TMP/err/$n")"; fi
 prior review-C-r0.txt 0199-uuid "-m openai/gpt-6.2-sol -e medium"
 if OUT_NAME=review-C-r1.txt round 0 review --url "$dead" --no-subagents && ! grep -q resume "$STUB_CALLS/codex"
 then ok "recheck r1 starts fresh"; else bad "recheck r1" "$(cat "$STUB_CALLS/codex")"; fi

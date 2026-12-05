@@ -38,7 +38,7 @@
 # fix's newest report, and --fix-commits names the commits of a fix the orchestrator made, which
 # has none. It runs codex-round with --no-subagents and never -s over the worktree keyed
 # <ctx>/<unit>-fix<k>, and prints <out>/review-<unit>-fix<k>-r<N>.txt: r1 starts a fresh session and
-# codex-round resumes each later round from the previous round's .session itself.
+# codex-round resumes each later round from the newest earlier round's .session itself.
 #
 # Output: a command logs to <out>/<cmd>-<unit>-r<N>.log, or to <rounds home>/failed/<ctx>-<cmd>.log
 # before the context's out-dir is known. Success prints only the artifact path (for new, the
@@ -80,13 +80,17 @@ need() { # need <command|path>…: refuses naming the first missing dependency a
   done
 }
 
-load() { # load <ctx>: sets the context's values, never the environment's; else sets why and fails
-  local f="$home/$1" k
+load() { # load <ctx>: sets the context's <key>=<value> lines, executing nothing; else sets why and fails
+  local f="$home/$1" re="^(${keys// /|})=(.*)$" k v n=0
   for k in $keys; do unset "$k"; done
   [ -f "$f" ] && [ -r "$f" ] || { why="no round context $f; create it with bees-round new"; return 1; }
-  why=$(. "$f" 2>&1 >/dev/null; for k in $required; do [ -n "${!k:-}" ] || echo "sets no $k"; done)
-  [ -z "$why" ] || { why="round context $f is malformed: ${why//$'\n'/; }; recreate it with bees-round new"; return 1; }
-  . "$f"
+  why=""
+  while IFS= read -r v || [ -n "$v" ]; do
+    n=$((n + 1))
+    if [[ $v =~ $re ]]; then printf -v "${BASH_REMATCH[1]}" '%s' "${BASH_REMATCH[2]}"; else why+="; line $n is no <key>=<value>"; fi
+  done < "$f"
+  for k in $required; do [ -n "${!k:-}" ] || why+="; sets no $k"; done
+  [ -z "$why" ] || { why="round context $f is malformed: ${why#; }; recreate it with bees-round new"; return 1; }
 }
 
 sed_escape() { printf '%s' "$1" | sed 's/[\\&|]/\\&/g'; }
@@ -118,7 +122,8 @@ cmd_new() {
   OUT=$(mkdir -p "$OUT" && cd "$OUT" && pwd) || refuse 2 "new: cannot create out-dir $OUT"
   [ -z "$LANES" ] || LANES=$(cd "$LANES" && pwd) || refuse 2 "new: cannot resolve --lanes to a directory"
   LANES=${LANES:-$REPO/.claude/worktrees}
-  for k in $keys; do printf '%s=%q\n' "$k" "${!k}"; done > "$home/$ctx" || refuse 2 "new: cannot write $home/$ctx"
+  for k in $keys; do [[ ${!k} != *$'\n'* ]] || refuse 2 "new: $k holds a newline"; done
+  for k in $keys; do printf '%s=%s\n' "$k" "${!k}"; done > "$home/$ctx" || refuse 2 "new: cannot write $home/$ctx"
   echo "$home/$ctx"
 }
 
@@ -137,12 +142,13 @@ max_round() { # max_round <sed -E script printing rounds>: the highest round amo
   echo $((10#$n))
 }
 unit_re() { printf '%s' "${1//./\\.}"; }
+out_names() { local f; for f in "$OUT"/*; do [ ! -e "$f" ] || echo "${f##*/}"; done; } # none for a missing out-dir
 last_round() { # last_round <unit>: the highest N of <out>/review-<unit>-r<N>.txt, 0 if none
-  ls -1 "$OUT" | max_round "s/^review-$(unit_re "$1")-r([0-9]+)\.txt$/\1/p"
+  out_names | max_round "s/^review-$(unit_re "$1")-r([0-9]+)\.txt$/\1/p"
 }
 next_round() { # next_round <unit>: one past the highest round a stored brief, a result or its codex sidecar reserves
   local u; u=$(unit_re "$1")
-  echo $(($({ ls -1 "$OUT"; (cd "$WORK_REPO" && "$here/work" plan work list "$PLAN") 2>/dev/null; } |
+  echo $(($({ out_names; (cd "$WORK_REPO" && "$here/work" plan work list "$PLAN") 2>/dev/null; } |
     max_round "s/^review-$u-r([0-9]+)\.txt.*/\1/p; s/^brief-$u-(review|recheck)-r([0-9]+)\.txt$/\2/p") + 1))
 }
 
@@ -174,7 +180,7 @@ cmd_start() {
     git -C "$wt" switch -c "$branch" "$BASE" || {
       status=$?
       (cd "$WORK_REPO" && "$here/work" stop "$PLAN" "$item") ||
-        refuse "$status" "start: switching $wt to $branch failed and so did work stop, so $item may still hold its claims; release them with: cd $WORK_REPO && $here/work stop $PLAN $item"
+        refuse "$status" "start: switching $wt to $branch failed and so did work stop, so $item may still hold its claims; release them with: $(printf 'cd %q && %q stop %q %q' "$WORK_REPO" "$here/work" "$PLAN" "$item")"
       refuse "$status" "start: switching $wt to $branch failed, so $item is stopped; restart it with work item start"
     }
   fi
