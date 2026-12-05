@@ -125,6 +125,11 @@ check recheck-failure-keeps-the-log '[ $code == 4 ] && [ "$out" == "$(failure re
 STUB_SILENT=1 STUB_EXIT=6 "$ROUND" review a U-01 "$sha" >/dev/null; code=$?
 out=$("$ROUND" review a U-01 "$sha")
 check review-retry-skips-a-briefed-round '[ $code == 6 ] && [ "$out" == "$o/review-U-01-r4.txt" ]' "exit $code: $out"
+for cmd in review recheck; do
+  [ $cmd == review ] && args=(U-01 "$sha") || args=(U-01-fix1 "$sha" MAJ-01)
+  out=$("$ROUND" $cmd a --fresh "session expired" "${args[@]}"); code=$?
+  check "$cmd-fresh-reaches-codex-round" '[ $code == 0 ] && [ "$(arg "$out" --fresh)" == "session expired" ]' "exit $code: $out"
+done
 rm -rf "$TMP/out-b"; sha=$(git -C "$TMP/repo-b/.claude/worktrees/lane-1" rev-parse HEAD)
 out=$("$ROUND" review b U-01 "$sha" 2>&1); code=$?
 check review-without-out-dir-prints-one-line '[ $code == 0 ] && [ "$(wc -l <<<"$out")" -eq 1 ] && [ -f "$out" ]' "exit $code: $out"

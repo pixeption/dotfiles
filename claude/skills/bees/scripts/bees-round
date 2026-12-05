@@ -5,8 +5,8 @@
 #   bees-round new <ctx> --work-repo <dir> --plan <stem> --branch <prefix> --out <dir>
 #                  [--repo <dir> --repo-name <name>] [--base <branch>] [--lanes <dir>] [--effort <e>]
 #   bees-round start <ctx> [--resume] [--round <N>] <item> <lane> [note]
-#   bees-round review <ctx> <unit> <sha> [note]
-#   bees-round recheck <ctx> <unit>-fix<k> <sha> <ids> [--fix-commits <sha>[,<sha>…]]
+#   bees-round review <ctx> [--fresh <reason>] <unit> <sha> [note]
+#   bees-round recheck <ctx> [--fresh <reason>] <unit>-fix<k> <sha> <ids> [--fix-commits <sha>[,<sha>…]]
 #   bees-round --help
 #
 # new writes the context <rounds home>/<ctx>; every other command reads only that file, never the
@@ -39,6 +39,8 @@
 # has none. It runs codex-round with --no-subagents and never -s over the worktree keyed
 # <ctx>/<unit>-fix<k>, and prints <out>/review-<unit>-fix<k>-r<N>.txt: r1 starts a fresh session and
 # codex-round resumes each later round from the newest earlier round's .session itself.
+# --fresh <reason> on review or recheck reaches codex-round, which then starts a new session instead
+# of resuming one, e.g. after it refused to resume an expired session and named --fresh.
 #
 # Output: a command logs to <out>/<cmd>-<unit>-r<N>.log, or to <rounds home>/failed/<ctx>-<cmd>.log
 # before the context's out-dir is known. Success prints only the artifact path (for new, the
@@ -159,6 +161,12 @@ codex_review() { # codex_review <unit> <sha> <brief> [codex-round args…]: prin
   echo "$out"
 }
 
+fresh_opt() { # fresh_opt <args…>: sets fresh to a leading --fresh <reason>, fresh_ok=0 when its reason is missing
+  fresh=(); fresh_ok=1
+  [ "${1:-}" = --fresh ] || return 0
+  fresh=(--fresh "${2:-}"); [ -n "${2:-}" ] || fresh_ok=0
+}
+
 common_dir() { (cd "$1" && cd "$(git rev-parse --git-common-dir)" && pwd -P); }
 
 need_review() { need git sed awk python3 "$here/bees-brief" "$here/bees-review-worktree" "$codex_round" "$templates/$1"; }
@@ -195,7 +203,7 @@ cmd_review() {
   base=$(git -C "$REPO" merge-base "$BASE" "$sha") || return
   path=$(fill "$templates/round-review.txt" unit "$unit" base "$base" sha "$sha" branch "$BRANCH/$unit" note "$note" |
     run_brief --plan "$PLAN" --units "$unit" --kind review --codex --round "$round") || return
-  codex_review "$unit" "$sha" "$path"
+  codex_review "$unit" "$sha" "$path" ${fresh[@]+"${fresh[@]}"}
 }
 
 cmd_recheck() {
@@ -207,7 +215,7 @@ cmd_recheck() {
   path=$({ fill "$templates/round-recheck.txt" unit "$fix" ids "$ids" base "$base" sha "$sha" branch "$BRANCH/$unit" review "$OUT/review-$unit-r$m.txt"
     [ -z "$commits" ] || echo "Fix commits: $commits"; } |
     run_brief --work "$PLAN" --units "$fix" --kind recheck --codex --round "$round") || return
-  codex_review "$fix" "$sha" "$path" --no-subagents
+  codex_review "$fix" "$sha" "$path" --no-subagents ${fresh[@]+"${fresh[@]}"}
 }
 
 enter() { # enter <cmd> <ctx> <args ok: 1|0> <usage>: loads the context, else fails with a log under failed/
@@ -234,14 +242,14 @@ case ${1:-} in
     enter start "$ctx" $ok "[--resume] [--round <N>] <item> <lane> [note]"
     logged start "$OUT/start-$1-r$round.log" cmd_start "$@" ;;
   review)
-    shift 2
-    enter review "$ctx" $(($# >= 2 && $# <= 3)) "<unit> <sha> [note]"
+    shift 2; fresh_opt "$@"; shift ${#fresh[@]} || shift $#
+    enter review "$ctx" $((fresh_ok && $# >= 2 && $# <= 3)) "[--fresh <reason>] <unit> <sha> [note]"
     round=$(next_round "$1")
     logged review "$OUT/review-$1-r$round.log" cmd_review "$@" ;;
   recheck)
-    shift 2
-    ok=0; [[ ${1:-} =~ -fix[0-9]+$ ]] && { [ $# -eq 3 ] || [ "$#:${4:-}" = 5:--fix-commits ]; } && ok=1
-    enter recheck "$ctx" $ok "<unit>-fix<k> <sha> <ids> [--fix-commits <sha>[,<sha>…]]"
+    shift 2; fresh_opt "$@"; shift ${#fresh[@]} || shift $#
+    ok=0; [ $fresh_ok == 1 ] && [[ ${1:-} =~ -fix[0-9]+$ ]] && { [ $# -eq 3 ] || [ "$#:${4:-}" = 5:--fix-commits ]; } && ok=1
+    enter recheck "$ctx" $ok "[--fresh <reason>] <unit>-fix<k> <sha> <ids> [--fix-commits <sha>[,<sha>…]]"
     round=$(next_round "$1")
     logged recheck "$OUT/recheck-$1-r$round.log" cmd_recheck "$@" ;;
   *) usage >&2; exit 2 ;;
