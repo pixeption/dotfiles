@@ -322,7 +322,7 @@ whose section the step names:
 - **Owner decisions are proposals**, in place of `Q<n>` lines and DESIGN rows. File each owner
   decision as a proposal with its home, Why and default. Write the Why in plain words and give a
   concrete example of the problem this proposal solves, so the owner can decide without following
-  references. IDs can back up the explanation; they cannot replace it. Show every proposed edit together with
+  references. IDs can back up the explanation; they cannot replace it. Every proposal carries a nonblank description in plain words saying what is proposed and what the owner does. Show every proposed edit together with
   `work proposal show-batch <ids>` and accept that batch on the owner's yes. Check each owner
   request against the specs it touches when it arrives, since a rule the specs contradict is
   breached by the very work it asks for: play a contradiction back once. A request in the

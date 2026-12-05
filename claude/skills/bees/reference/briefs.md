@@ -96,7 +96,7 @@ An advisor decides only within the approved brief and the owner's rules; a quest
 changed comes back `Cannot decide`. Log each answer `- <date> [<ID>] decision: <answer> (<report>)`, then re-brief per "Continue or spawn" with the STOP report and
 the decision. A unit blocked again after an advised way through gets an `owner:` line.
 
-**Question shape**, the one form of every owner question in an unmigrated repo (copied into `templates/status.md`); on the work tool a question is a proposal (SKILL.md "Repos on the work tool"):
+**Question shape**, the one form of every owner question in an unmigrated repo (copied into `templates/status.md`); on the work tool a question is a proposal (SKILL.md "Repos on the work tool"), filed when found and carried by a handoff only as its PROP id ([handoff.md "Checklist"](handoff.md#checklist)):
 
 `- owner: Q<n> · <decision> — A: <option> (<cost>) · B: <option> (<cost>) — default A[ — rule <area> <new|ID>: "<exact wording>"] — <blocks <ID> | default taken in <ID>>`
 
