@@ -38,9 +38,8 @@ successor could only wait and the relay pays every report twice.
       names, plan stems and plan-less entry IDs, even when no unit is in flight; for each
       in-flight unit, also its lane and out-file or report path; this relay's name; the owner
       rules the tool does not record — and pass it by path.
-- [ ] On the work tool, every owner decision found is already filed as a proposal (`work file
-      proposal`) the moment it was found, and the handoff names only its PROP id, never the
-      question itself, since a question carried as a line never reaches the owner's needs-you list.
+- [ ] On the work tool, name only the PROP id in the handoff, since questions carried as notes
+      never reach needs-you.
 - [ ] Log `handoff: <tab name>` through SKILL.md "Repos on the work tool" when the plan is on the tool.
       On the legacy route, log it without committing and follow the commit-cadence link in SKILL.md
       "Status and acceptance".
