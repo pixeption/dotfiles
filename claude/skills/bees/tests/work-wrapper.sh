@@ -62,7 +62,7 @@ check tool-brief-stored '[ $code == 0 ] && grep -qx brief-U-01-impl-r1.txt <<<"$
 section=$(grep -m1 "plan show p --doc | sed -En '/^### U-01" "$W/brief.txt")
 ready=$(head -1 <<<"$out" | sed 's/ · .*//')
 check tool-brief-hands-off-one-ready-file '[ "$(grep -c "^Hand-off: Read $ready and do what it says.$" <<<"$out")" == 1 ] && [ "$(grep -oF "$ready" <<<"$out" | wc -l)" -eq 2 ] && cmp -s "$ready" "$W/brief.txt"' "$out"
-check tool-brief-points-through-tool '[ -n "$section" ] && (cd "$S2" && eval "$section") | grep -q SECTION-BODY' "pointer: ${section:-none}"
+check tool-brief-points-through-tool '[ -n "$section" ] && (cd / && eval "$section") | grep -q SECTION-BODY' "pointer: ${section:-none}"
 echo FIX-EVIDENCE > "$W/report-U-01-fix1-fix-r1.md"; (cd "$S2" && "$SCRIPTS/work" plan work put p "$W/report-U-01-fix1-fix-r1.md")
 out=$(brief "$S2" --work p --units U-01-fix1 --kind recheck); code=$?
 fixed=$(grep -o '^Fix report: [^ ]*' "$(head -1 <<<"$out" | sed 's/ · .*//')" | cut -d' ' -f3)
