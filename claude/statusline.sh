@@ -18,8 +18,6 @@ fi
 model=$(echo "$input" | jq -r '.model.display_name // empty')
 effort=$(echo "$input" | jq -r '.effort.level // empty')
 cwd=$(echo "$input" | jq -r '.workspace.current_dir // .cwd // empty')
-dir=""
-[ -n "$cwd" ] && dir=$(basename "$cwd")
 branch=$(git -C "$cwd" --no-optional-locks branch --show-current 2>/dev/null)
 five_hour=$(echo "$input" | jq -r '.rate_limits.five_hour.used_percentage // empty')
 five_hour_reset=$(echo "$input" | jq -r '.rate_limits.five_hour.resets_at // empty')
@@ -33,7 +31,7 @@ cache_expires=$(echo "$input" | jq -r '.prompt_cache.expires_at // empty')
 
 # ANSI styles
 RESET=$'\033[0m'; DIM=$'\033[2m'; BOLD=$'\033[1m'
-CYAN=$'\033[36m'; BLUE=$'\033[34m'; GREEN=$'\033[32m'; YELLOW=$'\033[33m'; RED=$'\033[31m'
+CYAN=$'\033[36m';GREEN=$'\033[32m'; YELLOW=$'\033[33m'; RED=$'\033[31m'
 
 human() {
   awk -v n="$1" 'BEGIN { if (n >= 1000) printf "%.0fk", n / 1000; else printf "%d", n }'
@@ -77,24 +75,26 @@ model_seg="${BOLD}${CYAN}${model}${RESET}"
 [ -n "$effort" ] && model_seg="$model_seg ${DIM}${effort}${RESET}"
 add "$model_seg" "$model"
 
-add "${BOLD}${BLUE}${dir}${RESET}" "$dir"
 add "${GREEN}${branch}${RESET}" "$branch"
-
-[ -n "$five_hour" ] && limit_seg "5h" "$five_hour" "$five_hour_reset"
-[ -n "$seven_day" ] && limit_seg "7d" "$seven_day" "$seven_day_reset"
 
 if [ -n "$ctx_used" ] && [ -n "$ctx_size" ]; then
   ratio=$(awk -v u="$ctx_used" -v s="$ctx_size" 'BEGIN { if (s > 0) printf "%.0f", (u / s) * 100; else print 0 }')
   c=$(pct_color "$ratio")
-  add "${DIM}ctx:${RESET} ${c}$(human "$ctx_used")/$(human "$ctx_size")${RESET}" "$ctx_used"
+  add "${DIM}ctx:${RESET} ${c}$(human "$ctx_used")${RESET}" "$ctx_used"
 fi
 
 if [ -n "$cache_ttl" ]; then
   if [ "$cache_warm" = true ] && [ -n "$cache_expires" ]; then
-    add "${DIM}cache:${RESET} ${GREEN}${cache_ttl}${RESET} ${DIM}($(remaining "$cache_expires"))${RESET}" "$cache_ttl"
+    add "⏳${GREEN}$(remaining "$cache_expires")${RESET}" "$cache_ttl"
   else
-    add "${DIM}cache:${RESET} ${RED}cold${RESET} ${DIM}(${cache_ttl})${RESET}" "$cache_ttl"
+    add "⏳${RED}cold${RESET}" "$cache_ttl"
   fi
 fi
 
 printf '%s\n' "$output"
+output=""
+
+[ -n "$five_hour" ] && limit_seg "5h" "$five_hour" "$five_hour_reset"
+[ -n "$seven_day" ] && limit_seg "7d" "$seven_day" "$seven_day_reset"
+
+[ -z "$output" ] || printf '%s\n' "$output"
