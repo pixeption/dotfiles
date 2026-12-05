@@ -34,7 +34,7 @@ needs Fixes: and Filter: lines and Review: (the review report and finding ids; t
 filter) or Gate: (the gate evidence, tested SHA and failing checks; the repair's verification
 filter). A gate repair of unknown cause is a codex diagnosis first
 (--kind advise); its recheck names the same gate evidence. A recheck names its fix unit's newest
-report-<units>-fix-r<N>.md (fetched to a scratch file on the tool), so evidence the fix recorded
+report-<units>[-fix<n>]-fix-r<N>.md (fetched to a scratch file on the tool), so evidence the fix recorded
 outside its diff is checked; a fix the orchestrator made itself has no report, so its recheck's
 stdin names the commits on a Fix commits: line instead, and a recheck with neither fails.
 --codex, for --kind review or recheck, briefs a codex round's -p: codex-round keeps only the final
@@ -180,8 +180,8 @@ def standing_rules(role):
 
 def newest_fix_report():
     """The fix unit's newest report, copied to the scratch dir when it is stored on the tool."""
-    pattern = re.compile(rf"report-{re.escape('_'.join(units))}-fix-r(\d+)\.md")
-    rounds = {int(m[1]): n for n in stored if (m := pattern.fullmatch(n))}
+    pattern = re.compile(rf"report-{re.escape('_'.join(units))}(?:-fix(\d+))?-fix-r(\d+)\.md")
+    rounds = {(int(m[2]), int(m[1] or 0)): n for n in stored if (m := pattern.fullmatch(n))}
     if not rounds:
         return None
     name = rounds[max(rounds)]
@@ -228,15 +228,15 @@ if a.codex and a.kind not in ("review", "recheck"):
     fail("--codex is for --kind review or recheck: a codex round's -p")
 if a.round < 1:
     fail("--round starts at 1")
-body = sys.stdin.read().strip()
 wrong_form = a.plan and a.kind in WORK_ONLY
+if wrong_form and a.kind != "fix":
+    fail(f"--kind {a.kind} takes --work <plan>.work, not --plan: a fix unit has no plan section")
+body = sys.stdin.read().strip()
 if a.kind == "fix":
     missing = missing_fix_labels(body)
     problems = (["takes --work <plan>.work, not --plan"] if wrong_form else []) + ([f"needs {', '.join(missing)} on stdin"] if missing else [])
     if problems:
         fail(f"--kind fix {'; '.join(problems)}")
-if wrong_form:
-    fail(f"--kind {a.kind} takes --work <plan>.work, not --plan: a fix unit has no plan section")
 has_requirements = False
 if a.plan and a.kind != "run":
     plan_text = work("plan", "show", stem, "--doc") if stem else read(a.plan)

@@ -115,6 +115,8 @@ has "codex recheck keeps the fix report pointer" "$c" "Fix report: " 1
 out=$(echo x | "$SCRIPT" --work "$W" --units U-09 --kind advise --codex 2>&1)
 if [[ "$out" == *"--codex is for --kind review or recheck"* ]]; then ok "--codex is refused outside review and recheck"; else bad "--codex for advise: [$out]"; fi
 has "a recheck names its fix's newest report" "$(fixbrief --work "$W" --units U-06-fix1 --kind recheck)" "Fix report: $(cd "$W" && pwd -P)/report-U-06-fix1-fix-r91.md" 1
+f=$(fixbrief --work "$W" --units U-10-fix1 --kind fix); : > "$(dirname "$f")/report-U-10-fix1-fix-r1.md"
+has "an item's recheck finds its fix unit's report" "$(fixbrief --work "$W" --units U-10 --kind recheck)" "Fix report: $(cd "$W" && pwd -P)/report-U-10-fix1-fix-r1.md" 1
 for lead in "" $'Fix commits:\n'; do
   case=${lead:+ and an empty Fix commits: line}
   if out=$(printf '%s%s\n' "$lead" "$REVIEW_FIX" | "$SCRIPT" --work "$W" --units U-07-fix1 --kind recheck 2>&1); then bad "a recheck without a fix report$case accepted"
