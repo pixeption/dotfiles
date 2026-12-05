@@ -2,17 +2,18 @@
 # Run a command over a detached worktree of <repo> at <rev>, then remove the worktree however the
 # command ends, so an interrupted review leaves nothing behind.
 #
-#   bees-review-worktree [--key <unit>] <repo> <rev> <command> [args...]
+#   bees-review-worktree [--key <stem>/<item>] <repo> <rev> <command> [args...]
 #
 # Each argument that is exactly {} is replaced by the worktree's path. The worktree lives in a fresh
 # mktemp -d dir, never under a lanes root, where a lane tool would list it as a broken lane. With
-# --key it lives at the same $TMPDIR/bees-review/<unit> path every round, because codex-round resumes
-# a recheck's session only in the directory the previous review ran in.
+# --key it lives at the same $TMPDIR/bees-review/<key> path every round, because codex-round resumes
+# a recheck's session only in the directory the previous review ran in; a key names the plan stem
+# and the item, since two plans can share an item ID.
 # Exits with the command's exit code.
 set -euo pipefail
 key=""
 [ "${1:-}" = --key ] && { key=${2:?--key needs a unit}; shift 2; }
-[ $# -ge 3 ] || { echo "usage: bees-review-worktree [--key <unit>] <repo> <rev> <command> [args...]" >&2; exit 2; }
+[ $# -ge 3 ] || { echo "usage: bees-review-worktree [--key <stem>/<item>] <repo> <rev> <command> [args...]" >&2; exit 2; }
 command -v git >/dev/null || { echo "bees-review-worktree: git not found; install git" >&2; exit 2; }
 repo=$1 rev=$2; shift 2
 if [ -n "$key" ]; then

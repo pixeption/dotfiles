@@ -22,4 +22,7 @@ seen=$(cat "$TMP/seen")
 "$SCRIPT" --key u1 "$repo" HEAD sh -c 'echo "$1" > "$2"' _ {} "$TMP/k2"
 [ -s "$TMP/k1" ] && [ "$(cat "$TMP/k1")" = "$(cat "$TMP/k2")" ] && [ ! -e "$(cat "$TMP/k1")" ] &&
   ok "--key reuses one path across rounds" || bad "--key paths: $(cat "$TMP/k1" "$TMP/k2")"
+nested() { "$SCRIPT" --key tb3/STEP-03 "$repo" HEAD "$SCRIPT" --key "$1" "$repo" HEAD true 2>/dev/null; }
+nested tb2/STEP-03 && ok "two plans' same item review at once" || bad "tb2/STEP-03 collided with tb3/STEP-03"
+nested tb3/STEP-03; [ $? = 2 ] && ok "one plan's item stays exclusive" || bad "a second tb3/STEP-03 review ran"
 exit $fail
