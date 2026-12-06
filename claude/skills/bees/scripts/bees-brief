@@ -18,8 +18,9 @@ with the report path. --work <dir> replaces --plan when there is no plan section
 Plans are Markdown files (the tool has no plans): the plan doc is read and pointed at directly.
 --entry <ID>, for a plan-less entry and kinds impl, fix, review and recheck only, points at `work
 show <ID>` and `work show <SPEC>` for each of the entry's specs as the acceptance and verification
-instead of plan sections; brief and report go to one scratch dir per repo and entry, and nothing is
-stored: a worker never writes work state, so the orchestrator attaches its report or handoff with
+instead of plan sections; a fix's and recheck's brief and report go to one scratch dir per repo
+and entry, other kinds' to a fresh one, so an unpublished impl or review round reserves nothing;
+nothing is stored: a worker never writes work state, so the orchestrator attaches its report or handoff with
 `bees-round attach`. A round already attached to the entry is taken, as one in the scratch dir is.
 A recheck takes its fix report from the scratch dir, where the fix wrote it, since the tool
 attaches files but never hands them back.
@@ -181,6 +182,13 @@ def shared_scratch(key):
     return path
 
 
+def entry_scratch():
+    """Fix and recheck share a dir so the recheck finds the fix report; other kinds reserve no round there."""
+    if a.kind in WORK_ONLY:
+        return shared_scratch(a.entry)
+    return pathlib.Path(tempfile.mkdtemp(prefix=f"bees-brief-{a.entry}-"))
+
+
 def fill(text, values, used):
     def sub(m):
         if m.group(1) in values:
@@ -243,7 +251,7 @@ has_requirements = bool(REQUIREMENTS.search(plan_text))
 role = ROLE[a.kind]
 name = f"{'_'.join(units)}-{a.kind}-r{a.round}"
 entry = json.loads(work("show", a.entry, "--json")) if a.entry else {}
-brief_dir = shared_scratch(a.entry) if a.entry else (a.work or a.plan.with_suffix(".work")).resolve()
+brief_dir = entry_scratch() if a.entry else (a.work or a.plan.with_suffix(".work")).resolve()
 brief, report = brief_dir / f"brief-{name}.txt", brief_dir / f"report-{name}.md"
 stored = set(entry.get("attachments", [])) | {p.name for p in brief_dir.glob("*")}
 if brief.name in stored:
