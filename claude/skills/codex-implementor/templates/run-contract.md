@@ -9,7 +9,8 @@
   since a foreground Bash call is capped near 270 s.
 
 ## Return
-Per command: the command verbatim, its exit code, and unity-suite's count line with its
-`report: <path> · finished <HH:MM>` line, or the XML path(s) it wrote.
+Per command: the command verbatim, its exit code, and the result lines its runner prints, verbatim
+(unity-suite's count line and `report: <path> · finished <HH:MM>` line, or a gate script's
+package lines and final verdict line), or the XML path(s) it wrote.
 Then `Outcome: Done | Blocked` with one clause of substance. Your last line is exactly:
 BEES: results=<unit>:<done|blocked>:-
