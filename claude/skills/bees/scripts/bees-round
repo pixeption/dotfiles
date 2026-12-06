@@ -39,7 +39,8 @@
 # unit reserves (in <out>, <plan>.work or the entry's attachments), so a round that failed midway is
 # never reused. review and recheck claim N by creating <out>/review-<unit>-r<N>.txt.reserved
 # exclusively before logging, moving to N+1 while another command holds it, so contexts sharing an
-# out-dir never share a round.
+# out-dir never share a round; the file holds the context's name, so codex-round resumes only
+# that context's rounds.
 # recheck briefs a codex recheck of fix unit <unit>-fix<k> (bees "Fixes") from
 # templates/round-recheck.txt, naming the unit's newest review as the findings; bees-brief adds the
 # fix's newest report, and --fix-commits names the commits of a fix the orchestrator made, which
@@ -197,7 +198,7 @@ next_round() { # next_round <unit>: one past the highest round a stored brief, r
 reserve() { # reserve <unit>: sets round to the next round no other command holds, created exclusively as <out>/review-<unit>-r<N>.txt.reserved
   local f
   mkdir -p "$OUT" 2>/dev/null && round=$(next_round "$1") || return
-  until f="$OUT/review-$1-r$round.txt.reserved"; (set -C; : > "$f") 2>/dev/null; do
+  until f="$OUT/review-$1-r$round.txt.reserved"; (set -C; echo "$ctx" > "$f") 2>/dev/null; do
     [ -e "$f" ] || return 1
     round=$((round + 1))
   done

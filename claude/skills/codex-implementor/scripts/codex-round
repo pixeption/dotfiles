@@ -155,11 +155,12 @@ workdir="$(cd "$workdir" && pwd -P)"
 [ -n "$title" ] || { title="$(basename "$outfile")"; [ "$job" != review ] || title="review $title"; }
 logfile="${outfile}.log"; usagefile="${outfile}.usage"
 
-prev_round() { # prev_round <out-file>: for a review-<unit>-r<N>.txt, the highest earlier round of it with a .session
+owner() { cat "$1.reserved" 2>/dev/null; } # owner <out-file>: the context that reserved its round, if any
+prev_round() { # prev_round <out-file>: for a review-<unit>-r<N>.txt, the highest earlier round of it, by the same owner, with a .session
   [[ $(basename "$1") =~ ^(review-.+-r)([0-9]+)\.txt$ ]] || return
   local stem="$(dirname "$1")/${BASH_REMATCH[1]}" m
   for ((m = 10#${BASH_REMATCH[2]} - 1; m > 0; m--)); do
-    [ ! -s "$stem$m.txt.session" ] || { echo "$stem$m.txt"; return; }
+    [ ! -s "$stem$m.txt.session" ] || [ "$(owner "$stem$m.txt")" != "$(owner "$1")" ] || { echo "$stem$m.txt"; return; }
   done
   return 1
 }
