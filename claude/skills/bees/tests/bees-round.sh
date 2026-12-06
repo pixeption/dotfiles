@@ -152,7 +152,7 @@ for cmd in review recheck; do
   check "$cmd-fresh-reaches-codex-round" '[ $code == 0 ] && [ "$(arg "$out" --fresh)" == "session expired" ]' "exit $code: $out"
 done
 logs=$(ls "$BEES_ROUND_HOME/failed"); out=$("$ROUND" recheck --help 2>"$TMP/recheck-help.err"); code=$?
-check recheck-help-prints-only-its-synopsis '[ $code == 0 ] && [ "$out" == "  bees-round recheck <ctx> [--fresh <reason>] <unit>-fix<k> <sha> <id>[,<id>…] [--fix-commits <sha>[,<sha>…]]" ] && [ "$(ls "$BEES_ROUND_HOME/failed")" == "$logs" ] && [ ! -s "$TMP/recheck-help.err" ]' "exit $code: $out"
+check recheck-help-prints-only-its-synopsis '[ $code == 0 ] && [ "$out" == "  bees-round recheck <ctx> [--fresh <reason>] [--from <sha>] <unit>-fix<k> <sha> <id>[,<id>…] [--fix-commits <sha>[,<sha>…]]" ] && [ "$(ls "$BEES_ROUND_HOME/failed")" == "$logs" ] && [ ! -s "$TMP/recheck-help.err" ]' "exit $code: $out"
 out=$("$ROUND" bogus --help 2>&1); code=$?
 check unknown-command-help-fails-with-the-manual '[ $code == 2 ] && [[ $out == *"bees-round recheck <ctx>"* ]] && [ "$(ls "$BEES_ROUND_HOME/failed")" == "$logs" ]' "exit $code: $out"
 shb=$(git -C "$TMP/repo-b/.claude/worktrees/lane-1" rev-parse HEAD); rel="$TMP/release"
@@ -188,6 +188,14 @@ unset STUB_RUN
 touch "$TMP/never"
 out=$("$ROUND" reviews nope:U-02:"$sha" a:U-02:"$sha"); code=$?; sum=${out##*; log }
 check reviews-run-past-a-missing-first-context '[ $code == 2 ] && [[ $sum == $BEES_ROUND_HOME/reviews-* ]] && grep -q "^a U-02 exit 0 $o/review-U-02-r" "$sum" && grep -Fxq "nope U-02 exit 2 $BEES_ROUND_HOME/failed/nope-review.log" "$sum"' "exit $code: $out; $(cat "$sum" 2>/dev/null)"
+landed=$(git -C "$TMP/repo-a" rev-parse main); tip=$(git -C "$TMP/repo-a" commit-tree "$sha^{tree}" -p "$sha" -m tip)
+for cmd in review recheck; do
+  [ $cmd == review ] && unit=U-02 rest=() || unit=U-01-fix1 rest=(MAJ-01)
+  out=$("$ROUND" $cmd a $unit "$landed" "${rest[@]}"); code=$?
+  check "$cmd-of-a-landed-sha-names-from" '[ $code == 2 ] && [[ $out == *"$landed is already on main"*"--from <sha>"* ]]' "exit $code: $out"
+  out=$("$ROUND" $cmd a --from "$sha" $unit "$tip" "${rest[@]}"); code=$?
+  check "$cmd-from-sets-the-range-start" '[ $code == 0 ] && grep -qF "$sha..$tip" "$(arg "$out" -p)"' "exit $code: $out"
+done
 rm -rf "$TMP/out-b"; sha=$(git -C "$TMP/repo-b/.claude/worktrees/lane-1" rev-parse HEAD)
 out=$("$ROUND" review b U-01 "$sha" 2>&1); code=$?
 check review-without-out-dir-prints-one-line '[ $code == 0 ] && [ "$(wc -l <<<"$out")" -eq 1 ] && [ -f "$out" ]' "exit $code: $out"
@@ -198,7 +206,7 @@ if want entry; then
 SK="$TMP/skills/bees"; mkdir -p "$SK"; cp -R "$here/../scripts" "$here/../templates" "$SK/"; ln -s "$here/../../codex-implementor" "$TMP/skills/"
 printf 'import json,os,sys; d=json.load(sys.stdin); d["attachments"]=d.get("attachments",[])+[os.environ["STUB_ATTACHMENT"]]; print(json.dumps(d))\n' > "$TMP/stub-attachment.py"
 printf '#!/bin/sh\necho "$*" >> %s\n[ "$1:${FAIL_ATTACH:-}" != attach:1 ] || exit 7\n[ "$1:${STUB_ATTACHMENT:+stub}" != show:stub ] || { %s "$@" | python3 %s; exit; }\nexec %s "$@"\n' "$TMP/work.argv" "$here/../scripts/work" "$TMP/stub-attachment.py" "$here/../scripts/work" > "$SK/scripts/work"
-out=$("$SK/scripts/bees-round" start a U-03 lane-3 && "$SK/scripts/bees-round" review a U-03 "$(git -C "$A" rev-parse HEAD)"); code=$?
+out=$("$SK/scripts/bees-round" start a U-03 lane-3 && git -C "$A/.claude/worktrees/lane-3" commit -q --allow-empty -m work && "$SK/scripts/bees-round" review a U-03 "$(git -C "$A/.claude/worktrees/lane-3" rev-parse HEAD)"); code=$?
 check plan-context-calls-no-tool '[ $code == 0 ] && [ ! -e "$TMP/work.argv" ]' "exit $code: $out; $(cat "$TMP/work.argv" 2>/dev/null)"
 id=$(work "$A" file task lone | sed -n 's/^filed \([^ ]*\) .*/\1/p')
 lane="$A/.claude/worktrees/lane-4"; git -C "$A" worktree add -q --detach "$lane"

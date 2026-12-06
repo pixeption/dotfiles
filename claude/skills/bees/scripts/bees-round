@@ -5,8 +5,8 @@
 #   bees-round new <ctx> --work-repo <dir> (--plan <plan.md> | --entry <ID>) --branch <prefix> --out <dir>
 #                  [--repo <dir>] [--base <branch>] [--lanes <dir>] [--effort <e>]
 #   bees-round start <ctx> [--resume] [--round <N>] <item> <lane> [note]
-#   bees-round review <ctx> [--fresh <reason>] <unit> <sha> [note]
-#   bees-round recheck <ctx> [--fresh <reason>] <unit>-fix<k> <sha> <id>[,<id>…] [--fix-commits <sha>[,<sha>…]]
+#   bees-round review <ctx> [--fresh <reason>] [--from <sha>] <unit> <sha> [note]
+#   bees-round recheck <ctx> [--fresh <reason>] [--from <sha>] <unit>-fix<k> <sha> <id>[,<id>…] [--fix-commits <sha>[,<sha>…]]
 #   bees-round reviews <ctx>:<unit>:<sha>…
 #   bees-round attach <ctx> <file>
 #   bees-round [<cmd>] --help
@@ -35,7 +35,7 @@
 # with start's stdin (its Review:/Fixes:/Filter: lines) after the template. If the brief fails,
 # start deletes the branch it made, switches the lane back and releases a claim it took.
 #
-# review briefs a codex review of <merge-base of <base> and <sha>>..<sha> from
+# review briefs a codex review of <start>..<sha> from
 # templates/round-review.txt and runs codex-round over a review worktree keyed <ctx>/<unit>; it
 # prints <out>/review-<unit>-r<N>.txt, N one past the highest round a stored brief or review of the
 # unit reserves (in <out>, <plan>.work or the entry's attachments), so a round that failed midway is
@@ -49,6 +49,8 @@
 # has none. It runs codex-round with --no-subagents and never -s over the worktree keyed
 # <ctx>/<unit>-fix<k>, and prints <out>/review-<unit>-fix<k>-r<N>.txt: r1 starts a fresh session and
 # codex-round resumes each later round from the newest earlier round's .session itself.
+# <start> is --from's commit, else the merge-base of <base> and <sha>; a <sha> already on <base>
+# without --from is refused naming --from, since its range would be empty (e.g. after landing).
 # review and recheck resolve <sha> once, before briefing, so the review and its brief name one
 # commit; in an entry context a successful one attaches its out-file to the entry.
 # reviews runs one `review` per tuple in parallel, each in its own process group, the tuples naming
@@ -223,6 +225,12 @@ fresh_opt() { # fresh_opt <args…>: sets fresh to a leading --fresh <reason>, f
   fresh=(--fresh "${2:-}"); [ -n "${2:-}" ] || fresh_ok=0
 }
 
+from_opt() { # from_opt <args…>: sets from to a leading --from <sha>, from_ok=0 when its sha is missing
+  from=""; from_ok=1
+  [ "${1:-}" = --from ] || return 0
+  from=${2:-}; [ -n "$from" ] || from_ok=0
+}
+
 common_dir() { (cd "$1" && cd "$(git rev-parse --git-common-dir)" && pwd -P); }
 
 need_review() { need git sed awk python3 "$here/bees-brief" "$here/bees-review-worktree" "$codex_round" "$templates/$1"; }
@@ -269,6 +277,13 @@ cmd_start() {
 }
 
 resolve() { git -C "$REPO" rev-parse -q --verify "$1^{commit}" || { echo "no commit $1 in $REPO" >&2; return 2; }; }
+range_start() { # range_start <sha>: --from's commit, else the merge-base of <base> and <sha>, refused when that is <sha> itself
+  local b
+  [ -z "$from" ] || { resolve "$from"; return; }
+  b=$(git -C "$REPO" merge-base "$BASE" "$1") || return
+  [ "$b" != "$1" ] || { echo "bees-round: $1 is already on $BASE, so its range is empty; pass --from <sha> to set the range start" >&2; return 2; }
+  echo "$b"
+}
 publish() { # publish <out-file>: attaches it to the entry in an entry context, then prints it
   [ -z "$ENTRY" ] || work_in attach "$ENTRY" "$1" || return
   echo "$1"
@@ -277,7 +292,7 @@ publish() { # publish <out-file>: attaches it to the entry in an entry context, 
 cmd_review() {
   local unit=$1 note=${3:-} sha base path out="$OUT/review-$1-r$round.txt"
   need_review round-review.txt
-  sha=$(resolve "$2") && base=$(git -C "$REPO" merge-base "$BASE" "$sha") || return
+  sha=$(resolve "$2") && base=$(range_start "$sha") || return
   path=$(fill "$templates/round-review.txt" unit "$unit" base "$base" sha "$sha" branch "$BRANCH/$unit" note "$note" |
     run_brief "${scope[@]}" --units "$unit" --kind review --codex --round "$round") || return
   codex_review "$unit" "$sha" "$path" ${fresh[@]+"${fresh[@]}"} || return
@@ -317,7 +332,7 @@ cmd_recheck() {
   need_review round-recheck.txt
   m=$(last_round "$unit")
   [ "$m" -gt 0 ] || refuse 2 "recheck: no review-$unit-r<N>.txt in $OUT to recheck"
-  sha=$(resolve "$2") && base=$(git -C "$REPO" merge-base "$BASE" "$sha") || return
+  sha=$(resolve "$2") && base=$(range_start "$sha") || return
   path=$({ fill "$templates/round-recheck.txt" unit "$fix" ids "$ids" base "$base" sha "$sha" branch "$BRANCH/$unit" review "$OUT/review-$unit-r$m.txt"
     [ -z "$commits" ] || echo "Fix commits: $commits"; } |
     run_brief "${where[@]}" --units "$fix" --kind recheck --codex --round "$round") || return
@@ -363,8 +378,8 @@ case ${1:-} in
     enter start "$ctx" $ok "[--resume] [--round <N>] <item> <lane> [note]"
     logged start "$OUT/start-$1-r$round.log" cmd_start "$@" ;;
   review)
-    shift 2; fresh_opt "$@"; shift ${#fresh[@]} || shift $#
-    enter review "$ctx" $((fresh_ok && $# >= 2 && $# <= 3)) "[--fresh <reason>] <unit> <sha> [note]"
+    shift 2; fresh_opt "$@"; shift ${#fresh[@]} || shift $#; from_opt "$@"; [ -z "$from" ] || shift 2
+    enter review "$ctx" $((fresh_ok && from_ok && $# >= 2 && $# <= 3)) "[--fresh <reason>] [--from <sha>] <unit> <sha> [note]"
     reserve "$1" || logged review "$home/failed/$ctx-review.log" refuse 1 "review: cannot reserve a round of $1 in $OUT"
     logged review "$OUT/review-$1-r$round.log" cmd_review "$@" ;;
   reviews)
@@ -379,9 +394,9 @@ case ${1:-} in
     [ "$status" -ne 0 ] || { echo "$summary"; exit 0; }
     echo "bees-round: reviews failed (exit $status): $(grep -m 1 -v ' exit 0 ' "$summary"); log $summary"; exit "$status" ;;
   recheck)
-    shift 2; fresh_opt "$@"; shift ${#fresh[@]} || shift $#
-    ok=0; [ $fresh_ok == 1 ] && [[ ${1:-} =~ -fix[0-9]+$ ]] && { [ $# -eq 3 ] || [ "$#:${4:-}" = 5:--fix-commits ]; } && ok=1
-    enter recheck "$ctx" $ok "[--fresh <reason>] <unit>-fix<k> <sha> <id>[,<id>…] [--fix-commits <sha>[,<sha>…]]"
+    shift 2; fresh_opt "$@"; shift ${#fresh[@]} || shift $#; from_opt "$@"; [ -z "$from" ] || shift 2
+    ok=0; [ $fresh_ok$from_ok == 11 ] && [[ ${1:-} =~ -fix[0-9]+$ ]] && { [ $# -eq 3 ] || [ "$#:${4:-}" = 5:--fix-commits ]; } && ok=1
+    enter recheck "$ctx" $ok "[--fresh <reason>] [--from <sha>] <unit>-fix<k> <sha> <id>[,<id>…] [--fix-commits <sha>[,<sha>…]]"
     reserve "$1" || logged recheck "$home/failed/$ctx-recheck.log" refuse 1 "recheck: cannot reserve a round of $1 in $OUT"
     logged recheck "$OUT/recheck-$1-r$round.log" cmd_recheck "$@" ;;
   attach)
