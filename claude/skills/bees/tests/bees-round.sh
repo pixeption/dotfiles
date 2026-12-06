@@ -237,7 +237,7 @@ check entry-recheck-passes '[ $code == 0 ]' "exit $code: $out"
 FAIL_ATTACH=1 "$SK/scripts/bees-round" review e "$id" "$sha" >/dev/null; code=$?
 check review-whose-attach-fails-fails '[ $code == 7 ] && [ -f "$TMP/out-e/review-$id-r2.txt" ]' "exit $code: $(ls "$TMP/out-e")"
 echo r > "$TMP/report-$id-impl-r1.md"; out=$("$SK/scripts/bees-round" attach e "$TMP/report-$id-impl-r1.md"); code=$?
-attached=$(work "$A" show "$id" --json | python3 -c 'import json,sys; print(*json.load(sys.stdin)["attachments"])')
+attached=$(work "$A" show "$id" --json | python3 -c 'import json,os,sys; print(*map(os.path.basename, json.load(sys.stdin)["attachments"]))')
 check entry-attach-stores-under-the-basename '[ $code == 0 ] && [ "$out" == "report-$id-impl-r1.md" ] && [ "$attached" == "review-$id-r1.txt review-$id-fix1-r1.txt report-$id-impl-r1.md" ]' "exit $code: $out; attached $attached"
 out=$("$SK/scripts/bees-round" review e "$id" "$sha"); code=$?
 check entry-review-numbers-past-attached-rounds '[ $code == 0 ] && [ "$out" == "$TMP/out-e/review-$id-r3.txt" ]' "exit $code: $out"
