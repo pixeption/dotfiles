@@ -284,9 +284,9 @@ The tool refuses only what would corrupt its data and warns on the rest, so thes
 
 - **Search before filing**: `work find <regex>` first, and merge a duplicate the filing echo shows
   with `work close <dup> --dup <kept>`, since two tickets split one problem's evidence.
-- **Cite specs**: file with `--specs` every spec a ticket touches, since the echo and a spec's
-  "mentioned by" read them. Read the specs the echo shows: work contradicting one, or that no spec
-  covers, asks the owner. After changing a spec, `work find` what mentions it.
+- **Link specs**: file with `--link` every spec a ticket touches (and any related ticket), since the echo and
+  "linked from" read them. Read the specs the echo shows: work contradicting one, or that no spec
+  covers, asks the owner. After changing a spec, `work find` what links it.
 - **One question per ticket**: `work ask` packs everything the owner must decide into one question
   in the question shape (briefs "Consults"), since asking again replaces it; an active plan asks
   its open `Q<n>` lines on its plan task. Never start a ticket whose question is open. An answer

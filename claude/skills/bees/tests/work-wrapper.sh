@@ -41,7 +41,7 @@ check plan-touches-no-store '[ -z "$(git -C "$P" for-each-ref refs/work)" ]' "$(
 # A plan-less entry: the brief points at the entry and its spec; the orchestrator attaches the report.
 E="$TMP/entry"; fixture "$E"
 work "$E" file spec UI "Spacing rule" --statement SPEC-STATEMENT >/dev/null || bad "spec fixture"
-filed() { work "$E" file task "$1" --specs UI-1 | sed -n 's/^filed \([^ ]*\) .*/\1/p'; }
+filed() { work "$E" file task "$1" --link UI-1 | sed -n 's/^filed \([^ ]*\) .*/\1/p'; }
 id=$(filed ENTRY-TITLE)
 store() { git -C "$E" rev-parse refs/work/store; }
 before=$(store)
