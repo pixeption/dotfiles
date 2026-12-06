@@ -4,6 +4,7 @@
 # values and keeps the output contract, and a refused or failed start leaves the lane, branch and
 # claim as the contract says; review and recheck over a stub codex-round brief and name the right
 # rounds; a plan context never calls the tool. Everything lives in a throwaway directory.
+# Run a subset by naming sections: bees-round.sh [start] [review] [entry]; none runs all three.
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 ROUND="$here/../scripts/bees-round"
@@ -13,9 +14,14 @@ fail=0
 ok() { echo "ok   $1"; }
 bad() { echo "FAIL $1"; fail=1; }
 check() { if eval "$2"; then ok "$1"; else bad "$1: $3"; fi; }
+sections=" ${*:-start review entry} "
+want() { [[ $sections == *" $1 "* ]]; }
+for s in $sections; do [[ " start review entry " == *" $s "* ]] || { echo "unknown section $s; use start, review or entry" >&2; exit 2; }; done
+if want start; then
 mkdir "$TMP/nopy" && for c in dirname mkdir tail rm env; do ln -s "$(command -v $c)" "$TMP/nopy/$c"; done
 out=$(PATH="$TMP/nopy" "$BASH" "$ROUND" reviews a:U-02:HEAD 2>&1); code=$?
 check reviews-without-python3-names-it-and-keeps-a-log '[ $code == 127 ] && [ "$out" == "bees-round: reviews failed (exit 127): missing dependency python3; install python3; log $BEES_ROUND_HOME/failed/reviews.log" ] && [ -f "$BEES_ROUND_HOME/failed/reviews.log" ]' "exit $code: $out"
+fi
 . "$here/fixtures/tool-home.sh"
 
 work() { (cd "$1" && shift && "$here/../scripts/work" "$@"); }
@@ -46,6 +52,8 @@ for p in a b; do
   check "start-$p-logs-and-claims-nothing" '[ -s "$TMP/out-$p/start-U-01-r1.log" ] && [ -z "$(git -C "$repo" for-each-ref refs/work)" ]' "no log, or a store ref"
 done
 
+A="$TMP/repo-a"
+if want start; then
 out=$("$ROUND" start nope U-01 lane-1); code=$?; log="$BEES_ROUND_HOME/failed/nope-start.log"
 check missing-context-fails-with-log '[ $code == 2 ] && [ -f "$log" ] && [ "$out" == "$(failure start 2 "$log")" ]' "exit $code: $out"
 out=$("$ROUND" start ../x U-01 lane-1 2>&1); code=$?; log="$BEES_ROUND_HOME/failed/start.log"
@@ -56,7 +64,6 @@ check unopenable-log-fails-with-one-line-naming-no-log '[ $code == 1 ] && [ "$ou
 out=$("$ROUND" recheck --help 2>&1); code=$?
 check cmd-help-prints-usage-naming-comma-joined-ids '[ $code == 0 ] && [[ $out == *"<sha> <id>[,<id>…]"* ]] && [ ! -e "$BEES_ROUND_HOME/failed/--help-recheck.log" ]' "exit $code: $out"
 
-A="$TMP/repo-a"
 git -C "$A" branch ba/U-02 "$(git -C "$A" commit-tree "HEAD^{tree}" -p HEAD -m held)"
 before=$(snapshot "$A" pa U-02 lane-2)
 out=$("$ROUND" start a U-02 lane-2); code=$?; log="$TMP/out-a/start-U-02-r1.log"
@@ -84,6 +91,7 @@ shim status 1; refused_start failed-status "$TMP/out-a/start-U-04-r1.log" U-04 l
 shim switch 5
 out=$(PATH="$SHIM:$PATH" "$ROUND" start a U-04 lane-2); code=$?
 check failed-switch-fails-with-log '[ $code == 5 ] && [ "$out" == "$(failure start 5 "$TMP/out-a/start-U-04-r1.log")" ]' "exit $code: $out"
+fi
 
 
 CODEX="$HOME/.claude/skills/codex-implementor/scripts/codex-round"; mkdir -p "${CODEX%/*}"
@@ -103,6 +111,7 @@ STUB
 chmod +x "$CODEX"
 arg() { awk -v f="$2" 'p { print; exit } $0 == f { p = 1 }' "$1.argv"; }
 
+if want review; then
 for p in a b; do
   repo="$TMP/repo-$p"; o="$TMP/out-$p"; lane="$repo/.claude/worktrees/lane-1"
   base=$(git -C "$lane" rev-parse HEAD); git -C "$lane" commit -q --allow-empty -m work; sha=$(git -C "$lane" rev-parse HEAD)
@@ -173,7 +182,9 @@ check reviews-run-past-a-missing-first-context '[ $code == 2 ] && [[ $sum == $o/
 rm -rf "$TMP/out-b"; sha=$(git -C "$TMP/repo-b/.claude/worktrees/lane-1" rev-parse HEAD)
 out=$("$ROUND" review b U-01 "$sha" 2>&1); code=$?
 check review-without-out-dir-prints-one-line '[ $code == 0 ] && [ "$(wc -l <<<"$out")" -eq 1 ] && [ -f "$out" ]' "exit $code: $out"
+fi
 
+if want entry; then
 # Entry mode: a copy of the scripts whose work is a shim logging each call's argv before the real tool.
 SK="$TMP/skills/bees"; mkdir -p "$SK"; cp -R "$here/../scripts" "$here/../templates" "$SK/"; ln -s "$here/../../codex-implementor" "$TMP/skills/"
 printf '#!/bin/sh\necho "$*" >> %s\n[ "$1:${FAIL_ATTACH:-}" != attach:1 ] || exit 7\nexec %s "$@"\n' "$TMP/work.argv" "$here/../scripts/work" > "$SK/scripts/work"
@@ -206,5 +217,6 @@ check entry-attach-stores-under-the-basename '[ $code == 0 ] && [ "$out" == "rep
 out=$("$SK/scripts/bees-round" review e "$id" "$sha"); code=$?
 check entry-review-numbers-past-attached-rounds '[ $code == 0 ] && [ "$out" == "$TMP/out-e/review-$id-r3.txt" ]' "exit $code: $out"
 check entry-round-calls-only-the-tools-commands '[ -z "$(cut -d" " -f1 "$TMP/work.argv" | sort -u | grep -vxE "show|claim|attach")" ] && grep -qx "claim $id lane lane-4" "$TMP/work.argv"' "$(cat "$TMP/work.argv")"
+fi
 
 exit $fail
