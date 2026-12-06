@@ -239,16 +239,18 @@ for the owner.
 
 ## Fixes
 
-Each Critical or Major finding is one Fixes line, never a checklist row: a status-file line, or on a plan-less ticket a line kept on the ticket ([markdown-route.md "Fixes lines"](reference/markdown-route.md#fixes-lines)). Critical and Major take the next free lane before any new item, and a Critical blocks every
+For a plan-less ticket, follow [Singleton fix-to-land](#singleton-fix-to-land) instead of the plan-backed route below.
+
+Each Critical or Major finding is one Fixes line, never a checklist row: a status-file line ([markdown-route.md "Fixes lines"](reference/markdown-route.md#fixes-lines)). Critical and Major take the next free lane before any new item, and a Critical blocks every
 not-started item depending on the faulty one; a Minor runs only in an idle lane, else is routed
 like any gap ("Intake"); a Nit rides with a fix unit. No exact fix: a diagnosis first.
 One review's lines are one fix unit `<item>-fix<n>`: `reuse <lane> --unit <item>-fix<n> --base
-<target tip> --target <target>`, `~/.claude/skills/bees/scripts/bees-brief --kind fix` with `--work <plan>.work`, or `--entry <ID>` on a plan-less ticket (briefs
+<target tip> --target <target>`, `~/.claude/skills/bees/scripts/bees-brief --kind fix` with `--work <plan>.work` (briefs
 "Composing a brief"); once it hands back, codex `--kind recheck` on `git diff <base>..HEAD` until it returns APPROVE
 ([review.md "Once per unit"](reference/review.md#once-per-unit)); then land it
 (nono4u: `workspaces` "Integrate a lane") with the subject `fix(<scope>): <item> <ids> — <summary>`
 and no mark; a rebase conflict returns to the implementor, and its resolution diff is rechecked
-before landing again; then the repository's landing-review rule (nono4u PROC-10). Log each recheck as "Fixes lines" says; a plan-less ticket then gets its review files `work attach`ed and is closed. A finding closed by evidence or a reasoned disposition, changing
+before landing again; then the repository's landing-review rule (nono4u PROC-10). Log each recheck as "Fixes lines" says. A finding closed by evidence or a reasoned disposition, changing
 nothing in the reviewed artifact, is no fix unit and gets no recheck, since there is no delta to
 check: delete its line and log `[<item>] decision: <id> closed — <the evidence or reason>`.
 
@@ -326,6 +328,10 @@ selection and claim it before planning. A lone eligible ticket gets no plan: cla
 with `bees-brief --entry <ID>`, land, review and close it. A deferred ticket is
 `work release <ID> --defer "<what landed, the blocker, its keep/ branch>"`, the plan files kept as
 markdown-route.md "Deferral bookkeeping" says.
+
+### Singleton fix-to-land
+
+After a findings review, record the Fixes lines on the ticket. Reuse the lane at the target tip and run `~/.claude/skills/bees/scripts/bees-brief --kind fix --entry <ID>` for a worker fix. Keep the worker's report beside its brief in the entry's scratch directory. Recheck `git diff <base>..HEAD` using the newest fix report there, or supply `Fix commits: <sha...>` on recheck stdin if you committed the fix yourself. Record each verdict on the ticket as `[<item>-fix<n>] review: <fixed-tip-sha> recheck <APPROVE | ids open> (<file>)`. Land only after recording `APPROVE` for the exact tip being landed; if conflict resolution changes that tip, recheck and record the new verdict first. After landing, remove the resolved Fixes lines, attach the review evidence, and close the ticket.
 
 ## What you say to the user
 
