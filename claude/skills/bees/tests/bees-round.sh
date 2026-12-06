@@ -43,6 +43,8 @@ for p in a b; do
   out=$("$ROUND" new "$p" --work-repo "$repo" --plan "$TMP/p$p.md" --branch "b$p" --out "$TMP/out-$p"); code=$?
   check "new-$p" '[ $code == 0 ] && [ "$out" == "$BEES_ROUND_HOME/$p" ]' "exit $code: $out"
 done
+A="$TMP/repo-a"
+if want start; then
 for p in a b; do
   repo="$TMP/repo-$p"; lane="$repo/.claude/worktrees/lane-1"
   out=$("$ROUND" start "$p" U-01 lane-1); code=$?
@@ -52,8 +54,6 @@ for p in a b; do
   check "start-$p-logs-and-claims-nothing" '[ -s "$TMP/out-$p/start-U-01-r1.log" ] && [ -z "$(git -C "$repo" for-each-ref refs/work)" ]' "no log, or a store ref"
 done
 
-A="$TMP/repo-a"
-if want start; then
 out=$("$ROUND" start nope U-01 lane-1); code=$?; log="$BEES_ROUND_HOME/failed/nope-start.log"
 check missing-context-fails-with-log '[ $code == 2 ] && [ -f "$log" ] && [ "$out" == "$(failure start 2 "$log")" ]' "exit $code: $out"
 out=$("$ROUND" start ../x U-01 lane-1 2>&1); code=$?; log="$BEES_ROUND_HOME/failed/start.log"
@@ -112,6 +112,7 @@ arg() { awk -v f="$2" 'p { print; exit } $0 == f { p = 1 }' "$1.argv"; }
 if want review; then
 for p in a b; do
   repo="$TMP/repo-$p"; o="$TMP/out-$p"; lane="$repo/.claude/worktrees/lane-1"
+  if ! want start; then git -C "$lane" switch -q -c "b$p/U-01" && mkdir -p "$TMP/p$p.work" || exit 1; fi
   base=$(git -C "$lane" rev-parse HEAD); git -C "$lane" commit -q --allow-empty -m work; sha=$(git -C "$lane" rev-parse HEAD)
   note=$'first & | \\1 line\n  second <sha> line'
   out=$("$ROUND" review "$p" U-01 "$sha" "$note"); code=$?
