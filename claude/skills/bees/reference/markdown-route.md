@@ -70,7 +70,7 @@ Once a hand-back is accepted (SKILL.md "Status and acceptance"), land it as a `r
 Bash call, since its reruns take minutes and a foreground landing idles every slot, by the
 repository's landing procedure (nono4u: `workspaces` "Integrate a lane", marking `<ID>=✅ <count>`
 and folding `<plan>.status.md`; a target checkout holding uncommitted edits, such as the owner's in
-`~/.config`: run `scripts/bees-land-dirty <repo> <sha>`, never stash, reset or cherry-pick there,
+`~/.config`: run `"$HOME/.claude/skills/bees/scripts/bees-land-dirty" <repo> <sha>`, never stash, reset or cherry-pick there,
 since those refuse or discard the edits); log `[<ID>] accept: <sentence> — <count> green, <filter>, landed
 <new>, covers <IDs>`, write `<ID> · landed <new> · review <out-file>` in Now until its `review:`
 line is logged, and `reuse` the lane at once. Start its review (SKILL.md "Status and acceptance")

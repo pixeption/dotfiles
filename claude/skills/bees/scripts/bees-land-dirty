@@ -19,11 +19,14 @@ old=$(git rev-parse --verify -q HEAD) || fail "$repo has no HEAD"
 git rev-parse --verify -q "$sha^{commit}" >/dev/null || fail "no such commit: $sha"
 tree=$(git merge-tree --write-tree --merge-base="$sha^" "$old" "$sha" 2>/dev/null | head -1) \
   || fail "$sha conflicts with $(git branch --show-current); rebase it first"
-new=$(git commit-tree "$tree" -p "$old" -m "${msg:-$(git log -1 --format=%B "$sha")}")
+new=$(git commit-tree "$tree" -p "$old" -m "${msg:-$(git log -1 --format=%B "$sha")}" 2>/dev/null) \
+  || fail "cannot create landing commit; check Git author identity and repository permissions"
 delta(){ git diff --binary "$old" "$new"; }
-delta | git apply --cached --check 2>/dev/null || fail "$sha does not apply to the index; staged edits conflict"
-delta | git apply --check 2>/dev/null || fail "$sha conflicts with uncommitted edits in $repo"
-git update-ref HEAD "$new" "$old" || fail "HEAD moved during landing; rerun"
-delta | git apply --cached
-delta | git apply
+delta | git apply --whitespace=nowarn --cached --check 2>/dev/null || fail "$sha does not apply to the index; staged edits conflict"
+delta | git apply --whitespace=nowarn --check 2>/dev/null || fail "$sha conflicts with uncommitted edits in $repo"
+git update-ref HEAD "$new" "$old" 2>/dev/null || fail "HEAD moved during landing; rerun"
+delta | git apply --whitespace=nowarn --cached 2>/dev/null \
+  || fail "HEAD advanced to $new but the index patch failed; inspect git status before retrying"
+delta | git apply --whitespace=nowarn 2>/dev/null \
+  || fail "HEAD advanced to $new but the worktree patch failed; inspect git status before retrying"
 git rev-parse --short "$new"
