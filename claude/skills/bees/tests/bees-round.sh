@@ -89,6 +89,12 @@ shim status 1; refused_start failed-status "$TMP/out-a/start-U-04-r1.log" U-04 l
 shim switch 5
 out=$(PATH="$SHIM:$PATH" "$ROUND" start a U-04 lane-2); code=$?
 check failed-switch-fails-with-log '[ $code == 5 ] && [ "$out" == "$(failure start 5 "$TMP/out-a/start-U-04-r1.log")" ]' "exit $code: $out"
+lane="$A/.claude/worktrees/lane-3"
+out=$(printf 'Review: r.txt MAJ-01\nFixes: MAJ-01\nFilter: TestU\n' | "$ROUND" start a U-01-fix1 lane-3); code=$?
+check start-fix-unit-briefs-kind-fix '[ $code == 0 ] && [[ $out == */brief-U-01-fix1-fix-r1.txt ]] && grep -qF "Fixes: MAJ-01" "$out" && [ "$(git -C "$lane" branch --show-current)" == ba/U-01-fix1 ]' "exit $code: $out"
+before=$(snapshot "$A" pa U-04-fix1 lane-2)
+out=$("$ROUND" start a U-04-fix1 lane-2 </dev/null); code=$?
+check failed-brief-restores-lane-and-deletes-branch '[ $code != 0 ] && [ "$(snapshot "$A" pa U-04-fix1 lane-2)" == "$before" ] && [ -z "$(git -C "$A/.claude/worktrees/lane-2" branch --show-current)" ]' "exit $code: $out; before $before now $(snapshot "$A" pa U-04-fix1 lane-2)"
 fi
 
 
