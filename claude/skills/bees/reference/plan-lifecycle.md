@@ -95,8 +95,10 @@ Once, when SKILL.md "Lifecycle" step 7 lets the plan close, by the orchestrator 
 after any gate runner has handed back and exited:
 
 0. Run the alignment audit: drift shows across landings, not in one review. Codex reads, over a
-   read-only worktree of the plan's last landed SHA, the plan's Requirements and `docs/rules/<area>.md` for
-   the areas its items' Covers cite (a legacy plan: its Rules fields), the landed commits
+   read-only worktree of the plan's last landed SHA, the plan's Requirements and the rules of
+   the areas its items' Covers cite (a legacy plan: its Rules fields) — on the work tool the store's
+   specs (`work find --kind spec <area>`, then `work show <SPEC>`), off it `docs/rules/<area>.md` —
+   the landed commits
    (`git log --grep` of each item ID) and the log's
    `Deviation:`/`default:` lines, by the verbatim prompt
    `~/.claude/skills/codex-review/templates/alignment-audit-prompt.txt`: `codex-round review -e

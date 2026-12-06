@@ -28,7 +28,7 @@
 # <base>. In an entry context <item> is the entry's ID, claimed with `work claim <ID> "lane <lane>"`
 # before the switch and released with `work release <ID>` if the switch fails; a refused claim's
 # failure line carries the tool's reason. A plan context claims nothing, since its status file
-# records the lane (reference/unmigrated.md "Status file, log and landing").
+# records the lane (reference/markdown-route.md "Status file, log and landing").
 # --resume only switches the lane to the existing local branch and claims nothing.
 # --round <N> (default 1, the first round) numbers the brief. start prints the impl brief's path,
 # built from templates/round-impl.txt.

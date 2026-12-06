@@ -4,7 +4,7 @@
 #   bees-route <command>      # e.g. `bees-route find` for the backlog
 #
 # Prints `tool` when `work help` lists <command>, else `unmigrated`: the concern runs on the
-# Markdown files (reference/unmigrated.md). `plan` is always `unmigrated` without asking the tool,
+# Markdown files (reference/markdown-route.md). `plan` is always `unmigrated` without asking the tool,
 # since the tool has no plans and a plan's route must not depend on the launcher.
 # Exit 2 on bad usage or a failing `work help` (a missing launcher included), whose message is passed through.
 set -uo pipefail

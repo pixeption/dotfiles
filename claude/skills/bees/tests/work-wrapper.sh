@@ -43,11 +43,13 @@ E="$TMP/entry"; fixture "$E"
 work "$E" file spec UI "Spacing rule" --statement SPEC-STATEMENT >/dev/null || bad "spec fixture"
 filed() { work "$E" file task "$1" --specs UI-1 | sed -n 's/^filed \([^ ]*\) .*/\1/p'; }
 id=$(filed ENTRY-TITLE)
+store() { git -C "$E" rev-parse refs/work/store; }
+before=$(store)
 out=$(cd "$E" && printf 'Objective: test.\n' | "$SCRIPTS/bees-brief" --entry "$id" --units "$id" --kind impl 2>&1); code=$?
 eb=$(head -1 <<<"$out" | sed 's/ · .*//')
 pointed() { (cd "$TMP" && eval "$(grep -m1 "/scripts/work show $1\$" "$eb")"); }
 check entry-brief-points-at-entry-and-spec '[ $code == 0 ] && pointed "$id" | grep -q ENTRY-TITLE && pointed UI-1 | grep -q SPEC-STATEMENT' "exit $code: $out"
-check entry-brief-holds-no-work-mutation '[ "$(grep -c /scripts/work "$eb")" == 2 ]' "$(grep /scripts/work "$eb")"
+check entry-brief-holds-no-work-mutation '[ "$(store)" == "$before" ]' "refs/work/store moved from $before to $(store)"
 report=$(grep -om1 "[^ ']*/report-$id-impl-r1\.md" "$eb" | head -1); echo REPORT-BODY > "$report"; export BEES_ROUND_HOME="$TMP/rounds"
 "$SCRIPTS/bees-round" new e --work-repo "$E" --entry "$id" --branch be --out "$TMP/out-e" >/dev/null || bad "bees-round new --entry"
 name=$("$SCRIPTS/bees-round" attach e "$report"); code=$?

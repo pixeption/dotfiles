@@ -8,7 +8,7 @@ set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 ROUND="$here/../scripts/bees-round"
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
-export BEES_ROUND_HOME="$TMP/rounds" TMPDIR="$TMP"
+export BEES_ROUND_HOME="$TMP/rounds" TMPDIR="$TMP" WORK_ACTOR=bees-test
 fail=0
 ok() { echo "ok   $1"; }
 bad() { echo "FAIL $1"; fail=1; }
@@ -184,10 +184,10 @@ for resume in "" --resume; do
 done
 work "$A" claim "$id" "held elsewhere" >/dev/null
 out=$("$SK/scripts/bees-round" start e "$id" lane-4); code=$?
-check entry-start-refused-claim-keeps-the-lane '[ $code == 1 ] && [[ $out == *"already claimed · held elsewhere"* ]] && [ -z "$(git -C "$lane" branch --show-current)" ]' "exit $code: $out"
+check entry-start-refused-claim-keeps-the-lane '[ $code == 1 ] && [[ $out == *"already claimed by bees-test · held elsewhere"* ]] && [ -z "$(git -C "$lane" branch --show-current)" ]' "exit $code: $out"
 work "$A" release "$id" >/dev/null
 out=$("$SK/scripts/bees-round" start e "$id" lane-4); code=$?
-check entry-start-claims-with-the-lane '[ $code == 0 ] && [ "$(claim "$A" "$id")" == "{'"'"'note'"'"': '"'"'lane lane-4'"'"'}" ]' "exit $code: $out; claim $(claim "$A" "$id")"
+check entry-start-claims-with-the-lane '[ $code == 0 ] && [ "$(claim "$A" "$id")" == "{'"'"'note'"'"': '"'"'lane lane-4'"'"', '"'"'actor'"'"': '"'"'bees-test'"'"'}" ]' "exit $code: $out; claim $(claim "$A" "$id")"
 git -C "$lane" commit -q --allow-empty -m work
 sha=$(git -C "$lane" rev-parse HEAD); git -C "$A" branch moving "$sha"
 out=$(STUB_RUN="git -C '$A' branch -f moving $sha^" "$SK/scripts/bees-round" review e "$id" moving); code=$?

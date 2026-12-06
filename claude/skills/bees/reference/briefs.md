@@ -119,3 +119,8 @@ still counts the answer. A must rule is only ever written from such an answer. E
 place of the item disposition. The owner answers `DESIGN-<n> yes`, `DESIGN-<n> B` or edited wording.
 Commit the rules edit and the deletion of the answered DESIGN row together, by path, with body
 `DESIGN-<n>: <question>` / `Answer: <answer>`; no status-file entry or plan-log entry is required.
+
+**On the work tool**, besides those Markdown edits, record the reply with `work answer <ID> "<answer>"`
+on the ticket that carries the question (with an active plan, its plan task), since an open
+question keeps the ticket in Needs you and its children out of Ready. An answer that binds later
+work is written to a spec with `work file spec` or `work update` in place of the rules-file edit.
