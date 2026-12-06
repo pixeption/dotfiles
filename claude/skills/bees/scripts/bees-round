@@ -6,10 +6,10 @@
 #                  [--repo <dir>] [--base <branch>] [--lanes <dir>] [--effort <e>]
 #   bees-round start <ctx> [--resume] [--round <N>] <item> <lane> [note]
 #   bees-round review <ctx> [--fresh <reason>] <unit> <sha> [note]
-#   bees-round recheck <ctx> [--fresh <reason>] <unit>-fix<k> <sha> <ids> [--fix-commits <sha>[,<sha>…]]
+#   bees-round recheck <ctx> [--fresh <reason>] <unit>-fix<k> <sha> <id>[,<id>…] [--fix-commits <sha>[,<sha>…]]
 #   bees-round reviews <ctx>:<unit>:<sha>…
 #   bees-round attach <ctx> <file>
-#   bees-round --help
+#   bees-round [<cmd>] --help
 #
 # new writes the context <rounds home>/<ctx>; every other command reads only that file, never the
 # environment, and refuses a missing context. <rounds home> is $BEES_ROUND_HOME, else
@@ -322,6 +322,7 @@ enter() { # enter <cmd> <ctx> <args ok: 1|0> <usage> [entry]: loads the context,
     logged "$1" "$failed" refuse 2 "$1: $2 is a plan context, whose reports already sit in <plan>.work; $1 needs an entry context"
 }
 
+[[ ${2:-} != -h && ${2:-} != --help ]] || { usage; exit 0; }
 first=${2:-x}; [ "${1:-}" != reviews ] || first=${first%%:*}
 case ${1:-} in new | start | review | recheck | attach)
   [[ $first =~ ^[A-Za-z0-9._-]+$ ]] || logged "$1" "$home/failed/$1.log" refuse 2 "$1: invalid context name: $first" ;;
@@ -363,7 +364,7 @@ case ${1:-} in
   recheck)
     shift 2; fresh_opt "$@"; shift ${#fresh[@]} || shift $#
     ok=0; [ $fresh_ok == 1 ] && [[ ${1:-} =~ -fix[0-9]+$ ]] && { [ $# -eq 3 ] || [ "$#:${4:-}" = 5:--fix-commits ]; } && ok=1
-    enter recheck "$ctx" $ok "[--fresh <reason>] <unit>-fix<k> <sha> <ids> [--fix-commits <sha>[,<sha>…]]"
+    enter recheck "$ctx" $ok "[--fresh <reason>] <unit>-fix<k> <sha> <id>[,<id>…] [--fix-commits <sha>[,<sha>…]]"
     reserve "$1" || logged recheck "$home/failed/$ctx-recheck.log" refuse 1 "recheck: cannot reserve a round of $1 in $OUT"
     logged recheck "$OUT/recheck-$1-r$round.log" cmd_recheck "$@" ;;
   attach)

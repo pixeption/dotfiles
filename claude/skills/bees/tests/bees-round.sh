@@ -53,6 +53,8 @@ check invalid-context-name-fails-with-one-line-and-log '[ $code == 2 ] && [ "$ou
 mkdir "$BEES_ROUND_HOME/failed/blocked-start.log" || exit 1
 out=$("$ROUND" start blocked U-01 lane-1 2>&1); code=$?
 check unopenable-log-fails-with-one-line-naming-no-log '[ $code == 1 ] && [ "$out" == "bees-round: start failed (exit 1): cannot write a log in $BEES_ROUND_HOME/failed" ]' "exit $code: $out"
+out=$("$ROUND" recheck --help 2>&1); code=$?
+check cmd-help-prints-usage-naming-comma-joined-ids '[ $code == 0 ] && [[ $out == *"<sha> <id>[,<id>…]"* ]] && [ ! -e "$BEES_ROUND_HOME/failed/--help-recheck.log" ]' "exit $code: $out"
 
 A="$TMP/repo-a"
 git -C "$A" branch ba/U-02 "$(git -C "$A" commit-tree "HEAD^{tree}" -p HEAD -m held)"
