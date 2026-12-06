@@ -327,7 +327,7 @@ enter() { # enter <cmd> <ctx> <args ok: 1|0> <usage> [entry]: loads the context,
     logged "$1" "$failed" refuse 2 "$1: $2 is a plan context, whose reports already sit in <plan>.work; $1 needs an entry context"
 }
 
-[[ ${2:-} != -h && ${2:-} != --help ]] || { usage "$1"; exit 0; }
+[[ ${2:-} != -h && ${2:-} != --help ]] || { case $1 in new|start|review|recheck|reviews|attach) usage "$1" ;; *) usage ;; esac; exit 0; }
 first=${2:-x}; [ "${1:-}" != reviews ] || first=${first%%:*}
 case ${1:-} in new | start | review | recheck | attach)
   [[ $first =~ ^[A-Za-z0-9._-]+$ ]] || logged "$1" "$home/failed/$1.log" refuse 2 "$1: invalid context name: $first" ;;
