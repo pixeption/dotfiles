@@ -182,8 +182,9 @@ max_round() { # max_round <sed -E script printing rounds>: the highest round amo
 }
 unit_re() { printf '%s' "${1//./\\.}"; }
 out_names() { local f; for f in "$OUT"/*; do [ ! -e "$f" ] || echo "${f##*/}"; done; } # none for a missing out-dir
-last_round() { # last_round <unit>: the highest N of <out>/review-<unit>-r<N>.txt, 0 if none
-  out_names | max_round "s/^review-$(unit_re "$1")-r([0-9]+)\.txt$/\1/p"
+last_round() { # last_round <unit>: the highest N of this context's <out>/review-<unit>-r<N>.txt, 0 if none
+  { local f; for f in "$OUT"/review-*.txt; do [ -f "$f" ] && [ "$(cat "$f.reserved" 2>/dev/null)" = "$ctx" ] && printf '%s\n' "${f##*/}"; done; } |
+    max_round "s/^review-$(unit_re "$1")-r([0-9]+)\.txt$/\1/p"
 }
 work_in() { (cd "$WORK_REPO" && "$here/work" "$@"); }
 stored_names() { # the names this context keeps outside <out>: the plan's .work files or the entry's attachments
@@ -201,7 +202,7 @@ next_round() { # next_round <unit>: one past the highest round a stored brief, r
 reserve() { # reserve <unit>: sets round to the next round no other command holds, created exclusively as <out>/review-<unit>-r<N>.txt.reserved
   local f
   mkdir -p "$OUT" 2>/dev/null && round=$(next_round "$1") || return
-  until f="$OUT/review-$1-r$round.txt.reserved"; (set -C; echo "$ctx" > "$f") 2>/dev/null; do
+  until f="$OUT/review-$1-r$round.txt.reserved"; (set -C; printf '%s\n' "$ctx" > "$f") 2>/dev/null; do
     [ -e "$f" ] || return 1
     round=$((round + 1))
   done
