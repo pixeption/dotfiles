@@ -257,8 +257,9 @@ cmd_start() {
     refuse 2 "start: $wt is not a worktree of $REPO"
   dirty=$(git -C "$wt" status --porcelain) && [ -z "$dirty" ] || refuse 2 "start: lane $wt has uncommitted changes or no readable status"
   if [ -n "$resume" ]; then
-    if [[ $item == *.* ]] && [ "$(git -C "$wt" branch --show-current)" = "$BRANCH/${item%.*}" ]; then
-      branch="$BRANCH/${item%.*}"
+    local current; current=$(git -C "$wt" branch --show-current)
+    if [[ $item =~ \.[0-9]+$ && $current == "$BRANCH/${item%.*}"* && ${current#"$BRANCH/${item%.*}"} =~ ^(\.[0-9]+)?$ ]]; then
+      branch=$current
     else
       git -C "$wt" rev-parse -q --verify "refs/heads/$branch" >/dev/null || refuse 2 "start: no local branch $branch to resume"
       git -C "$wt" switch --no-guess "$branch" || return

@@ -64,6 +64,10 @@ check unopenable-log-fails-with-one-line-naming-no-log '[ $code == 1 ] && [ "$ou
 printf '\n#### U-01.1 · sub-item\n\nSECTION-U-01.1\n' >> "$TMP/pa.md"
 out=$("$ROUND" start a --resume U-01.1 lane-1); code=$?
 check resume-sub-item-continues-on-parent-branch '[ $code == 0 ] && grep -qF "Piece: U-01.1 in lane $A/.claude/worktrees/lane-1 on branch ba/U-01 " "$out" && [ "$(git -C "$A/.claude/worktrees/lane-1" branch --show-current)" == ba/U-01 ]' "exit $code: $out"
+printf '\n#### U-01.5 · sub-item\n\nSECTION-U-01.5\n' >> "$TMP/pa.md"
+git -C "$A/.claude/worktrees/lane-1" switch -q -c ba/U-01.1
+out=$("$ROUND" start a --resume U-01.5 lane-1); code=$?
+check resume-sub-item-continues-on-sibling-sub-item-branch '[ $code == 0 ] && grep -qF "Piece: U-01.5 in lane $A/.claude/worktrees/lane-1 on branch ba/U-01.1 " "$out" && [ "$(git -C "$A/.claude/worktrees/lane-1" branch --show-current)" == ba/U-01.1 ]' "exit $code: $out"
 
 git -C "$A" branch ba/U-02 "$(git -C "$A" commit-tree "HEAD^{tree}" -p HEAD -m held)"
 before=$(snapshot "$A" pa U-02 lane-2)
