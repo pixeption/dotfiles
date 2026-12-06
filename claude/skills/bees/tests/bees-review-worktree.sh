@@ -37,7 +37,8 @@ mkdir "$lock" && echo "$dead" > "$lock/pid"
 "$SCRIPT" "$repo" HEAD true 2>"$TMP/dead.err" && [ ! -e "$lock" ] &&
   ok "reclaims a dead holder's lock" || bad "dead holder: $(cat "$TMP/dead.err")"
 BEES_REVIEW_LOCK_WAIT=1 "$SCRIPT" "$repo" HEAD sh -c 'mkdir "$1" && echo "$2" > "$1/pid"' _ "$lock" $$ 2>"$TMP/live.err"
-[ "$(wc -l < "$TMP/live.err" | tr -d ' ')" = 1 ] && grep -q "bees-review.lock within 1s; held by pid $$" "$TMP/live.err" &&
+code=$?
+[ "$code" = 1 ] && [ "$(wc -l < "$TMP/live.err" | tr -d ' ')" = 1 ] && grep -q "bees-review.lock within 1s; held by pid $$" "$TMP/live.err" &&
   ok "cleanup gives up on a live holder with one line" || bad "live holder: $(cat "$TMP/live.err")"
 rm -rf "$lock"
 exit $fail
