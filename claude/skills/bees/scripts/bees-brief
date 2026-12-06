@@ -83,6 +83,7 @@ ACCEPTANCE = {
            "a batch item's quoted backlog row.",
 }
 SPEC_MARKERS = {"unsorted", "feedback", "none"}
+TICKET_ID = re.compile(r"(TASK|BUG|FIND)-")
 ENTRY_KINDS = ("impl", "fix", "review", "recheck")
 FIX_UNIT = re.compile(r"(.+)-fix\d+")
 CREATE = "Expand: create the items of {plan} from its Requirements section and the code, read-only:"
@@ -277,7 +278,7 @@ parts = [body, f"Units: {', '.join(units)}{bees}."]
 if sections:
     parts.append("\n".join(spec_lines(plan_file.resolve(), sections, role, a.kind, has_requirements)))
 if a.entry:
-    parts.append("\n".join(entry_lines(a.entry, [s for s in entry.get("specs", []) if s not in SPEC_MARKERS], role)))
+    parts.append("\n".join(entry_lines(a.entry, [s for s in entry.get("links", []) if s not in SPEC_MARKERS and not TICKET_ID.match(s)], role)))
 for inc in a.include:
     text = fill(read(inc), values, used)
     left = sorted(set(PLACEHOLDER.findall(text)))
