@@ -25,4 +25,9 @@ seen=$(cat "$TMP/seen")
 nested() { "$SCRIPT" --key tb3/STEP-03 "$repo" HEAD "$SCRIPT" --key "$1" "$repo" HEAD true 2>/dev/null; }
 nested tb2/STEP-03 && ok "two plans' same item review at once" || bad "tb2/STEP-03 collided with tb3/STEP-03"
 nested tb3/STEP-03; [ $? = 2 ] && ok "one plan's item stays exclusive" || bad "a second tb3/STEP-03 review ran"
+pids=()
+for i in $(seq 16); do "$SCRIPT" "$repo" HEAD sleep "0.$i" 2>"$TMP/par$i.err" & pids+=($!); done
+par=0; for p in "${pids[@]}"; do wait "$p" || par=1; done
+[ "$par" = 0 ] && [ "$(git -C "$repo" worktree list | wc -l | tr -d ' ')" = 1 ] &&
+  ok "parallel launches into one repo" || bad "parallel launch: $(cat "$TMP"/par*.err)"
 exit $fail

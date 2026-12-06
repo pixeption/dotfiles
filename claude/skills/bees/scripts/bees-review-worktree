@@ -9,6 +9,8 @@
 # --key it lives at the same $TMPDIR/bees-review/<key> path every round, because codex-round resumes
 # a recheck's session only in the directory the previous review ran in; a key names the plan stem
 # and the item, since two plans can share an item ID.
+# Worktree add and remove run under one mkdir lock per repo (macOS has no flock), because parallel
+# reviews of one repo race on .git/worktrees; no repo-wide prune, since it touches others' entries.
 # Exits with the command's exit code.
 set -euo pipefail
 key=""
@@ -22,11 +24,21 @@ if [ -n "$key" ]; then
 else
   dir=$(mktemp -d)
 fi
-cleanup() { git -C "$repo" worktree remove --force "$dir" 2>/dev/null || true; rm -rf "$dir"; git -C "$repo" worktree prune; }
+lock="$(git -C "$repo" rev-parse --path-format=absolute --git-common-dir)/bees-review.lock"
+locked=""
+acquire() { until mkdir "$lock" 2>/dev/null; do sleep 0.1; done; locked=1; }
+release() { [ -z "$locked" ] || rmdir "$lock"; locked=""; }
+cleanup() {
+  release; acquire
+  git -C "$repo" worktree remove --force "$dir" 2>/dev/null || true
+  release; rm -rf "$dir"
+}
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
+acquire
 git -C "$repo" worktree add --quiet --detach "$dir" "$rev"
+release
 args=()
 for a in "$@"; do
   if [ "$a" = "{}" ]; then args+=("$dir"); else args+=("$a"); fi
