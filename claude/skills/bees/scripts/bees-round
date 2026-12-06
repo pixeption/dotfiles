@@ -29,7 +29,8 @@
 # before the switch and released with `work release <ID>` if the switch fails; a refused claim's
 # failure line carries the tool's reason. A plan context claims nothing, since its status file
 # records the lane (reference/markdown-route.md "Status file, log and landing").
-# --resume only switches the lane to the existing local branch and claims nothing.
+# --resume only switches the lane to the existing local branch and claims nothing; a sub-item
+# <item>.<n> continues on the lane's current branch when that is <prefix>/<item>.
 # --round <N> (default 1, the first round) numbers the brief. start prints the impl brief's path,
 # built from templates/round-impl.txt. A fix unit <item>-fix<k> gets a --kind fix brief instead,
 # with start's stdin (its Review:/Fixes:/Filter: lines) after the template. If the brief fails,
@@ -251,8 +252,12 @@ cmd_start() {
     refuse 2 "start: $wt is not a worktree of $REPO"
   dirty=$(git -C "$wt" status --porcelain) && [ -z "$dirty" ] || refuse 2 "start: lane $wt has uncommitted changes or no readable status"
   if [ -n "$resume" ]; then
-    git -C "$wt" rev-parse -q --verify "refs/heads/$branch" >/dev/null || refuse 2 "start: no local branch $branch to resume"
-    git -C "$wt" switch --no-guess "$branch" || return
+    if [[ $item == *.* ]] && [ "$(git -C "$wt" branch --show-current)" = "$BRANCH/${item%.*}" ]; then
+      branch="$BRANCH/${item%.*}"
+    else
+      git -C "$wt" rev-parse -q --verify "refs/heads/$branch" >/dev/null || refuse 2 "start: no local branch $branch to resume"
+      git -C "$wt" switch --no-guess "$branch" || return
+    fi
   else
     prev=$(git -C "$wt" symbolic-ref -q --short HEAD || git -C "$wt" rev-parse HEAD)
     git -C "$wt" rev-parse -q --verify "$BASE^{commit}" >/dev/null || refuse 2 "start: base $BASE does not resolve"

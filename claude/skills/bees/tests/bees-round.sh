@@ -61,6 +61,9 @@ check invalid-context-name-fails-with-one-line-and-log '[ $code == 2 ] && [ "$ou
 mkdir "$BEES_ROUND_HOME/failed/blocked-start.log" || exit 1
 out=$("$ROUND" start blocked U-01 lane-1 2>&1); code=$?
 check unopenable-log-fails-with-one-line-naming-no-log '[ $code == 1 ] && [ "$out" == "bees-round: start failed (exit 1): cannot write a log in $BEES_ROUND_HOME/failed" ]' "exit $code: $out"
+printf '\n#### U-01.1 · sub-item\n\nSECTION-U-01.1\n' >> "$TMP/pa.md"
+out=$("$ROUND" start a --resume U-01.1 lane-1); code=$?
+check resume-sub-item-continues-on-parent-branch '[ $code == 0 ] && grep -qF "Piece: U-01.1 in lane $A/.claude/worktrees/lane-1 on branch ba/U-01 " "$out" && [ "$(git -C "$A/.claude/worktrees/lane-1" branch --show-current)" == ba/U-01 ]' "exit $code: $out"
 
 git -C "$A" branch ba/U-02 "$(git -C "$A" commit-tree "HEAD^{tree}" -p HEAD -m held)"
 before=$(snapshot "$A" pa U-02 lane-2)
