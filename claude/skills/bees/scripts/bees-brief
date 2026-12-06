@@ -217,8 +217,8 @@ if a.round < 1:
 wrong_form = a.plan and a.kind in WORK_ONLY
 if wrong_form and a.kind != "fix":
     fail(f"--kind {a.kind} takes --work <plan>.work, not --plan: a fix unit has no plan section")
-body = sys.stdin.read().strip()
 if a.kind == "fix":
+    body = sys.stdin.read().strip()
     missing = missing_fix_labels(body)
     problems = (["takes --work <plan>.work, not --plan"] if wrong_form else []) + ([f"needs {', '.join(missing)} on stdin"] if missing else [])
     if problems:
@@ -237,6 +237,8 @@ elif a.work and a.kind in WORK_ONLY:
     items = [m[1] for u in units if (m := FIX_UNIT.fullmatch(u))]
     if len(items) == len(units) and all(has_section(plan_text, i) for i in items):
         sections = items
+if a.kind != "fix":
+    body = sys.stdin.read().strip()
 has_requirements = bool(REQUIREMENTS.search(plan_text))
 role = ROLE[a.kind]
 name = f"{'_'.join(units)}-{a.kind}-r{a.round}"

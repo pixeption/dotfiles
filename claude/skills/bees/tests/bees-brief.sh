@@ -210,6 +210,9 @@ else bad "existing report: [$out]"; fi
 r1=$(grep -o 'Report: .*' "$(brief --work "$W" --units U-05.1 --kind review)" | tail -1)
 r2=$(grep -o 'Report: .*' "$(brief --work "$W" --units U-05.2 --kind review)" | tail -1)
 if [ -n "$r1" ] && [ "$r1" != "$r2" ]; then ok "reviews of two fix units of one item get distinct reports"; else bad "fix-unit reports: [$r1] [$r2]"; fi
+if out=$(perl -e 'alarm 5; exec @ARGV' "$SCRIPT" --plan "$PLAN" --units U-09 --kind impl --round 99 2>&1 < <(sleep 30)) || [[ "$out" != *"section for U-09"* ]]; then
+  bad "impl with a missing section waits for stdin: [$out]"
+else ok "impl rejects a missing section before reading stdin"; fi
 for kind in plan-brief plan-expand impl; do
   if out=$(echo x | "$SCRIPT" --plan "$PLAN" --units U-09 --kind "$kind" --round 99 2>&1); then
     bad "$kind accepted a unit without a plan section: [$out]"
