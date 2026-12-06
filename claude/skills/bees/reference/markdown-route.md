@@ -81,9 +81,11 @@ integration and rides the next commit, since a commit per edit buries the landin
 
 ## Fixes lines
 
-Each Critical or Major finding (SKILL.md "Fixes") is one status-file line, `- [ ] <id> · <item> ·
-<severity> · <reviewer's exact fix> (<review file>)`, deleted once its fix lands. Log each recheck
-as `[<item>-fix<n>] review: <sha> recheck <APPROVE | ids open> (<file>)`.
+Each Critical or Major finding (SKILL.md "Fixes") is one line, `- [ ] <id> · <item> ·
+<severity> · <reviewer's exact fix> (<review file>)`, deleted once its fix lands: in a plan's status
+file, or on a plan-less ticket kept on the ticket (`work update`), since it has no status file. Log
+each recheck, clean or not, against the fixed tip as `[<item>-fix<n>] review: <sha> recheck
+<APPROVE | ids open> (<file>)`, in the plan's log or on the ticket.
 
 ## Close
 

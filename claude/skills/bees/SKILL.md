@@ -239,16 +239,16 @@ for the owner.
 
 ## Fixes
 
-Each Critical or Major finding is one Fixes line, never a checklist row: a status-file line ([markdown-route.md "Fixes lines"](reference/markdown-route.md#fixes-lines)). Critical and Major take the next free lane before any new item, and a Critical blocks every
+Each Critical or Major finding is one Fixes line, never a checklist row: a status-file line, or on a plan-less ticket a line kept on the ticket ([markdown-route.md "Fixes lines"](reference/markdown-route.md#fixes-lines)). Critical and Major take the next free lane before any new item, and a Critical blocks every
 not-started item depending on the faulty one; a Minor runs only in an idle lane, else is routed
 like any gap ("Intake"); a Nit rides with a fix unit. No exact fix: a diagnosis first.
 One review's lines are one fix unit `<item>-fix<n>`: `reuse <lane> --unit <item>-fix<n> --base
-<target tip> --target <target>`, `~/.claude/skills/bees/scripts/bees-brief --kind fix` (briefs
-"Composing a brief"); once it hands back, codex `--kind recheck` on `git diff <base>..HEAD` until every id is Fixed
+<target tip> --target <target>`, `~/.claude/skills/bees/scripts/bees-brief --kind fix` with `--work <plan>.work`, or `--entry <ID>` on a plan-less ticket (briefs
+"Composing a brief"); once it hands back, codex `--kind recheck` on `git diff <base>..HEAD` until it returns APPROVE
 ([review.md "Once per unit"](reference/review.md#once-per-unit)); then land it
 (nono4u: `workspaces` "Integrate a lane") with the subject `fix(<scope>): <item> <ids> — <summary>`
 and no mark; a rebase conflict returns to the implementor, and its resolution diff is rechecked
-before landing again; then the repository's landing-review rule (nono4u PROC-10). Log each recheck as "Fixes lines" says. A finding closed by evidence or a reasoned disposition, changing
+before landing again; then the repository's landing-review rule (nono4u PROC-10). Log each recheck as "Fixes lines" says; a plan-less ticket then gets its review files `work attach`ed and is closed. A finding closed by evidence or a reasoned disposition, changing
 nothing in the reviewed artifact, is no fix unit and gets no recheck, since there is no delta to
 check: delete its line and log `[<item>] decision: <id> closed — <the evidence or reason>`.
 
