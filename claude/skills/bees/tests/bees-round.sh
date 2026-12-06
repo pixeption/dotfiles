@@ -166,6 +166,8 @@ for sig in TERM:143 INT:130; do
 done
 unset STUB_RUN
 touch "$TMP/never"
+out=$("$ROUND" reviews nope:U-02:"$sha" a:U-02:"$sha"); code=$?; sum=${out##*; log }
+check reviews-run-past-a-missing-first-context '[ $code == 2 ] && [[ $sum == $o/reviews-* ]] && grep -q "^a U-02 exit 0 $o/review-U-02-r" "$sum"' "exit $code: $out; $(cat "$sum" 2>/dev/null)"
 rm -rf "$TMP/out-b"; sha=$(git -C "$TMP/repo-b/.claude/worktrees/lane-1" rev-parse HEAD)
 out=$("$ROUND" review b U-01 "$sha" 2>&1); code=$?
 check review-without-out-dir-prints-one-line '[ $code == 0 ] && [ "$(wc -l <<<"$out")" -eq 1 ] && [ -f "$out" ]' "exit $code: $out"
