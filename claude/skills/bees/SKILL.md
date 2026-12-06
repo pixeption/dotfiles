@@ -262,7 +262,7 @@ filter. This is execution state, not a review/gate fix unit: no `--kind fix`, no
 
 Agents report gaps and frictions — a missing capability, a confusing command, an unhelpful
 error, a step that took several tries — and you file each as a finding, never only a chat line,
-since an unfiled friction recurs in every session; **only you write** work state — the status files, and the backlog through `scripts/work` on the work tool ("The work tool"), else `docs/backlog.md` and the repo's findings file — since two lanes appending to one table conflict. A commit deleting a backlog row names its ID, so
+since an unfiled friction recurs in every session; **only you write** work state — the status files, and the backlog through `~/.claude/skills/bees/scripts/work` on the work tool ("The work tool"), else `docs/backlog.md` and the repo's findings file — since two lanes appending to one table conflict. A commit deleting a backlog row names its ID, so
 `git log --grep <ID>` finds where it went (nono4u's `tools/hooks/commit-msg` refuses one that does not). Route each by
 [`reference/intake.md`](reference/intake.md) at its hand-back and stop; never keep an independent gap queue in a status file. A rule failure enters the backlog through `tools/rules-status.sh <area>` (nono4u): file each of its
 proposals by the same table. Owner questions follow the table's active-plan/no-plan route;

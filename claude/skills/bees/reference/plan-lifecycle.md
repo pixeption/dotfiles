@@ -101,7 +101,7 @@ after any gate runner has handed back and exited:
    the landed commits
    (`git log --grep` of each item ID) and the log's
    `Deviation:`/`default:` lines, by the verbatim prompt
-   `~/.claude/skills/codex-review/templates/alignment-audit-prompt.txt`: `codex-round review -e
+   `~/.claude/skills/codex-review/templates/alignment-audit-prompt.txt`: `~/.claude/skills/codex-implementor/scripts/codex-round review -e
    high -u AUDIT -o <plan>.work/review-AUDIT-r1.txt`, one discovery round, no recheck. When codex
    is unavailable it is never skipped: a `bee-opus-high` runs it from
    `~/.claude/skills/bees/scripts/bees-brief --work <plan>.work --kind review --units AUDIT`, stdin pointing at that prompt and naming the target
