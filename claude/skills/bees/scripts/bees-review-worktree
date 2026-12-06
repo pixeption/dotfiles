@@ -11,6 +11,9 @@
 # and the item, since two plans can share an item ID.
 # Worktree add and remove run under one mkdir lock per repo (macOS has no flock), because parallel
 # reviews of one repo race on .git/worktrees; no repo-wide prune, since it touches others' entries.
+# The lock holds its holder's pid: a lock whose holder is dead is reclaimed, and launch and cleanup
+# each wait at most BEES_REVIEW_LOCK_WAIT seconds (default 60) on a live holder, so a stuck lock
+# ends the call with one failure line instead of hanging its hand-back.
 # Exits with the command's exit code.
 set -euo pipefail
 key=""
@@ -26,15 +29,19 @@ else
   dir=$(mktemp -d)
 fi
 locked=""
+holder() { cat "$lock/pid" 2>/dev/null; }
 acquire() {
-  local deadline=$((SECONDS + 60))
+  local deadline=$((SECONDS + ${BEES_REVIEW_LOCK_WAIT:-60})) pid
   until mkdir "$lock" 2>/dev/null; do
-    [ "${1:-}" != bounded ] || [ "$SECONDS" -lt "$deadline" ] || { echo "bees-review-worktree: could not acquire $lock within 60s" >&2; return 1; }
+    pid=$(holder) || pid=""
+    if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then rm -rf "$lock"; continue; fi
+    [ "$SECONDS" -lt "$deadline" ] || { echo "bees-review-worktree: could not acquire $lock within ${BEES_REVIEW_LOCK_WAIT:-60}s; held by pid ${pid:-unknown}" >&2; return 1; }
     sleep 0.1
   done
+  echo $$ > "$lock/pid"
   locked=1
 }
-release() { [ -z "$locked" ] || rmdir "$lock"; locked=""; }
+release() { [ -z "$locked" ] || rm -rf "$lock"; locked=""; }
 cleanup() {
   [ "${add_started:-0}" = 1 ] || { rmdir "$dir"; return; }
   [ -n "$locked" ] || acquire || return 1
@@ -44,7 +51,7 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-acquire bounded
+acquire
 add_started=1
 git -C "$repo" worktree add --quiet --detach "$dir" "$rev"
 release
