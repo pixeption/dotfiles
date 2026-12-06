@@ -145,6 +145,10 @@ for cmd in review recheck; do
   out=$("$ROUND" $cmd a --fresh "session expired" "${args[@]}"); code=$?
   check "$cmd-fresh-reaches-codex-round" '[ $code == 0 ] && [ "$(arg "$out" --fresh)" == "session expired" ]' "exit $code: $out"
 done
+logs=$(ls "$BEES_ROUND_HOME/failed"); out=$("$ROUND" recheck --help); code=$?
+check recheck-help-prints-only-its-synopsis '[ $code == 0 ] && [ "$out" == "  bees-round recheck <ctx> [--fresh <reason>] <unit>-fix<k> <sha> <id>[,<id>…] [--fix-commits <sha>[,<sha>…]]" ] && [ "$(ls "$BEES_ROUND_HOME/failed")" == "$logs" ]' "exit $code: $out"
+out=$("$ROUND" bogus --help 2>&1); code=$?
+check unknown-command-help-fails-with-the-manual '[ $code == 2 ] && [[ $out == *"bees-round recheck <ctx>"* ]] && [ "$(ls "$BEES_ROUND_HOME/failed")" == "$logs" ]' "exit $code: $out"
 shb=$(git -C "$TMP/repo-b/.claude/worktrees/lane-1" rev-parse HEAD); rel="$TMP/release"
 export STUB_RUN="case \$1 in */out-b/review-U-02-*) exit 3 ;; */review-U-03-*) while [ ! -e '$rel' ]; do sleep 0.1; done ;; esac"
 out=$("$ROUND" reviews a:U-02:"$sha" b:U-02:"$shb"); code=$?; sum=${out##*; log }
