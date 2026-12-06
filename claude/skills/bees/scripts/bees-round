@@ -25,7 +25,7 @@
 #
 # start preflights: <lanes>/<lane> is a worktree of <repo> with a clean status, <base> resolves
 # and <branch>/<item> does not exist. Then it switches the lane to a new <branch>/<item> off
-# <base>. In an entry context <item> is the entry's ID, claimed with `work claim <ID> "lane <lane>"`
+# <base>. In an entry context <item> is the entry's ID or one of its fix units <ID>-fix<k>, claimed with `work claim <ID> "lane <lane>"`
 # before the switch and released with `work release <ID>` if the switch fails; a refused claim's
 # failure line carries the tool's reason. A plan context claims nothing, since its status file
 # records the lane (reference/markdown-route.md "Status file, log and landing").
@@ -236,8 +236,13 @@ common_dir() { (cd "$1" && cd "$(git rev-parse --git-common-dir)" && pwd -P); }
 
 need_review() { need git sed awk python3 "$here/bees-brief" "$here/bees-review-worktree" "$codex_round" "$templates/$1"; }
 
+restore_prev() { # restore_prev: switches the lane back to $prev, a branch ref or a detached commit
+  if [[ $prev == refs/heads/* ]]; then git -C "$wt" switch -q --no-guess "${prev#refs/heads/}"
+  else git -C "$wt" switch -q --detach "$prev"; fi
+}
+
 undo_start() { # undo_start: puts the lane back on $prev, deletes $branch and releases the entry's claim
-  git -C "$wt" checkout -q "$prev" && git -C "$wt" branch -q -D "$branch" ||
+  restore_prev && git -C "$wt" branch -q -D "$branch" ||
     echo "start: could not restore $wt to $prev and delete $branch" >&2
   [ -z "$ENTRY" ] || work_in release "$ENTRY" >&2 || echo "start: could not release $ENTRY" >&2
 }
@@ -245,7 +250,7 @@ undo_start() { # undo_start: puts the lane back on $prev, deletes $branch and re
 cmd_start() {
   local item=$1 lane=$2 note=${3:-} wt="$LANES/$2" branch="$BRANCH/$1" status path dirty prev kind=impl brief_scope=("${scope[@]}")
   if [[ $item =~ -fix[0-9]+$ ]]; then kind=fix; [ -n "$ENTRY" ] || brief_scope=(--work "${PLAN%.md}.work"); fi
-  [ -z "$ENTRY" ] || [ "$item" = "$ENTRY" ] || refuse 2 "start: $item is not the context's entry $ENTRY"
+  [ -z "$ENTRY" ] || [ "$item" = "$ENTRY" ] || { [ "$kind" = fix ] && [ "${item%-fix*}" = "$ENTRY" ]; } || refuse 2 "start: $item is not the context's entry $ENTRY"
   need git python3 sed awk "$here/bees-brief" "$templates/round-impl.txt"
   [ -z "$ENTRY" ] || need "$here/work"
   [ "$(git -C "$wt" rev-parse --show-toplevel 2>/dev/null)" -ef "$wt" ] && [ "$(common_dir "$wt")" = "$(common_dir "$REPO")" ] ||
@@ -259,7 +264,7 @@ cmd_start() {
       git -C "$wt" switch --no-guess "$branch" || return
     fi
   else
-    prev=$(git -C "$wt" symbolic-ref -q --short HEAD || git -C "$wt" rev-parse HEAD)
+    prev=$(git -C "$wt" symbolic-ref -q HEAD || git -C "$wt" rev-parse HEAD)
     git -C "$wt" rev-parse -q --verify "$BASE^{commit}" >/dev/null || refuse 2 "start: base $BASE does not resolve"
     ! git -C "$wt" rev-parse -q --verify "refs/heads/$branch" >/dev/null ||
       refuse 2 "start: branch $branch already exists; continue it with start --resume"
