@@ -35,13 +35,13 @@ holder() { cat "$lock/pid" 2>/dev/null; }
 # so a slower reclaimer cannot delete the lock a faster one just took.
 reclaim_dead() {
   perl -MFcntl=:flock -e '$^F = 9; open G, ">>", shift or exit 1; flock G, LOCK_EX | LOCK_NB or exit 1; exec @ARGV' \
-    "$lock.guard" sh -c '[ "$(cat "$1/pid" 2>/dev/null)" = "$2" ] && rm -rf "$1"' _ "$lock" "$1" || true
+    "$lock.guard" sh -c '[ "$(cat "$1/pid" 2>/dev/null)" = "$2" ] && rm -rf "$1"' _ "$lock" "$1"
 }
 acquire() {
   local deadline=$((SECONDS + ${BEES_REVIEW_LOCK_WAIT:-60})) pid
   until mkdir "$lock" 2>/dev/null; do
     pid=$(holder) || pid=""
-    if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then reclaim_dead "$pid"; continue; fi
+    if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null && reclaim_dead "$pid"; then continue; fi
     [ "$SECONDS" -lt "$deadline" ] || { echo "bees-review-worktree: could not acquire $lock within ${BEES_REVIEW_LOCK_WAIT:-60}s; held by pid ${pid:-unknown}" >&2; return 1; }
     sleep 0.1
   done
