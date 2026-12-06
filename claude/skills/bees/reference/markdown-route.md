@@ -1,9 +1,10 @@
-# Unmigrated repos: the procedures the work tool replaces
+# The Markdown route: plan state, and backlogs off the tool
 
-Read the section a SKILL.md step names when `~/.claude/skills/bees/scripts/work` answers `not on
-the tool`, or when `~/.claude/skills/bees/scripts/bees-route <command>` prints `unsupported` for
-the command that step needs; on the tool, SKILL.md "Repos on the work tool" replaces each section.
-Dispatch, acceptance and handoff stay in SKILL.md.
+Every plan keeps its state in committed Markdown beside its doc, since the work tool stores no
+plans: read "Status file, log and landing", "Fixes lines" and "Close" for any plan. A repo off the
+tool (no `.bees/config.json`) also keeps its backlog in Markdown, by "Sort", "Unblock and select",
+"Deferral bookkeeping" and "Rows line"; a repo on the tool runs those steps by SKILL.md "The work
+tool". Dispatch, acceptance and handoff stay in SKILL.md.
 
 ## Sort
 
@@ -44,17 +45,18 @@ the gates, and log `defer: <item> — <reason>`.
 
 ## Batch plan bookkeeping
 
-A batch plan (SKILL.md "Small rows skip planning") holds a `Rows:` line ("Rows line"), committed
-before any dispatch so it reserves them; its items quote each row's Item and Description verbatim
-when created, since landing deletes the row before its review; and it carries `Stage: ready` and a
-log. Whether one bee takes several of its rows follows the pilot rule in
-[SKILL.md "Small rows skip planning"](../SKILL.md#small-rows-skip-planning).
+A batch plan (SKILL.md "Small rows skip planning") carries `Stage: ready` and a log, and its items
+quote each row's or ticket's title and description verbatim when created, since landing deletes a
+row before its review. Off the tool it also holds a `Rows:` line ("Rows line"), committed before
+any dispatch so it reserves them. Whether one bee takes several of its rows follows the pilot rule
+in [SKILL.md "Small rows skip planning"](../SKILL.md#small-rows-skip-planning).
 
 ## Rows line
 
-plan-lifecycle "Planning a plan" step 1: the plan's header lists every row it takes on one `Rows:`
-line, which alone marks them held while the plan is open — no backlog state does — and each
-item's landing deletes the rows its Covers takes (nono4u: `workspaces` "Integrate a lane").
+plan-lifecycle "Planning a plan" step 1, off the tool: the plan's header lists every row it takes
+on one `Rows:` line, which alone marks them held while the plan is open — no backlog state does —
+and each item's landing deletes the rows its Covers takes (nono4u: `workspaces` "Integrate a
+lane").
 
 ## Status file, log and landing
 
@@ -72,7 +74,7 @@ and folding `<plan>.status.md`); log `[<ID>] accept: <sentence> — <count> gree
 line is logged, and `reuse` the lane at once. Start its review (SKILL.md "Status and acceptance")
 and log `[<ID>] review: <new> <clean | findings <ids> → Fixes> (<file>)`.
 
-**Commit cadence**: one commit per item, plan files folded into its landing by `land`. A docs-only
+**Commit cadence**: one commit per item, plan files folded into its landing. A docs-only
 commit, by path, happens only when the session stops: an owner wait, `ready` or the close. A
 handoff, dispatch, review line, decision, Resources or Now/Next edit stays uncommitted in
 integration and rides the next commit, since a commit per edit buries the landings in the history.
@@ -83,7 +85,7 @@ Each Critical or Major finding (SKILL.md "Fixes") is one status-file line, `- [ 
 <severity> · <reviewer's exact fix> (<review file>)`, deleted once its fix lands. Log each recheck
 as `[<item>-fix<n>] review: <sha> recheck <APPROVE | ids open> (<file>)`.
 
-## Legacy close
+## Close
 
 SKILL.md "Lifecycle" step 7: a plan closes once every covered item and fix unit has landed with a
 `review:` line and no open Critical or Major Fixes line names one; its gate then follows that step.

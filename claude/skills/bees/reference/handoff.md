@@ -24,24 +24,21 @@ successor could only wait and the relay pays every report twice.
 - [ ] Every owner rule that still applies is carried in the owner's own words, never
       paraphrased: a priority stays an ordering, never a list of entries to leave, since the
       successor acts on the words it reads.
-- [ ] Legacy route: status file current (`<plan>.status.md`): Now, Next, Blocked, Resources, Rules, Fixes, so
+- [ ] Status file current (`<plan>.status.md`): Now, Next, Blocked, Resources, Rules, Fixes, so
       the successor needs nothing from this tab, and every finished line deleted (bees "Status
       and acceptance"). Each running unit's Now line ends `· in flight`, naming its out-file for a
       codex round. Resources names each lane's holder and
       editor/Play-mode state, each repo's branch, HEAD and uncommitted paths (owner WIP named),
       accepted-but-unintegrated ranges and each kept codex session; Rules holds the owner rules,
       in place; no environment lines — the successor re-runs machine checks.
-- [ ] Legacy route: `git diff --numstat -- <plan>.md`: a handoff edits at most the checklist, so
+- [ ] `git diff --numstat -- <plan>.md`: a handoff edits at most the checklist, so
       more deletions than those edits mean a truncated write — restore the plan before spawning.
-- [ ] On the work tool: the successor resumes from tool state, so write a handoff file outside
-      the repo (`mktemp -t bees-handoff`) holding only what the tool lacks — the round's context
-      names, plan stems and plan-less entry IDs, even when no unit is in flight; for each
-      in-flight unit, also its lane and out-file or report path; this relay's name; the owner
-      rules the tool does not record — and pass it by path.
-- [ ] [On the work tool](../SKILL.md#repos-on-the-work-tool), name only the PROP id in the handoff, since questions carried as notes
-      never reach needs-you.
-- [ ] Log `handoff: <tab name>` through SKILL.md "Repos on the work tool" when the plan is on the tool.
-      On the legacy route, log it without committing and follow the commit-cadence link in SKILL.md
+- [ ] Without a plan (a plan-less ticket on [the work tool](../SKILL.md#the-work-tool)): write a
+      handoff file outside the repo (`mktemp -t bees-handoff`) holding the ticket IDs; for each
+      in-flight unit, its lane and out-file or report path; this relay's name; and the owner rules
+      no ticket records — and pass it by path. An owner question stays a `work ask` on its ticket,
+      never a handoff note, since only an ask reaches Needs you.
+- [ ] Log `handoff: <tab name>` without committing and follow the commit-cadence link in SKILL.md
       "Status and acceptance".
 - [ ] Spawn the successor (below) and confirm it is up (ListAgents shows its name).
 - [ ] Become the relay ("Relaying") until every `in flight` unit is forwarded.
@@ -49,13 +46,12 @@ successor could only wait and the relay pays every report twice.
 
 ## Spawning the successor
 
-Fill `<plan>` and `<read>` in the template, by the first line on the legacy route and the second
-on the work tool, with `stems` and `entries` the plan stems and plan-less entry IDs the handoff
-file names, and pipe it to the handoff script, which reads the brief from stdin and is not on PATH:
+Fill `<plan>` and `<read>` in the template, by the first line for a plan and the second for
+plan-less tickets, with `entries` the ticket IDs the handoff file names, and pipe it to the handoff script, which reads the brief from stdin and is not on PATH:
 
 ```sh
 plan=docs/plans/<plan>.md read='its checklist and status file, then `tools/workspace.sh list`'
-plan='the round' read="<handoff file>, then \`work plan show <stem> --state\` for each of: $stems, \`work show <ID>\` for each of: $entries, and \`work next\`; resume each through its named context"
+plan='the round' read="<handoff file>, then \`work show <ID>\` for each of: $entries, and \`work find --claimed\`"
 sed -e "s|<plan>|$plan|g" -e "s|<read>|$read|g" ~/.claude/skills/bees/templates/successor-brief.txt |
   ~/.claude/skills/handoff/scripts/spawn-handoff.sh --cwd <repo> --task "${plan##*/} continued" --model '<exact current model id>'
 ```
@@ -80,6 +76,5 @@ to the successor's name:
 ## After a compaction
 
 Compaction stays enabled only as the fallback for a single unit that overruns the window before a
-safe point. The first action after one is to reread each plan as bees "Setup" reads it (on the
-tool `work plan show <stem> --state`, never the whole plan) and run
+safe point. The first action after one is to reread each plan as bees "Setup" reads it and run
 `~/.claude/skills/bees/scripts/bees-watch` on each in-flight out-file, not to trust the summary.

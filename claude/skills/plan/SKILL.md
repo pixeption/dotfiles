@@ -27,8 +27,8 @@ Right under the title:
 **Brief approved:** 2026-09-25
 ```
 
-`Method` only when something was actually verified. Stage lives in `work plan show <stem> --state` if `bees-route plan` prints `tool`, otherwise only in
-`<plan>.status.md` (bees `reference/unmigrated.md` "Status file, log and landing"). `Brief approved` appears once the owner approves the brief and never
+`Method` only when something was actually verified. Stage lives only in `<plan>.status.md` (bees
+`reference/markdown-route.md` "Status file, log and landing"). `Brief approved` appears once the owner approves the brief and never
 changes after: the brief is the only owner-approved part of a plan and is frozen from then on. A
 plan the owner shaped in conversation records that provenance in its header; a direct
 request for one task is a task plan ("Other plan formats"), with no brief to approve.
@@ -192,7 +192,7 @@ read output the other changes.
 - **A task plan** is what a direct owner request for one task gets — "do TASK-588", "improve X" —
   however many items it needs, because the request is already the approved brief and the full
   lifecycle costs more than the task. Its header's Focus quotes the request and names the rows it
-  takes on a `Rows:` line. It has no Requirements, coverage table, brief review, expansion or plan
+  takes on a `Rows:` line (on the work tool, its plan task holds them as sub-tasks). It has no Requirements, coverage table, brief review, expansion or plan
   review: the session writes the checklist and items itself, starts at `Stage: in progress`, and
   reshapes items as measurements come in. Items still land on green as one commit each and are
   reviewed after landing, and it closes as "Review, landing and the gate" says. The full lifecycle runs only
@@ -201,23 +201,17 @@ read output the other changes.
 ## Review, landing and the gate
 
 An item lands on green as **one commit** whose subject names its id (and whose body lists its
-sub-items), found with `git log --grep '<ID>'`; its landed commit is then reviewed (bees "Status and acceptance"). If `bees-route plan` prints `tool`, the
-tip's clean review comes first and `work land` lands it (bees "Repos on the work tool"), then the
-landing is reviewed.
-Review and landing are never their own rows. Otherwise, plan, status and log edits ride in an item's landing
-or a docs-only commit when the session stops (bees `reference/unmigrated.md` "Status file, log and landing"); log lines are never
-committed alone.
+sub-items), found with `git log --grep '<ID>'`; its landed commit is then reviewed (bees "Status and acceptance").
+Review and landing are never their own rows. Plan, status and log edits ride in an item's landing
+or a docs-only commit when the session stops (bees `reference/markdown-route.md` "Status file, log
+and landing"); log lines are never committed alone.
 
 Where the repo runs its gate in plans (its checkout holds `tools/gate.sh`), a plan ends with a
 final `GATE-<n>` row (1 pt, `Depends` listing every item ID). In a plan of
 large items the planner may place more `GATE-<n>` rows between items, each depending on the items
 before it, so a break is caught while it is a few commits old.
 
-If `bees-route plan` prints `tool` (bees "Repos on the work tool"), `work plan close <stem> --target <sha>` enforces
-the close checklist and refuses, naming each missing piece, a close that fails it, so it is not
-restated; record the pieces with `work plan gate`, `plan review`, `plan fix`, `plan defer`,
-`plan requirement` and `plan alignment`. Otherwise, a gate's section is only a
-checklist; the final gate's closes the plan, so it cannot close on a green suite alone:
+A gate's section is only a checklist; the final gate's closes the plan, so it cannot close on a green suite alone:
 
 ```text
 - [ ] Full suites green on the named target SHA, or counted green under bees "Round" step 3; counts logged
@@ -229,7 +223,7 @@ checklist; the final gate's closes the plan, so it cannot close on a green suite
 Done when: the close report is sent.
 ```
 
-On that legacy route, a red gate becomes a Fixes line (bees `reference/unmigrated.md` "Fixes lines"), then a rerun on the repaired SHA. A repo whose gate
+A red gate becomes a Fixes line (bees `reference/markdown-route.md` "Fixes lines"), then a rerun on the repaired SHA. A repo whose gate
 rule keeps its gate out of plans (nono4u PROC-11) has no GATE row; its plan closes on this checklist
 without the first box (bees "Lifecycle" step 7). The plan closes once, when it meets the checklist.
 
@@ -241,14 +235,11 @@ without the first box (bees "Lifecycle" step 7). The plan closes once, when it m
 
 ## Status file and log (plans that span sessions)
 
-If `bees-route plan` prints `tool`, a plan's state and log are the tool's, and this section and its Log apply
-only otherwise (`unmigrated` or `unsupported`, even in a pinned repo): read them with `work plan show <stem> --state` or `--events`, set the stage with
-`work plan stage`, write unfinished work and Rules with `work plan state put`, and log with the
-transition that records the event (`work land`, `plan review`, `plan gate`, `plan defer`) or
-`work plan log <kind>` for the rest; the tool stamps the time and never rewrites an event.
+Every plan keeps its state and log here, in Markdown beside it, since the work tool stores no
+plans; on the tool a plan is also a ticket that links its doc (bees "The work tool").
 
 A fresh session resumes from the checklist, `<plan>.status.md` and `tools/workspace.sh list`, and
-reads nothing else. The status file (bees `reference/unmigrated.md` "Status file, log and landing") holds the stage, unfinished work
+reads nothing else. The status file (bees `reference/markdown-route.md` "Status file, log and landing") holds the stage, unfinished work
 only — a finished line is deleted, never struck — and `## Rules`; the log is `<plan>.log.md`; both sit beside the plan, committed with it.
 
 **Rules** are owner rules for this plan only, edited in place; a new rule names the one it replaces,
@@ -299,14 +290,7 @@ Take times from `date '+%F %H:%M'`, never from memory. Old lines are never rewri
 
 ## Deleting a plan
 
-If `bees-route plan` prints `tool`, a plan is deleted at its close, since git keeps its history: the close
-makes the closing commit that removes the plan's tracked files and its local `.work/`, and repoints
-the remaining links at the last commit that holds the plan; it refuses while an entry relying on
-the plan lacks a handover. Run `work plan close <stem> --preview` to list relying entries. Carry
-each forward with `work plan handover <stem> <id> --note <note> [--attach <artifact-name>]`, then
-run `work plan close <stem> --target <sha>`. Do not delete a plan by hand there.
-
-Otherwise, a plan is never deleted at its close: it stays, `Stage: closed`, until the owner asks to delete it,
+A plan is never deleted at its close: it stays, `Stage: closed`, until the owner asks to delete it,
 because its log and results are the record of what it measured and decided.
 "Delete a plan" means the plan **and every file that travels with it**: `<plan>.md`,
 `<plan>.log.md`, `<plan>.status.md`, any other `<plan>.*` beside it, and the gitignored `.work/` — without asking about

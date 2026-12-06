@@ -36,11 +36,10 @@ The lane is `reuse`d before dispatch because the bee only claims it.
   and `Filter:` (the repair's verification). A gate repair of unknown cause is a diagnosis first,
   which supplies the cause and a scoped repair; its recheck judges the repair against that evidence.
   A recheck's brief names the fix unit's newest `report-<unit>[-fix<n>]-fix-r<N>.md`, read beside
-  its brief in the scratch dir (shared per repo and plan or entry) or else fetched from the tool, so
-  evidence the fix recorded outside its diff is checked. A fix the orchestrator committed itself has
-  no report: its recheck's stdin carries `Fix commits:` (the commits) instead. A planning review's fix is a doc put:
-  its recheck's stdin carries `Doc edit: <stem>`, and the brief points the reviewer at
-  `work plan show <stem> --doc`. A recheck with none of the three fails.
+  its brief in the scratch dir (shared per repo and plan or entry), so evidence the fix recorded outside its diff is checked. A fix the orchestrator committed itself has
+  no report: its recheck's stdin carries `Fix commits:` (the commits) instead. A planning review's fix is a plan-doc
+  edit: its recheck's stdin carries `Doc edit: <plan>.md`, and the brief points the reviewer at
+  that doc. A recheck with none of the three fails.
 - `--include` adds a repo's slot block (nono4u: the workspaces lane brief), its `<placeholders>`
   filled by `--set`; an unfilled one fails the run.
 
@@ -54,8 +53,7 @@ The lane is `reuse`d before dispatch because the bee only claims it.
   review of its own work. A retiring holder's last message may start `[bees:handover]` to pass the
   refusal. A `handoff` result's successor is a fresh agent of the same type on the same unit at the next
   round, holding its slot by handover, briefed with `Piece: continue from <handoff file>` — never a
-  replan, a split or a decision taken for it. On the tool route the brief first has it run `work plan
-  work get <stem> <handoff-name> --out <successor-scratch>` from the plan repo, then read that file.
+  replan, a split or a decision taken for it.
 
 ## Scout briefs
 
@@ -95,20 +93,21 @@ unless new evidence changes the question; otherwise, in order:
      `- <ID> · waits on Q<n>` under `## Blocked`; the unit is **blocked**: its lane branch saved as
      `keep/<ID>` and the lane parked as in SKILL.md "Round" step 3, the Blocked line naming that
      branch; other work continues. In a round it defers instead, with no `owner:` or Blocked
-     line, its question in the deferred row's Description ([unmigrated.md "Deferral bookkeeping"](unmigrated.md#deferral-bookkeeping)).
+     line, its question in the deferred row's Description ([markdown-route.md "Deferral bookkeeping"](markdown-route.md#deferral-bookkeeping), on
+     the work tool SKILL.md "The work tool").
 
 An advisor decides only within the approved brief and the owner's rules; a question needing either
 changed comes back `Cannot decide`. Log each answer `- <date> [<ID>] decision: <answer> (<report>)`, then re-brief per "Continue or spawn" with the STOP report and
 the decision. A unit blocked again after an advised way through gets an `owner:` line.
 
-**Question shape**, the one form of every owner question in an unmigrated repo (copied into `templates/status.md`); on the work tool a question is a proposal (SKILL.md "Repos on the work tool"):
+**Question shape**, the one form of every owner question (copied into `templates/status.md`); on the work tool it is asked with `work ask` (SKILL.md "The work tool"):
 
 `- owner: Q<n> · <decision> — A: <option> (<cost>) · B: <option> (<cost>) — default A[ — rule <area> <new|ID>: "<exact wording>"] — <blocks <ID> | default taken in <ID>>`
 
 The rule part appears only when the answer binds later work; a do-it-or-drop-it question has none, since a row needs no rule to run. With an active plan, `Q<n>` is the status file's next free number. Before asking, search `docs/rules/`, the open `Q`
-lines and the open DESIGN rows: a matching answer is reused, a matching open question is
+lines and the open DESIGN rows (on the work tool, `work find` over specs and `--asks`): a matching answer is reused, a matching open question is
 referenced, never asked again. A question that reopens an answered one names the rule it reopens and why. Without an active plan the question becomes a DESIGN row in this shape, where `intake.md`
-puts it.
+puts it, or on the work tool a `work ask` on the ticket it holds.
 
 **Answering** (with an active plan): the owner replies `Q<n> yes`, `Q<n> B` or edited wording. The orchestrator edits the
 rule in place, merging what it overlaps. Commit the rule change, deletion of the `owner:` line, and updates to every entry citing the question together, by path, as `docs(rules): <ID> — <summary>` with

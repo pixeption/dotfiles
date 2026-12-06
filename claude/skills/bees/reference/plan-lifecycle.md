@@ -14,23 +14,21 @@ handoff needs only the preflight.
 ## Planning a plan
 
 A task plan (`plan` skill "Other plan formats") skips this section. SKILL.md "Lifecycle" steps 1–4, from `brief draft` to `ready`; the stage moves at
-each step. On the legacy route, change the status file's `Stage:` and commit by path only when
-stopping for the owner or reaching `ready` ([unmigrated.md "Status file, log and landing"](unmigrated.md#status-file-log-and-landing)). On the tool route
-(SKILL.md "Repos on the work tool"), update the plan with `work plan doc put <stem> --from <file>`
-and move it with `work plan stage <stem> '<stage>'`; the tool records each transition (SKILL.md
-"Repos on the work tool"). Each review stage is at most two codex rounds, one discovery and one recheck of the
+each step: change the status file's `Stage:` and commit by path only when stopping for the owner
+or reaching `ready` ([markdown-route.md "Status file, log and landing"](markdown-route.md#status-file-log-and-landing)).
+Each review stage is at most two codex rounds, one discovery and one recheck of the
 fixes, never a round 3. While an owner answer holds the plan, `Stage: waiting on owner`, its
 Blocked line naming the stage it resumes once answered.
 
-0. `sort feedback`: the designer sorts every `unsorted` backlog row ([unmigrated.md
-   "Sort"](unmigrated.md#sort)). A row is never added to a plan already past `ready`, so the running plan is not disturbed; the next plan picks it up.
-1. `brief draft`: a planner drafts the requirements (`--kind plan-brief`, `--work <plan>.work`, or `--work <stem>` on the tool)
+0. `sort feedback`, off the work tool: the designer sorts every `unsorted` backlog row
+   ([markdown-route.md "Sort"](markdown-route.md#sort)). A row is never added to a plan already past `ready`, so the running plan is not disturbed; the next plan picks it up.
+1. `brief draft`: a planner drafts the requirements (`--kind plan-brief`, `--work <plan>.work`)
    for the plan the owner named or a round selected (`plan` skill "The brief: requirements"). Each
    requirement states an owner want: the owner's words, or an eligible backlog row's — one whose
-   Rules cell names a rule or `feedback`, never `none`, `unsorted` or `Q<n>`. A want no owner word
-   or eligible row backs is invented work: the planner drops it, or turns the gap behind it into an
-   intake proposal ([`intake.md`](intake.md)). On the tool, item Covers record the group the plan
-   takes; on the legacy route, its `Rows:` line does: follow the row-reservation link in SKILL.md "Lifecycle".
+   Rules cell names a rule or `feedback`, never `none`, `unsorted` or `Q<n>` (on the work tool, a ticket on `work find --ready`). A want no owner word
+   or eligible row backs is invented work: the planner drops it, or reports the gap behind it for
+   [`intake.md`](intake.md). Item Covers name the tickets or rows the plan takes,
+   reserved as the reservation line under SKILL.md "Lifecycle" says.
 2. `brief review`: codex round 1 over the requirements, for the spec only (codex-review "Planning
    reviews under bees"); the planner applies the findings (`plan-brief --round 2`); codex round 2
    rechecks only those ids. **Skipped** when every requirement is a backlog row the owner already
@@ -67,8 +65,7 @@ repo's slot rules own the details (nono4u: the `workspaces` skill "Who works whe
 ## Choose the mode
 
 A direct owner request is done by the session itself or as a task plan (`plan` skill "Other plan
-formats"). For a round, follow SKILL.md "Round" on the legacy route or "Repos on the work tool" →
-Round on the tool. Other work uses the full plan lifecycle.
+formats"). For a round, follow SKILL.md "Round". Other work uses the full plan lifecycle.
 
 ## Preflight
 
@@ -95,14 +92,7 @@ logged `review: skipped, codex unavailable` until then.
 ## Plan close
 
 Once, when SKILL.md "Lifecycle" step 7 lets the plan close, by the orchestrator holding the plan,
-after any gate runner has handed back and exited. Where the plan is on the tool, use the
-plan skill's `work plan close` route. Read the report inputs with `work plan show <stem> --state`
-and `--events`, and any section the report quotes by SKILL.md "Setup"'s one-section read, never
-the whole plan; record each routed audit finding with `work plan alignment <stem>
---finding <finding> --disposition <entry-or-proposal-id>` and send the report before closing. The
-audit runs as in step 0 with a scratch out-file stored by `work plan work put <stem> <file>`, and
-`~/.claude/skills/bees/scripts/bees-brief --work <stem>`; the status-file, `[AUDIT]` log line and close-commit steps below are the
-legacy route:
+after any gate runner has handed back and exited:
 
 0. Run the alignment audit: drift shows across landings, not in one review. Codex reads, over a
    read-only worktree of the plan's last landed SHA, the plan's Requirements and `docs/rules/<area>.md` for
@@ -114,21 +104,21 @@ legacy route:
    is unavailable it is never skipped: a `bee-opus-high` runs it from
    `~/.claude/skills/bees/scripts/bees-brief --work <plan>.work --kind review --units AUDIT`, stdin pointing at that prompt and naming the target
    SHA, rules, commits and log. Route each `AL-<n>` finding, never fix it: one a rule backs → a
-   backlog row naming its Rules (SKILL.md "Intake"); one no rule covers → a row with Rules `none`, or a question only when the owner must decide (SKILL.md "Intake"). Log
+   backlog row or ticket naming its Rules (SKILL.md "Intake"); one no rule covers → a row with Rules `none`, or a question only when the owner must decide (SKILL.md "Intake"). Log
    `[AUDIT] review: <n> findings → rows <ids>, Q<ids> (<file>)`.
 1. No lane may still be claimed by this plan's units: land its work, save it to a `keep/` branch
    and park the lane (SKILL.md "Round" step 3), or release a lane holding none, since only a
    landing releases a claim; a lane kept for an owner question is named in the report.
-2. Compose the report and keep it in the status file until it is sent (legacy route).
+2. Compose the report and keep it in the status file until it is sent.
 3. Stop the OpenCode server with `opencode-preflight --stop`, which stops only an idle one;
    otherwise record why it remains running.
 4. Send the report.
-5. If the plan is on the tool, `work plan close <stem> --target <sha>` makes the close commit ("plan" skill
-   "Review, landing and the gate"). Elsewhere, make the one close commit by path: the status file's `Stage: closed` and the report under its
-   `## Report`, the report in the body too. Subject: `docs(plans): close <plan> — <one clause>`.
+5. Make the one close commit by path: the status file's `Stage: closed` and the report under its
+   `## Report`, the report in the body too. Subject: `docs(plans): close <plan> — <one clause>`. On the work tool,
+   then close the plan's task (`work close <ID>`), with any ticket it holds whose changes landed.
 
-On the legacy route, the plan's files and its `.work/` stay until the owner asks to
-delete them; on the tool, the close deletes them (`plan` skill "Deleting a plan"). Before step 5, Now names the next unfinished close step; after it no close action remains, and
+The plan's files and its `.work/` stay until the owner asks to delete them (`plan` skill "Deleting
+a plan"). Before step 5, Now names the next unfinished close step; after it no close action remains, and
 the close commit is the durable completion record.
 
 The report (about 10 lines) comes from the checklist, the status file and the log: the items
