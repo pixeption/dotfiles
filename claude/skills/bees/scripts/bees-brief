@@ -7,6 +7,7 @@
   bees-brief --plan <plan.md> --units STEP-07 --kind plan-expand < planner-lines
   bees-brief --work <plan.work> --units Q-03 --kind plan-brief < planner-lines
   bees-brief --entry <ID> --units <ID> --kind impl|fix|review|recheck < unit-lines
+  bees-brief --entry <ID> --kind advise [< question-lines]
              [--include <file> --set 'lane=lane-1' --set 'task branch=…' …] < unit-lines
 
 Writes <plan>.work/brief-<units>-<kind>-r<N>.txt and prints the file to read, then ` · <N> lines`
@@ -16,7 +17,7 @@ with its <placeholders> filled by --set, the role's standing rules with the shar
 after their first sentence, and its return contract
 with the report path. --work <dir> replaces --plan when there is no plan section to point at.
 Plans are Markdown files (the tool has no plans): the plan doc is read and pointed at directly.
---entry <ID>, for a plan-less entry and kinds impl, fix, review and recheck only, points at `work
+--entry <ID>, for a plan-less entry and kinds impl, fix, review, recheck and advise only, points at `work
 show <ID>` and `work show <SPEC>` for each of the entry's specs as the acceptance and verification
 instead of plan sections; a fix's and recheck's brief and report go to one scratch dir per repo
 and entry, other kinds' to a fresh one, so an unpublished impl or review round reserves nothing;
@@ -24,6 +25,8 @@ nothing is stored: a worker never writes work state, so the orchestrator attache
 `bees-round attach`. A round already attached to the entry is taken, as one in the scratch dir is.
 A recheck takes its fix report from the scratch dir, where the fix wrote it, since the tool
 attaches files but never hands them back.
+--entry <ID> --kind advise briefs an advisor on a lone ticket: --units defaults to <ID> and stdin may
+be empty, since the ticket is the context; planner kinds still need a plan.
 --kind run runs the commands stdin names (slot, target SHA, commands): no plan section, only
 codex-implementor's run contract.
 --kind fix and --kind recheck take --work only, since a fix unit has no plan section of its own; a
@@ -84,7 +87,7 @@ ACCEPTANCE = {
 }
 SPEC_MARKERS = {"unsorted", "feedback", "none"}
 TICKET_ID = re.compile(r"(TASK|BUG|FIND)-")
-ENTRY_KINDS = ("impl", "fix", "review", "recheck")
+ENTRY_KINDS = ("impl", "fix", "review", "recheck", "advise")
 FIX_UNIT = re.compile(r"(.+)-fix\d+")
 CREATE = "Expand: create the items of {plan} from its Requirements section and the code, read-only:"
 
@@ -204,7 +207,7 @@ where = ap.add_mutually_exclusive_group(required=True)
 where.add_argument("--plan")
 where.add_argument("--work")
 where.add_argument("--entry")
-ap.add_argument("--units", required=True)
+ap.add_argument("--units")
 ap.add_argument("--kind", required=True, choices=ROLE)
 ap.add_argument("--round", type=int, default=1)
 ap.add_argument("--codex", action="store_true")
@@ -214,6 +217,10 @@ a = ap.parse_args()
 
 if a.entry and a.kind not in ENTRY_KINDS:
     fail(f"--entry is for --kind {', '.join(ENTRY_KINDS)}: other kinds need a plan")
+lone_advise = bool(a.entry) and a.kind == "advise"
+if not a.units and not lone_advise:
+    ap.error("the following arguments are required: --units")
+a.units = a.units or a.entry
 if not a.entry:
     a.plan, a.work = (pathlib.Path(p) if p else None for p in (a.plan, a.work))
 units = a.units.split(",")
@@ -254,7 +261,7 @@ name = f"{'_'.join(units)}-{a.kind}-r{a.round}"
 entry = json.loads(work("show", a.entry, "--json")) if a.entry else {}
 brief_dir = entry_scratch() if a.entry else (a.work or a.plan.with_suffix(".work")).resolve()
 brief, report = brief_dir / f"brief-{name}.txt", brief_dir / f"report-{name}.md"
-stored = set(entry.get("attachments", [])) | {p.name for p in brief_dir.glob("*")}
+stored = {pathlib.PurePath(n).name for n in entry.get("attachments", [])} | {p.name for p in brief_dir.glob("*")}
 if brief.name in stored:
     fail(f"{brief} exists; a new round takes the next --round")
 if report.name in stored:
@@ -262,7 +269,7 @@ if report.name in stored:
 doc_edit = re.search(r"^Doc edit:[ \t]*(\S+)", body, re.M) if a.kind == "recheck" else None
 fix_report = newest_fix_report() if a.kind == "recheck" and not doc_edit else None
 
-if not body:
+if not body and not lone_advise:
     fail("no unit lines on stdin (piece, decisions, conflicts)")
 if a.kind == "recheck" and not (fix_report or doc_edit or re.search(r"^Fix commits:[ \t]*\S", body, re.M)):
     fail(f"no report-{'_'.join(units)}-fix-r<N>.md, no Fix commits: line and no Doc edit: line on stdin: a recheck "
@@ -274,7 +281,7 @@ if len(values) != len(a.set):
 used = set()
 as_reviewed = (lambda t: for_plan_doc(t, doc_edit[1])) if doc_edit else (lambda t: t)
 bees = "" if role == "advisor" else " — your BEES line has one entry per unit, in this order"
-parts = [body, f"Units: {', '.join(units)}{bees}."]
+parts = ([body] if body else []) + [f"Units: {', '.join(units)}{bees}."]
 if sections:
     parts.append("\n".join(spec_lines(plan_file.resolve(), sections, role, a.kind, has_requirements)))
 if a.entry:

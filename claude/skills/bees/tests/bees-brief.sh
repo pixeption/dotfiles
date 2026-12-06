@@ -247,4 +247,20 @@ b=$(IN="$AUDIT_IN" brief --work "$W" --units AUDIT --kind review)
 has "--work audit carries the reviewer standing rules" "$b" "Never edit, never run anything that writes to a project." 1
 has "--work audit points at the audit prompt" "$b" "alignment-audit-prompt.txt" 1
 has "--work audit needs no plan section" "$b" "sed -En" 0
+# Entry mode on the real work tool: a lone ticket briefs an advisor from the ticket alone; planner kinds still need a plan.
+. "$here/fixtures/tool-home.sh"
+export TMPDIR="$TMP" WORK_ACTOR=bees-test
+R="$TMP/repo"; git init -q -b main "$R" && git -C "$R" commit -q --allow-empty -m init
+id=$(cd "$R" && "$here/../scripts/work" file task lone | sed -n 's/^filed \([^ ]*\) .*/\1/p')
+b=$(cd "$R" && "$SCRIPT" --entry "$id" --kind advise < /dev/null | head -1 | sed 's/ · .*//')
+has "entry advise reads the ticket" "$b" "work show $id" 1
+has "entry advise carries the advisor rules" "$b" "You answer a question meant for the owner" 1
+has "entry advise has no BEES line" "$b" "BEES" 0
+if out=$(cd "$R" && "$SCRIPT" --entry "$id" --units "$id" --kind plan-brief < /dev/null 2>&1); then
+  bad "entry plan-brief accepted: [$out]"
+elif [[ $out == *"other kinds need a plan"* ]]; then
+  ok "entry plan-brief is refused"
+else
+  bad "entry plan-brief: [$out]"
+fi
 exit $fail

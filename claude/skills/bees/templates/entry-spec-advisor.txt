@@ -1,0 +1,1 @@
+Context: the ticket, read with the first `work show` below, and the specs it is governed by; decide the question it or the lines above ask, never implement:

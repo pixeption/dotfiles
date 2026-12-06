@@ -190,7 +190,8 @@ fi
 if want entry; then
 # Entry mode: a copy of the scripts whose work is a shim logging each call's argv before the real tool.
 SK="$TMP/skills/bees"; mkdir -p "$SK"; cp -R "$here/../scripts" "$here/../templates" "$SK/"; ln -s "$here/../../codex-implementor" "$TMP/skills/"
-printf '#!/bin/sh\necho "$*" >> %s\n[ "$1:${FAIL_ATTACH:-}" != attach:1 ] || exit 7\nexec %s "$@"\n' "$TMP/work.argv" "$here/../scripts/work" > "$SK/scripts/work"
+printf 'import json,os,sys; d=json.load(sys.stdin); d["attachments"]=d.get("attachments",[])+[os.environ["STUB_ATTACHMENT"]]; print(json.dumps(d))\n' > "$TMP/stub-attachment.py"
+printf '#!/bin/sh\necho "$*" >> %s\n[ "$1:${FAIL_ATTACH:-}" != attach:1 ] || exit 7\n[ "$1:${STUB_ATTACHMENT:+stub}" != show:stub ] || { %s "$@" | python3 %s; exit; }\nexec %s "$@"\n' "$TMP/work.argv" "$here/../scripts/work" "$TMP/stub-attachment.py" "$here/../scripts/work" > "$SK/scripts/work"
 out=$("$SK/scripts/bees-round" start a U-03 lane-3 && "$SK/scripts/bees-round" review a U-03 "$(git -C "$A" rev-parse HEAD)"); code=$?
 check plan-context-calls-no-tool '[ $code == 0 ] && [ ! -e "$TMP/work.argv" ]' "exit $code: $out; $(cat "$TMP/work.argv" 2>/dev/null)"
 id=$(work "$A" file task lone | sed -n 's/^filed \([^ ]*\) .*/\1/p')
@@ -219,6 +220,8 @@ attached=$(work "$A" show "$id" --json | python3 -c 'import json,sys; print(*jso
 check entry-attach-stores-under-the-basename '[ $code == 0 ] && [ "$out" == "report-$id-impl-r1.md" ] && [ "$attached" == "review-$id-r1.txt review-$id-fix1-r1.txt report-$id-impl-r1.md" ]' "exit $code: $out; attached $attached"
 out=$("$SK/scripts/bees-round" review e "$id" "$sha"); code=$?
 check entry-review-numbers-past-attached-rounds '[ $code == 0 ] && [ "$out" == "$TMP/out-e/review-$id-r3.txt" ]' "exit $code: $out"
+out=$(STUB_ATTACHMENT="/elsewhere/review-$id-r5.txt" "$SK/scripts/bees-round" review e "$id" "$sha"); code=$?
+check entry-review-numbers-past-an-absolute-attachment '[ $code == 0 ] && [ "$out" == "$TMP/out-e/review-$id-r6.txt" ]' "exit $code: $out"
 check entry-round-calls-only-the-tools-commands '[ -f "$TMP/work.argv" ] && [ -z "$(cut -d" " -f1 "$TMP/work.argv" | sort -u | grep -vxE "show|claim|attach")" ] && grep -qx "claim $id lane lane-4" "$TMP/work.argv"' "$(cat "$TMP/work.argv" 2>/dev/null || echo "no $TMP/work.argv")"
 fi
 

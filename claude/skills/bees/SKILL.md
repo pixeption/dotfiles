@@ -325,7 +325,8 @@ says, with its scout check (one already done → `work close <ID> --drop "done i
 whose question is open, or deferred, is off that list until answered or undeferred. In an open plan,
 an item is startable once its Depends rows are ✅. File the round's plan task with `--sub` of the
 selection and claim it before planning. A lone eligible ticket gets no plan: claim it, brief it
-with `bees-brief --entry <ID>`, land, review and close it. A deferred ticket is
+with `bees-brief --entry <ID>`, land, review and close it; a decision or draft it needs goes to an
+advisor briefed with `bees-brief --entry <ID> --kind advise`. A deferred ticket is
 `work release <ID> --defer "<what landed, the blocker, its keep/ branch>"`, the plan files kept as
 markdown-route.md "Deferral bookkeeping" says.
 

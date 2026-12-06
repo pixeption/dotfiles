@@ -189,7 +189,7 @@ last_round() { # last_round <unit>: the highest N of this context's <out>/review
 work_in() { (cd "$WORK_REPO" && "$here/work" "$@"); }
 stored_names() { # the names this context keeps outside <out>: the plan's .work files or the entry's attachments
   if [ -n "$ENTRY" ]; then
-    work_in show "$ENTRY" --json | python3 -c 'import json,sys; print(*json.load(sys.stdin).get("attachments", []), sep="\n")'
+    work_in show "$ENTRY" --json | python3 -c 'import json,os,sys; print(*map(os.path.basename, json.load(sys.stdin).get("attachments", [])), sep="\n")'
   else
     local f; for f in "${PLAN%.md}.work"/*; do [ ! -e "$f" ] || echo "${f##*/}"; done
   fi
