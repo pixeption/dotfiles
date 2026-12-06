@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Land <sha> onto the checked-out branch of <repo> whose checkout holds someone's uncommitted edits,
+# never stashing or resetting them: build the commit with merge-tree and commit-tree, check that its
+# delta applies to both index and worktree, then move the ref and apply the delta to both.
+#
+#   bees-land-dirty <repo> <sha> [message]
+#
+# The message defaults to <sha>'s own. Prints the new commit's short SHA. A conflict with the branch
+# or with the uncommitted edits fails before the ref moves, with one line on stderr and exit 2.
+set -euo pipefail
+usage="usage: bees-land-dirty <repo> <sha> [message]"
+case ${1:-} in -h|--help) echo "$usage"; exit 0 ;; esac
+fail(){ echo "bees-land-dirty: $*" >&2; exit 2; }
+[ $# -ge 2 ] && [ $# -le 3 ] || fail "$usage"
+command -v git >/dev/null || fail "git not found; install git"
+repo=$1 sha=$2 msg=${3:-}
+cd "$repo" 2>/dev/null || fail "no such repo: $repo"
+old=$(git rev-parse --verify -q HEAD) || fail "$repo has no HEAD"
+git rev-parse --verify -q "$sha^{commit}" >/dev/null || fail "no such commit: $sha"
+tree=$(git merge-tree --write-tree --merge-base="$sha^" "$old" "$sha" 2>/dev/null | head -1) \
+  || fail "$sha conflicts with $(git branch --show-current); rebase it first"
+new=$(git commit-tree "$tree" -p "$old" -m "${msg:-$(git log -1 --format=%B "$sha")}")
+delta(){ git diff --binary "$old" "$new"; }
+delta | git apply --cached --check 2>/dev/null || fail "$sha does not apply to the index; staged edits conflict"
+delta | git apply --check 2>/dev/null || fail "$sha conflicts with uncommitted edits in $repo"
+git update-ref HEAD "$new" "$old" || fail "HEAD moved during landing; rerun"
+delta | git apply --cached
+delta | git apply
+git rev-parse --short "$new"
