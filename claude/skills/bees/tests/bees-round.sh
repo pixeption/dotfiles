@@ -149,7 +149,7 @@ done
 shb=$(git -C "$TMP/repo-b/.claude/worktrees/lane-1" rev-parse HEAD); rel="$TMP/release"
 export STUB_RUN="case \$1 in */out-b/review-U-02-*) exit 3 ;; */review-U-03-*) while [ ! -e '$rel' ]; do sleep 0.1; done ;; esac"
 out=$("$ROUND" reviews a:U-02:"$sha" b:U-02:"$shb"); code=$?; sum=${out##*; log }
-check reviews-group-fails-with-the-first-status '[ $code == 3 ] && [ "$(wc -l <<<"$out")" -eq 1 ] && [[ $out == "bees-round: reviews failed (exit 3): b U-02 exit 3 $TMP/out-b/review-U-02-r1.log; log $o/reviews-"* ]]' "exit $code: $out"
+check reviews-group-fails-with-the-first-status '[ $code == 3 ] && [ "$(wc -l <<<"$out")" -eq 1 ] && [[ $out == "bees-round: reviews failed (exit 3): b U-02 exit 3 $TMP/out-b/review-U-02-r1.log; log $BEES_ROUND_HOME/reviews-"* ]]' "exit $code: $out"
 check reviews-summary-lists-both 'grep -qx "a U-02 exit 0 $o/review-U-02-r1.txt" "$sum" && grep -qx "b U-02 exit 3 $TMP/out-b/review-U-02-r1.log" "$sum" && [ "$(wc -l < "$sum")" -eq 2 ]' "$(cat "$sum" 2>/dev/null)"
 check reviews-keep-every-out-file-and-log 'for d in "$o" "$TMP/out-b"; do [ -f "$d/review-U-02-r1.txt" ] && [ -f "$d/review-U-02-r1.txt.usage" ] && [ -f "$d/review-U-02-r1.log" ] || exit 1; done' "$(ls "$o" "$TMP/out-b")"
 "$ROUND" new a2 --work-repo "$TMP/repo-b" --plan "$TMP/pb.md" --branch bb --out "$o" >/dev/null
@@ -162,7 +162,7 @@ touch "$rel"; wait $group; code=$?; wait $group2; code2=$?; unset STUB_RUN
 g1=$(cat "$TMP/group.out") g2=$(cat "$TMP/group2.out")
 check reviews-release-completes-the-group '[ $code == 0 ] && grep -qx "a U-03 exit 0 $o/review-U-03-r1.txt" "$g1" && grep -qx "b U-03 exit 0 $TMP/out-b/review-U-03-r1.txt" "$g1"' "exit $code: $g1"
 files=$(awk '{ print $5 }' "$g2" 2>/dev/null | sort -u)
-check reviews-sharing-an-out-dir-get-their-own-summary '[ $code2 == 0 ] && [ "$g1" != "$g2" ] && [[ $g1 == $o/reviews-* && $g2 == $o/reviews-* ]] && ! grep -q U-03 "$g2" && ! grep -q U-04 "$g1" && [ "$(wc -l <<<"$files")" -eq 2 ] && for f in $files; do [ -f "$f" ] || exit 1; done' "$g1 vs $g2: $(cat "$g2" 2>/dev/null)"
+check reviews-sharing-an-out-dir-get-their-own-summary '[ $code2 == 0 ] && [ "$g1" != "$g2" ] && [[ $g1 == $BEES_ROUND_HOME/reviews-* && $g2 == $BEES_ROUND_HOME/reviews-* ]] && ! grep -q U-03 "$g2" && ! grep -q U-04 "$g1" && [ "$(wc -l <<<"$files")" -eq 2 ] && for f in $files; do [ -f "$f" ] || exit 1; done' "$g1 vs $g2: $(cat "$g2" 2>/dev/null)"
 export STUB_RUN="echo \$\$ > '$TMP/stub.pid'; while [ ! -e '$TMP/never' ]; do sleep 0.1; done"
 for sig in TERM:143 INT:130; do
   rm -f "$TMP/stub.pid"; "$ROUND" reviews a:U-03:"$sha" > "$TMP/sig.out" & group=$!
@@ -173,12 +173,12 @@ for sig in TERM:143 INT:130; do
   wait $group; code=$?; stub=$(cat "$TMP/stub.pid")
   for i in $(seq 20); do kill -0 "$stub" 2>/dev/null || break; sleep 0.1; done
   out=$(cat "$TMP/sig.out"); sum=${out##*; log }
-  check "reviews-${sig%:*}-stops-every-review" '[ $code == ${sig#*:} ] && ! kill -0 "$stub" 2>/dev/null && [[ $out == "bees-round: reviews failed (exit ${sig#*:}): "*"; log $o/reviews-"* ]] && [ -f "$sum" ] && ! ls "$sum".* >/dev/null 2>&1' "exit $code: $out"
+  check "reviews-${sig%:*}-stops-every-review" '[ $code == ${sig#*:} ] && ! kill -0 "$stub" 2>/dev/null && [[ $out == "bees-round: reviews failed (exit ${sig#*:}): "*"; log $BEES_ROUND_HOME/reviews-"* ]] && [ -f "$sum" ] && ! ls "$sum".* >/dev/null 2>&1' "exit $code: $out"
 done
 unset STUB_RUN
 touch "$TMP/never"
 out=$("$ROUND" reviews nope:U-02:"$sha" a:U-02:"$sha"); code=$?; sum=${out##*; log }
-check reviews-run-past-a-missing-first-context '[ $code == 2 ] && [[ $sum == $o/reviews-* ]] && grep -q "^a U-02 exit 0 $o/review-U-02-r" "$sum"' "exit $code: $out; $(cat "$sum" 2>/dev/null)"
+check reviews-run-past-a-missing-first-context '[ $code == 2 ] && [[ $sum == $BEES_ROUND_HOME/reviews-* ]] && grep -q "^a U-02 exit 0 $o/review-U-02-r" "$sum" && grep -Fxq "nope U-02 exit 2 $BEES_ROUND_HOME/failed/nope-review.log" "$sum"' "exit $code: $out; $(cat "$sum" 2>/dev/null)"
 rm -rf "$TMP/out-b"; sha=$(git -C "$TMP/repo-b/.claude/worktrees/lane-1" rev-parse HEAD)
 out=$("$ROUND" review b U-01 "$sha" 2>&1); code=$?
 check review-without-out-dir-prints-one-line '[ $code == 0 ] && [ "$(wc -l <<<"$out")" -eq 1 ] && [ -f "$out" ]' "exit $code: $out"

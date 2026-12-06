@@ -53,9 +53,8 @@
 # any contexts, plan or entry, and waits for all of them whatever fails. Each review hands the group
 # its out-file or log on the descriptor named by BEES_ROUND_PATH_FD. INT or TERM ends and reaps
 # every review's process group and fails with 130 or 143 and the summary so far. Before launching any, it creates its summary
-# <first loadable tuple's out>/reviews-<YYYYmmdd-HHMMSS>-XXXXXX with mktemp, so two groups sharing an out-dir
-# never write one file, then writes one line per review to it: `<ctx> <unit> exit <n> <out-file
-# or log>`. Every review keeps its out-file, .log and .usage. Success prints the summary's path;
+# <rounds home>/reviews-<YYYYmmdd-HHMMSS>-XXXXXX with mktemp, so two groups never write one file,
+# then writes one line per review to it: `<ctx> <unit> exit <n> <out-file or log>`. Every review keeps its out-file, .log and .usage. Success prints the summary's path;
 # failure names the first nonzero status, in tuple order, with the summary as its log.
 # --fresh <reason> on review or recheck reaches codex-round, which then starts a new session instead
 # of resuming one, e.g. after it refused to resume an expired session and named --fresh.
@@ -355,10 +354,8 @@ case ${1:-} in
     shift; ok=$(($# > 0))
     for t in "$@"; do [[ $t =~ ^[A-Za-z0-9._-]+:[^:[:space:]]+:[^:[:space:]]+$ ]] || ok=0; done
     [ $ok -eq 1 ] || logged reviews "$home/failed/reviews.log" refuse 2 "reviews: usage: bees-round reviews <ctx>:<unit>:<sha>…"
-    for t in "$@"; do load "${t%%:*}" && { first=${t%%:*}; break; }; done
-    enter reviews "$first" 1 "<ctx>:<unit>:<sha>…"
-    summary=$({ mkdir -p "$OUT" && mktemp "$OUT/reviews-$(date +%Y%m%d-%H%M%S)-XXXXXX"; } 2>/dev/null) ||
-      logged reviews "$home/failed/$first-reviews.log" refuse $? "reviews: cannot create a summary file in $OUT"
+    summary=$({ mkdir -p "$home" && mktemp "$home/reviews-$(date +%Y%m%d-%H%M%S)-XXXXXX"; } 2>/dev/null) ||
+      logged reviews "$home/failed/reviews.log" refuse 1 "reviews: cannot create a summary file in $home"
     cmd_reviews "$summary" "$@"; status=$?
     [ "$status" -ne 0 ] || { echo "$summary"; exit 0; }
     echo "bees-round: reviews failed (exit $status): $(grep -m 1 -v ' exit 0 ' "$summary"); log $summary"; exit "$status" ;;
