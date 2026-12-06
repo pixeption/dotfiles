@@ -77,7 +77,11 @@ home="${BEES_ROUND_HOME:-${XDG_STATE_HOME:-$HOME/.local/state}/bees/rounds}"
 keys="WORK_REPO PLAN ENTRY BRANCH OUT REPO BASE LANES EFFORT"
 required="WORK_REPO BRANCH OUT REPO BASE LANES"
 
-usage() { awk 'NR > 1 && !/^#/ { exit } NR > 1 { sub(/^# ?/, ""); print }' "$0"; }
+usage() { # usage [<cmd>]: prints the manual, or only <cmd>'s synopsis and its continuation lines
+  awk -v cmd="${1:-}" 'NR > 1 && !/^#/ { exit } NR > 1 { sub(/^# ?/, "") }
+    NR > 1 && cmd == "" { print; next }
+    NR > 1 { show = index($0, "  bees-round " cmd " ") == 1 || (show && /^    /); if (show) print }' "$0"
+}
 refuse() { echo "$2"; exit "$1"; }
 
 finish() { # finish <cmd> <log> <status>: prints the output contract's one line and exits
@@ -322,7 +326,7 @@ enter() { # enter <cmd> <ctx> <args ok: 1|0> <usage> [entry]: loads the context,
     logged "$1" "$failed" refuse 2 "$1: $2 is a plan context, whose reports already sit in <plan>.work; $1 needs an entry context"
 }
 
-[[ ${2:-} != -h && ${2:-} != --help ]] || { usage; exit 0; }
+[[ ${2:-} != -h && ${2:-} != --help ]] || { usage "$1"; exit 0; }
 first=${2:-x}; [ "${1:-}" != reviews ] || first=${first%%:*}
 case ${1:-} in new | start | review | recheck | attach)
   [[ $first =~ ^[A-Za-z0-9._-]+$ ]] || logged "$1" "$home/failed/$1.log" refuse 2 "$1: invalid context name: $first" ;;
