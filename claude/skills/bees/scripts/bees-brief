@@ -15,23 +15,19 @@ brief is: stdin, the units line (BEES order), a pointer to each unit's plan sect
 with its <placeholders> filled by --set, the role's standing rules with the shared reading rules
 after their first sentence, and its return contract
 with the report path. --work <dir> replaces --plan when there is no plan section to point at.
-Where plans are on the tool (bees-route plan), --plan and --work take the plan's stem instead: the
-plan is read with `work plan show <stem> --doc`, its sections are pointed at through that command,
-and the brief is written to a scratch file the hand-off names and stored from it with `work plan
-work put`; the report is written to a scratch file and stored with `work plan work put`, run
-through the absolute wrapper from the plan repo, so no worker reads a storage path. A stem is refused where plans are not on the
-tool, saying whether the repo is unmigrated or its work tool lacks plans, and a path is refused
-where they are.
+Plans are Markdown files (the tool has no plans): the plan doc is read and pointed at directly.
 --entry <ID>, for a plan-less entry and kinds impl, fix, review and recheck only, points at `work
 show <ID>` and `work show <SPEC>` for each of the entry's specs as the acceptance and verification
-instead of plan sections; brief and report go to a scratch dir as with a stem, but nothing is stored:
-a worker never writes work state, so the orchestrator attaches its report or handoff with `bees-round
-attach`. A recheck fetches its fix report from the entry's attachments.
+instead of plan sections; brief and report go to one scratch dir per repo and entry, and nothing is
+stored: a worker never writes work state, so the orchestrator attaches its report or handoff with
+`bees-round attach`. A round already attached to the entry is taken, as one in the scratch dir is.
+A recheck takes its fix report from the scratch dir, where the fix wrote it, since the tool
+attaches files but never hands them back.
 --kind run runs the commands stdin names (slot, target SHA, commands): no plan section, only
 codex-implementor's run contract.
 --kind fix and --kind recheck take --work only, since a fix unit has no plan section of its own; a
-fix unit <item>-fix<n> whose plan (the stem's `work plan show --doc`, else the .md beside
-<plan>.work) has the item's section points at that section as its acceptance, as --plan would, while
+fix unit <item>-fix<n> whose plan (the .md beside <plan>.work) has the item's section points at
+that section as its acceptance, as --plan would, while
 a gate repair (GATE-<n>-fix<m>, a row with no section) or an audit points at none. A fix's stdin
 needs Fixes: and Filter: lines and Review: (the review report and finding ids; the original item's
 filter) or Gate: (the gate evidence, tested SHA and failing checks; the repair's verification
@@ -58,9 +54,7 @@ ROLE = {"impl": "implementor", "fix": "implementor", "review": "reviewer", "rech
         "advise": "advisor", "run": "runner", "plan-brief": "planner", "plan-expand": "planner"}
 WORK_ONLY = {"fix", "recheck"}
 COMMAND_ROLES = {"implementor", "planner"}
-SCRIPTS = pathlib.Path(__file__).resolve().parent
-WORK = SCRIPTS / "work"
-STEM = re.compile(r"\w[\w.-]*")
+WORK = pathlib.Path(__file__).resolve().parent / "work"
 STAGE_BLOCK = {"plan-brief": "planner-brief.txt", "plan-expand": "planner-expand.txt"}
 PLACEHOLDER = re.compile(r"<([a-z][a-z -]*)>")
 
@@ -98,9 +92,7 @@ def in_work_repo():
 
 
 def pointer(expr):
-    """The command printing the plan lines sed selects, from the file or from the tool."""
-    if stem:
-        return f"  {in_work_repo()} {shlex.quote(str(WORK))} plan show {stem} --doc | sed -En '{expr}'"
+    """The command printing the plan lines sed selects."""
     return f"  sed -En '{expr}' {shlex.quote(str(plan_file.resolve()))}"
 
 
@@ -131,31 +123,11 @@ def section_lines(unit):
             for d, u in enumerate(ids, 1)]
 
 
-def from_repo(*args):
-    return f"from {shlex.quote(str(pathlib.Path.cwd()))}, run `{shlex.join([str(WORK), *args])}`"
-
-
 def work(*args):
     run = subprocess.run([str(WORK), *args], capture_output=True, text=True)
     if run.returncode:
         fail(f"work {' '.join(args)}: {run.stderr.strip()}")
     return run.stdout
-
-
-def plan_stem(arg):
-    """The plan's stem when the argument names one, not a .md or .work path; checked against the route."""
-    given = STEM.fullmatch(arg) and not arg.endswith((".md", ".work"))
-    run = subprocess.run([str(SCRIPTS / "bees-route"), "plan"], capture_output=True, text=True)
-    if run.returncode:
-        fail(run.stderr.strip())
-    route = run.stdout.strip()
-    if given and route == "unmigrated":
-        fail(f"{arg}: this repo is not on the tool; pass the plan's .md or .work path")
-    if given and route == "unsupported":
-        fail(f"{arg}: the work tool has no plan commands; pass the plan's .md or .work path")
-    if not given and route == "tool":
-        fail(f"{arg}: plans are on the tool here; pass the plan's stem")
-    return arg if given else None
 
 
 def has_section(text, unit):
@@ -194,22 +166,10 @@ def for_plan_doc(text, plan):
 
 
 def newest_fix_report():
-    """The fix unit's newest report: its scratch copy until published, then a fresh fetch so a republished report wins."""
+    """The fix unit's newest report in the brief's own directory, where its fix wrote it."""
     pattern = re.compile(rf"report-{re.escape('_'.join(units))}(?:-fix(\d+))?-fix-r(\d+)\.md")
-    rounds = {(int(m[2]), int(m[1] or 0)): n for n in stored if (m := pattern.fullmatch(n))}
-    if not rounds:
-        return None
-    name = rounds[max(rounds)]
-    if not (stem or a.entry):
-        return work_dir / name
-    if name not in published:
-        return scratch_dir / name
-    local = pathlib.Path(tempfile.mkdtemp(prefix="bees-fix-report-")) / name
-    if a.entry:
-        work("show", a.entry, "--attachment", name, "--out", str(local))
-    else:
-        work("plan", "work", "get", stem, name, "--out", str(local))
-    return local
+    rounds = {(int(m[2]), int(m[1] or 0)): p for p in brief_dir.glob("*") if (m := pattern.fullmatch(p.name))}
+    return rounds[max(rounds)] if rounds else None
 
 
 def shared_scratch(key):
@@ -243,10 +203,9 @@ ap.add_argument("--include", action="append", default=[])
 ap.add_argument("--set", action="append", default=[], metavar="NAME=VALUE")
 a = ap.parse_args()
 
-stem = None if a.entry else plan_stem(a.plan or a.work)
 if a.entry and a.kind not in ENTRY_KINDS:
     fail(f"--entry is for --kind {', '.join(ENTRY_KINDS)}: other kinds need a plan")
-if not stem and not a.entry:
+if not a.entry:
     a.plan, a.work = (pathlib.Path(p) if p else None for p in (a.plan, a.work))
 units = a.units.split(",")
 if "" in units or len(set(units)) != len(units):
@@ -266,33 +225,25 @@ if a.kind == "fix":
         fail(f"--kind fix {'; '.join(problems)}")
 plan_file, sections, plan_text = a.plan, None, ""
 if a.plan and a.kind != "run":
-    plan_text = work("plan", "show", stem, "--doc") if stem else read(a.plan)
+    plan_text = read(a.plan)
     creates = a.kind == "plan-expand" and REQUIREMENTS.search(plan_text)
     missing = [] if creates else [u for u in units if not has_section(plan_text, u)]
     if missing:
         fail(f"{a.plan}: no '### <ID> · ' section for {', '.join(missing)} (one more '#' per sub-item level)")
     sections = units
 elif a.work and a.kind in WORK_ONLY:
-    plan_file = None if stem else a.work.with_suffix(".md")
-    plan_text = work("plan", "show", stem, "--doc") if stem else read(plan_file) if plan_file.is_file() else ""
+    plan_file = a.work.with_suffix(".md")
+    plan_text = read(plan_file) if plan_file.is_file() else ""
     items = [m[1] for u in units if (m := FIX_UNIT.fullmatch(u))]
     if len(items) == len(units) and all(has_section(plan_text, i) for i in items):
         sections = items
 has_requirements = bool(REQUIREMENTS.search(plan_text))
 role = ROLE[a.kind]
 name = f"{'_'.join(units)}-{a.kind}-r{a.round}"
-brief, report = pathlib.Path(f"brief-{name}.txt"), pathlib.Path(f"report-{name}.md")
-if stem or a.entry:
-    entry = json.loads(work("show", a.entry, "--json"))["entry"] if a.entry else None
-    published = set(entry.get("attachments", [])) if a.entry else set(work("plan", "work", "list", stem).splitlines())
-    scratch_dir = shared_scratch(a.entry or stem)
-    stored = published | {p.name for p in scratch_dir.iterdir()}
-    report_file = scratch_dir / report.name
-else:
-    work_dir = (a.work or a.plan.with_suffix(".work")).resolve()
-    stored = {p.name for p in work_dir.glob("*")}
-    brief, report = work_dir / brief, work_dir / report
-    report_file = report
+entry = json.loads(work("show", a.entry, "--json")) if a.entry else {}
+brief_dir = shared_scratch(a.entry) if a.entry else (a.work or a.plan.with_suffix(".work")).resolve()
+brief, report = brief_dir / f"brief-{name}.txt", brief_dir / f"report-{name}.md"
+stored = set(entry.get("attachments", [])) | {p.name for p in brief_dir.glob("*")}
 if brief.name in stored:
     fail(f"{brief} exists; a new round takes the next --round")
 if report.name in stored:
@@ -314,7 +265,7 @@ as_reviewed = (lambda t: for_plan_doc(t, doc_edit[1])) if doc_edit else (lambda 
 bees = "" if role == "advisor" else " — your BEES line has one entry per unit, in this order"
 parts = [body, f"Units: {', '.join(units)}{bees}."]
 if sections:
-    parts.append("\n".join(spec_lines(f"plan {stem}" if stem else plan_file.resolve(), sections, role, a.kind, has_requirements)))
+    parts.append("\n".join(spec_lines(plan_file.resolve(), sections, role, a.kind, has_requirements)))
 if a.entry:
     parts.append("\n".join(entry_lines(a.entry, [s for s in entry.get("specs", []) if s not in SPEC_MARKERS], role)))
 for inc in a.include:
@@ -329,28 +280,18 @@ if a.kind == "recheck" and fix_report:
     parts.append(read(TEMPLATES / "recheck-fix-report.txt").replace("<fix report>", shlex.quote(str(fix_report))).strip())
 if doc_edit:
     parts.append("Delta: verify the listed findings against the plan doc below; it has no fix diff or commit hash.\n"
-                 f"  {in_work_repo()} {shlex.quote(str(WORK))} plan show {shlex.quote(doc_edit[1])} --doc")
+                 f"  cat {shlex.quote(str(pathlib.Path(doc_edit[1]).resolve()))}")
 if a.kind in STAGE_BLOCK:
     parts.append(read(TEMPLATES / STAGE_BLOCK[a.kind]).strip())
 if role == "runner":
     parts.append(read(RUN_CONTRACT).strip())
 else:
-    parts.append(as_reviewed(standing_rules(role).replace("<report>", shlex.quote(str(report_file))).strip()))
+    parts.append(as_reviewed(standing_rules(role).replace("<report>", shlex.quote(str(report))).strip()))
 if role not in ("advisor", "runner"):
-    parts.append(as_reviewed(read(TEMPLATES / ("return-reviewer-codex.txt" if a.codex else f"return-{role}.txt")).replace("<report>", shlex.quote(str(report_file))).strip()))
-if stem and role != "runner" and not a.codex:
-    parts.append(f"Write {report_file}, then, before handing back, "
-                 f"{from_repo('plan', 'work', 'put', stem, str(report_file), '--name', report.name)}.")
-    handoff = "handoff-" + report.name.removeprefix("report-")
-    parts.append(f"On `Outcome: Handoff`, also "
-                 f"{from_repo('plan', 'work', 'put', stem, str(scratch_dir / handoff), '--name', handoff)} "
-                 f"and use `{handoff}` in the BEES line.")
+    parts.append(as_reviewed(read(TEMPLATES / ("return-reviewer-codex.txt" if a.codex else f"return-{role}.txt")).replace("<report>", shlex.quote(str(report))).strip()))
 
 text = "\n\n".join(parts) + "\n"
-readable = scratch_dir / brief.name if stem or a.entry else brief
-readable.parent.mkdir(parents=True, exist_ok=True)
-readable.write_text(text)
-if stem:
-    work("plan", "work", "put", stem, str(readable))
-print(f"{readable} · {len(text.splitlines())} lines")
-print(read(TEMPLATES / "brief-handoff.txt").replace("<brief file>", str(readable)).strip())
+brief_dir.mkdir(parents=True, exist_ok=True)
+brief.write_text(text)
+print(f"{brief} · {len(text.splitlines())} lines")
+print(read(TEMPLATES / "brief-handoff.txt").replace("<brief file>", str(brief)).strip())

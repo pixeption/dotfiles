@@ -1,11 +1,8 @@
 #!/usr/bin/env bash
-# The bees skill's only route to work state: the installed bees-work launcher. It names this skill
-# as the active one, whatever a caller exported, so `work default use` checks a default against its
-# sections; `work default use --skill <path>` adds another skill.
+# The bees skill's only route to work state: the installed bees-work launcher.
 launcher="$HOME/.local/bin/bees-work"
 if [[ ! -x $launcher ]]; then
-  echo "work: $launcher is missing; install it with: ${BEES_WORK_REPO:-$HOME/code/bees-work}/tools/install.sh" >&2
+  echo "work: $launcher is missing; install it with: ${TOOL_REPO:-$HOME/code/bees-work}/tools/install.sh" >&2
   exit 127
 fi
-export BEES_ACTIVE_SKILL="$(cd "$(dirname "$0")/.." && pwd)/SKILL.md"
 exec "$launcher" "$@"

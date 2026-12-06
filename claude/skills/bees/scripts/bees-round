@@ -2,50 +2,52 @@
 # Runs a bees round's commands for one plan or one plan-less entry from a named round context, so
 # no call repeats the repo, plan or entry, branch or out-dir.
 #
-#   bees-round new <ctx> --work-repo <dir> (--plan <stem> | --entry <ID>) --branch <prefix> --out <dir>
-#                  [--repo <dir> --repo-name <name>] [--base <branch>] [--lanes <dir>] [--effort <e>]
+#   bees-round new <ctx> --work-repo <dir> (--plan <plan.md> | --entry <ID>) --branch <prefix> --out <dir>
+#                  [--repo <dir>] [--base <branch>] [--lanes <dir>] [--effort <e>]
 #   bees-round start <ctx> [--resume] [--round <N>] <item> <lane> [note]
 #   bees-round review <ctx> [--fresh <reason>] <unit> <sha> [note]
 #   bees-round recheck <ctx> [--fresh <reason>] <unit>-fix<k> <sha> <ids> [--fix-commits <sha>[,<sha>…]]
 #   bees-round reviews <ctx>:<unit>:<sha>…
 #   bees-round attach <ctx> <file>
-#   bees-round verdict <ctx> <unit> <sha> <clean|findings> [--default <commit>:<proposal>]…
-#   bees-round land <ctx> <sha> [<item>] [--check-filter <filter>]
 #   bees-round --help
 #
 # new writes the context <rounds home>/<ctx>; every other command reads only that file, never the
 # environment, and refuses a missing context. <rounds home> is $BEES_ROUND_HOME, else
 # ${XDG_STATE_HOME:-~/.local/state}/bees/rounds, because a context outlives a session, so a
-# successor reuses it. --plan or --entry, exactly one, picks the mode, never inferred: an entry
-# context's commands never read or create a plan. new's defaults:
-#   --repo       the work repo; another repo needs --repo-name, its key in the store config's
-#                `repos`, because `work review`/`work land --repo` take that name.
-#   --base main  the branch the tool lands onto.
+# successor reuses it. --plan or --entry, exactly one, picks the mode, never inferred: a plan
+# context names the plan's Markdown doc, whose briefs go to <plan>.work, and never calls the tool;
+# an entry context's commands never read a plan. new's defaults:
+#   --repo       the work repo; the code repo whose lanes the round switches and reviews.
+#   --base main  the branch a unit's branch starts from and is reviewed against.
 #   --lanes      <repo>/.claude/worktrees, where bees lanes live.
 #   --effort     unset, so no -e reaches codex-round and its own default applies; one value per
 #                context keeps every round of a unit on the same -m/-e, which a recheck's resume needs.
 #
-# start preflights before claiming: <lanes>/<lane> is a worktree of <repo> with a clean status,
-# <base> resolves and <branch>/<item> does not exist. Then it runs `work item start` and switches the
-# lane to a new <branch>/<item> off <base>. If that switch fails, it runs `work stop` on the item it
-# just started (the lane's claims are released; the item goes 🔴 and restarts with `work item
-# start`). A refused start's failure line carries the tool's reason: run `work overlaps`, settle,
-# then retry. --resume only switches the lane to the existing local branch and claims nothing.
+# start preflights: <lanes>/<lane> is a worktree of <repo> with a clean status, <base> resolves
+# and <branch>/<item> does not exist. Then it switches the lane to a new <branch>/<item> off
+# <base>. In an entry context <item> is the entry's ID, claimed with `work claim <ID> "lane <lane>"`
+# before the switch and released with `work release <ID>` if the switch fails; a refused claim's
+# failure line carries the tool's reason. A plan context claims nothing, since its status file
+# records the lane (reference/unmigrated.md "Status file, log and landing").
+# --resume only switches the lane to the existing local branch and claims nothing.
 # --round <N> (default 1, the first round) numbers the brief. start prints the impl brief's path,
 # built from templates/round-impl.txt.
 #
 # review briefs a codex review of <merge-base of <base> and <sha>>..<sha> from
 # templates/round-review.txt and runs codex-round over a review worktree keyed <ctx>/<unit>; it
-# prints <out>/review-<unit>-r<N>.txt, N one past the highest round a stored brief, result or
-# codex sidecar of the unit reserves, so a round that failed midway is never reused. review and
-# recheck claim N by creating <out>/review-<unit>-r<N>.txt.reserved exclusively before logging,
-# moving to N+1 while another command holds it, so contexts sharing an out-dir never share a round.
+# prints <out>/review-<unit>-r<N>.txt, N one past the highest round a stored brief or review of the
+# unit reserves (in <out>, <plan>.work or the entry's attachments), so a round that failed midway is
+# never reused. review and recheck claim N by creating <out>/review-<unit>-r<N>.txt.reserved
+# exclusively before logging, moving to N+1 while another command holds it, so contexts sharing an
+# out-dir never share a round.
 # recheck briefs a codex recheck of fix unit <unit>-fix<k> (bees "Fixes") from
 # templates/round-recheck.txt, naming the unit's newest review as the findings; bees-brief adds the
 # fix's newest report, and --fix-commits names the commits of a fix the orchestrator made, which
 # has none. It runs codex-round with --no-subagents and never -s over the worktree keyed
 # <ctx>/<unit>-fix<k>, and prints <out>/review-<unit>-fix<k>-r<N>.txt: r1 starts a fresh session and
 # codex-round resumes each later round from the newest earlier round's .session itself.
+# review and recheck resolve <sha> once, before briefing, so the review and its brief name one
+# commit; in an entry context a successful one attaches its out-file to the entry.
 # reviews runs one `review` per tuple in parallel, each in its own process group, the tuples naming
 # any contexts, plan or entry, and waits for all of them whatever fails. Each review hands the group
 # its out-file or log on the descriptor named by BEES_ROUND_PATH_FD. INT or TERM ends and reaps
@@ -56,34 +58,12 @@
 # failure names the first nonzero status, in tuple order, with the summary as its log.
 # --fresh <reason> on review or recheck reaches codex-round, which then starts a new session instead
 # of resuming one, e.g. after it refused to resume an expired session and named --fresh.
-# In an entry context, start's <item> is the entry's ID; start runs `work start <ID>` instead of
-# `work item start` and `work stop <ID>` after a failed switch, and review and recheck brief with
-# --entry and attach their out-file to the entry under its basename; recheck's brief takes the fix
-# report from the entry's attachments, so the orchestrator attaches it before the recheck.
-# bees-round runs every `work` call from the work repo; verdict and land add --repo <repo name>
-# when the context sets one.
-# attach stores <file> under its basename, on the entry with `work attach <ID> <file> --name
-# <basename>` or in a plan's work with `work plan work put <stem> <file> --name <basename>`, and
-# prints that name; the orchestrator attaches a worker's report before its review
-# and a handoff before spawning the successor, since a worker never writes work state.
-# review and recheck resolve <sha> once, before briefing, so the review, its brief and its record
-# name one commit. A successful one attaches its out-file in an entry context, then writes
-# <out-file>.result beside it: the repo, repo name, base, tip and artifact name the review saw, as
-# plain key=value lines; a value holding a newline is refused.
-# verdict reads the unit's newest review-<unit>-r<N>.txt.result and, before any `work` call,
-# refuses unless its tip is <sha> resolved in the repo and its repo is the context's. It passes only
-# the recorded values: `work review <ID>` in an entry context, else `work plan work put` of the
-# out-file then `work plan review <stem> <unit>`, with --sha <tip> --base <base> --file <artifact>,
-# --repo <repo name> for another repo, and each --default. The recorded --base makes the reviewed
-# range the whole branch, not the tip's first parent. Pass --default when a reviewed commit relies
-# on an open proposal's default: `work land` refuses one that "declares no commit that does", so
-# rerun verdict with it. A <sha> that is not the review's tip is accepted from the newest
-# review-<unit>-fix<k>-r<N>.txt.result recording it whose out-file's last line is APPROVE, for a
-# clean verdict only, and that recheck's values are passed instead. verdict prints the .result it passed.
-# land runs `work land <ID>` in an entry context, else `work land <stem> <item>`, with --from <sha>,
-# --repo <repo name> for another repo and --check-filter; pass --check-filter when the landing
-# closes an entry an open spec's Check names, so the spec's Check moves to the fix's filter. land
-# prints its log's path, the log holding the tool's landing commit.
+# attach, in an entry context only, stores <file> on the entry under its basename with `work attach
+# <ID> <file>` and prints that name; the orchestrator attaches a worker's report before its review
+# and a handoff before spawning the successor, since a worker never writes work state. A plan's
+# reports already sit in <plan>.work. The verdict and the landing are the orchestrator's: a plan's
+# `review:` log line and the repository's landing procedure, then `work close` for an entry.
+# bees-round runs every `work` call from the work repo.
 #
 # Output: a command logs to <out>/<cmd>-<unit>-r<N>.log, or to <rounds home>/failed/<ctx>-<cmd>.log
 # before the context's out-dir is known (<rounds home>/failed/reviews.log for a malformed reviews
@@ -94,7 +74,7 @@ set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 templates="$(dirname "$here")/templates"
 home="${BEES_ROUND_HOME:-${XDG_STATE_HOME:-$HOME/.local/state}/bees/rounds}"
-keys="WORK_REPO PLAN ENTRY BRANCH OUT REPO REPO_NAME BASE LANES EFFORT"
+keys="WORK_REPO PLAN ENTRY BRANCH OUT REPO BASE LANES EFFORT"
 required="WORK_REPO BRANCH OUT REPO BASE LANES"
 
 usage() { awk 'NR > 1 && !/^#/ { exit } NR > 1 { sub(/^# ?/, ""); print }' "$0"; }
@@ -156,13 +136,13 @@ sys.stdout.write(t)' "$@"
 }
 
 cmd_new() {
-  local ctx=$1 WORK_REPO="" PLAN="" ENTRY="" BRANCH="" OUT="" REPO="" REPO_NAME="" BASE=main LANES="" EFFORT="" k
+  local ctx=$1 WORK_REPO="" PLAN="" ENTRY="" BRANCH="" OUT="" REPO="" BASE=main LANES="" EFFORT="" k
   shift
   while [ $# -gt 0 ]; do
     [ $# -ge 2 ] || refuse 2 "new: $1 needs a value"
     case $1 in
       --work-repo) WORK_REPO=$2 ;; --plan) PLAN=$2 ;; --entry) ENTRY=$2 ;; --branch) BRANCH=$2 ;; --out) OUT=$2 ;;
-      --repo) REPO=$2 ;; --repo-name) REPO_NAME=$2 ;; --base) BASE=$2 ;; --lanes) LANES=$2 ;;
+      --repo) REPO=$2 ;; --base) BASE=$2 ;; --lanes) LANES=$2 ;;
       --effort) EFFORT=$2 ;;
       *) refuse 2 "new: unknown option $1" ;;
     esac
@@ -172,8 +152,8 @@ cmd_new() {
     refuse 2 "new needs --work-repo, exactly one of --plan and --entry, --branch and --out"
   WORK_REPO=$(cd "$WORK_REPO" && pwd) || refuse 2 "new: no work repo $WORK_REPO"
   REPO=$(cd "${REPO:-$WORK_REPO}" && pwd) || refuse 2 "new: no repo $REPO"
-  [ "$REPO" = "$WORK_REPO" ] || [ -n "$REPO_NAME" ] ||
-    refuse 2 "new: --repo $REPO is not the work repo, so it needs --repo-name, its key in the store config's repos"
+  [ -z "$PLAN" ] || [[ $PLAN == *.md && -f $PLAN ]] || refuse 2 "new: --plan $PLAN is no plan .md file"
+  [ -z "$PLAN" ] || PLAN=$(cd "$(dirname "$PLAN")" && pwd)/${PLAN##*/}
   OUT=$(mkdir -p "$OUT" && cd "$OUT" && pwd) || refuse 2 "new: cannot create out-dir $OUT"
   [ -z "$LANES" ] || LANES=$(cd "$LANES" && pwd) || refuse 2 "new: cannot resolve --lanes to a directory"
   LANES=${LANES:-$REPO/.claude/worktrees}
@@ -202,14 +182,14 @@ last_round() { # last_round <unit>: the highest N of <out>/review-<unit>-r<N>.tx
   out_names | max_round "s/^review-$(unit_re "$1")-r([0-9]+)\.txt$/\1/p"
 }
 work_in() { (cd "$WORK_REPO" && "$here/work" "$@"); }
-stored_names() { # the names the tool holds for this context: the plan's work files or the entry's attachments
+stored_names() { # the names this context keeps outside <out>: the plan's .work files or the entry's attachments
   if [ -n "$ENTRY" ]; then
-    work_in show "$ENTRY" --json | python3 -c 'import json,sys; print(*json.load(sys.stdin)["entry"].get("attachments", []), sep="\n")'
+    work_in show "$ENTRY" --json | python3 -c 'import json,sys; print(*json.load(sys.stdin).get("attachments", []), sep="\n")'
   else
-    work_in plan work list "$PLAN"
+    local f; for f in "${PLAN%.md}.work"/*; do [ ! -e "$f" ] || echo "${f##*/}"; done
   fi
 }
-next_round() { # next_round <unit>: one past the highest round a stored brief, a result or its codex sidecar reserves
+next_round() { # next_round <unit>: one past the highest round a stored brief, review or its codex sidecar reserves
   local u; u=$(unit_re "$1")
   echo $(($({ out_names; stored_names 2>/dev/null; } |
     max_round "s/^review-$u-r([0-9]+)\.txt.*/\1/p; s/^brief-$u-(review|recheck)-r([0-9]+)\.txt$/\2/p") + 1))
@@ -242,10 +222,9 @@ need_review() { need git sed awk python3 "$here/bees-brief" "$here/bees-review-w
 
 cmd_start() {
   local item=$1 lane=$2 note=${3:-} wt="$LANES/$2" branch="$BRANCH/$1" status path dirty
-  local claim=(item start "$PLAN" "$item") release=(stop "$PLAN" "$item")
-  [ -z "$ENTRY" ] || { claim=(start "$ENTRY"); release=(stop "$ENTRY"); }
   [ -z "$ENTRY" ] || [ "$item" = "$ENTRY" ] || refuse 2 "start: $item is not the context's entry $ENTRY"
-  need git python3 sed awk "$here/work" "$here/bees-brief" "$templates/round-impl.txt"
+  need git python3 sed awk "$here/bees-brief" "$templates/round-impl.txt"
+  [ -z "$ENTRY" ] || need "$here/work"
   [ "$(git -C "$wt" rev-parse --show-toplevel 2>/dev/null)" -ef "$wt" ] && [ "$(common_dir "$wt")" = "$(common_dir "$REPO")" ] ||
     refuse 2 "start: $wt is not a worktree of $REPO"
   dirty=$(git -C "$wt" status --porcelain) && [ -z "$dirty" ] || refuse 2 "start: lane $wt has uncommitted changes or no readable status"
@@ -256,12 +235,13 @@ cmd_start() {
     git -C "$wt" rev-parse -q --verify "$BASE^{commit}" >/dev/null || refuse 2 "start: base $BASE does not resolve"
     ! git -C "$wt" rev-parse -q --verify "refs/heads/$branch" >/dev/null ||
       refuse 2 "start: branch $branch already exists; continue it with start --resume"
-    work_in "${claim[@]}" --lane "$lane" || return
+    [ -z "$ENTRY" ] || work_in claim "$ENTRY" "lane $lane" || return
     git -C "$wt" switch -c "$branch" "$BASE" || {
       status=$?
-      work_in "${release[@]}" ||
-        refuse "$status" "start: switching $wt to $branch failed and so did work stop, so $item may still hold its claims; release them with: $(printf 'cd %q && %q' "$WORK_REPO" "$here/work"; printf ' %q' "${release[@]}")"
-      refuse "$status" "start: switching $wt to $branch failed, so $item is stopped; restart it with work ${claim[*]}"
+      [ -n "$ENTRY" ] || return "$status"
+      work_in release "$ENTRY" ||
+        refuse "$status" "start: switching $wt to $branch failed and so did work release, so $item may still be claimed; release it with: $(printf 'cd %q && %q release %q' "$WORK_REPO" "$here/work" "$ENTRY")"
+      refuse "$status" "start: switching $wt to $branch failed, so $item is released; rerun start"
     }
   fi
   path=$(fill "$templates/round-impl.txt" item "$item" "lane dir" "$wt" branch "$branch" base "$BASE" note "$note" |
@@ -270,23 +250,9 @@ cmd_start() {
 }
 
 resolve() { git -C "$REPO" rev-parse -q --verify "$1^{commit}" || { echo "no commit $1 in $REPO" >&2; return 2; }; }
-publish() { # publish <out-file> <base> <tip>: attaches the out-file in an entry context, then writes <out-file>.result
-  local tmp="$1.result.tmp"
-  [[ $REPO$REPO_NAME$2$3$1 != *$'\n'* ]] || { echo "review: a recorded value holds a newline" >&2; return 2; }
-  [ -z "$ENTRY" ] || work_in attach "$ENTRY" "$1" --name "${1##*/}" || return
-  printf '%s=%s\n' repo "$REPO" repo-name "$REPO_NAME" base "$2" tip "$3" artifact "${1##*/}" > "$tmp" && mv "$tmp" "$1.result" || return
+publish() { # publish <out-file>: attaches it to the entry in an entry context, then prints it
+  [ -z "$ENTRY" ] || work_in attach "$ENTRY" "$1" || return
   echo "$1"
-}
-read_result() { # read_result <file>: sets r_repo, r_repo_name, r_base, r_tip and r_artifact, each from exactly one key=value line
-  local line k seen=" " fields=" repo repo-name base tip artifact "
-  while IFS= read -r line || [ -n "$line" ]; do
-    k=${line%%=*}
-    [[ $line == *=* && $k != *" "* && $fields == *" $k "* && $seen != *" $k "* ]] || return 1
-    seen+="$k "
-    printf -v "r_${k/-/_}" '%s' "${line#*=}"
-  done < "$1"
-  for k in $fields; do [[ $seen == *" $k "* ]] || return 1; done
-  [ -n "$r_tip" ]
 }
 
 cmd_review() {
@@ -296,7 +262,7 @@ cmd_review() {
   path=$(fill "$templates/round-review.txt" unit "$unit" base "$base" sha "$sha" branch "$BRANCH/$unit" note "$note" |
     run_brief "${scope[@]}" --units "$unit" --kind review --codex --round "$round") || return
   codex_review "$unit" "$sha" "$path" ${fresh[@]+"${fresh[@]}"} || return
-  publish "$out" "$base" "$sha"
+  publish "$out"
 }
 
 cmd_reviews() { # cmd_reviews <summary> <ctx>:<unit>:<sha>…: runs each review in its own process group, returns the first nonzero status
@@ -327,7 +293,7 @@ stop_reviews() { # stop_reviews <status>: ends and reaps every review's process 
 }
 
 cmd_recheck() {
-  local fix=$1 ids=$3 commits=${5:-} unit=${1%-fix*} sha base m path out="$OUT/review-$1-r$round.txt" where=(--work "$PLAN")
+  local fix=$1 ids=$3 commits=${5:-} unit=${1%-fix*} sha base m path out="$OUT/review-$1-r$round.txt" where=(--work "${PLAN%.md}.work")
   [ -z "$ENTRY" ] || where=(--entry "$ENTRY")
   need_review round-recheck.txt
   m=$(last_round "$unit")
@@ -337,70 +303,27 @@ cmd_recheck() {
     [ -z "$commits" ] || echo "Fix commits: $commits"; } |
     run_brief "${where[@]}" --units "$fix" --kind recheck --codex --round "$round") || return
   codex_review "$fix" "$sha" "$path" --no-subagents ${fresh[@]+"${fresh[@]}"} || return
-  publish "$out" "$base" "$sha"
+  publish "$out"
 }
 
 cmd_attach() {
-  local name=${1##*/} file
   need "$here/work"
   [ -f "$1" ] || refuse 2 "attach: no file $1"
-  file=$(cd "$(dirname "$1")" && pwd)/$name
-  if [ -n "$ENTRY" ]; then work_in attach "$ENTRY" "$file" --name "$name"; else work_in plan work put "$PLAN" "$file" --name "$name"; fi >/dev/null || return
-  echo "$name"
+  work_in attach "$ENTRY" "$(cd "$(dirname "$1")" && pwd)/${1##*/}" >/dev/null || return
+  echo "${1##*/}"
 }
 
-approving_recheck() { # approving_recheck <unit> <tip>: the newest .result of a <unit>-fix<k> recheck of <tip> whose out-file ends in APPROVE
-  local name f
-  for name in $(out_names | sed -nE "s/^review-$(unit_re "$1")-fix([0-9]+)-r([0-9]+)\.txt\.result$/\1 \2 &/p" | sort -k1,1nr -k2,2nr | cut -d' ' -f3); do
-    f="$OUT/$name"
-    [ -n "$2" ] && grep -qx "tip=$2" "$f" && [ "$(sed '/^[[:space:]]*$/d' "${f%.result}" | tail -n 1)" = APPROVE ] && { echo "$f"; return; }
-  done
-  return 1
-}
-
-cmd_verdict() {
-  local unit=$1 sha=$2 verdict=$3 n result tip opts r_repo r_repo_name r_base r_tip r_artifact
-  shift 3
-  need git sed "$here/work"
-  n=$(out_names | max_round "s/^review-$(unit_re "$unit")-r([0-9]+)\.txt\.result$/\1/p")
-  result="$OUT/review-$unit-r$n.txt.result"
-  [ "$n" -gt 0 ] && read_result "$result" || refuse 2 "verdict: no readable review-$unit-r<N>.txt.result in $OUT; run bees-round review first"
-  tip=$(git -C "$REPO" rev-parse -q --verify "$sha^{commit}") && [ "$tip" = "$r_tip" ] ||
-    { [ "$verdict" = clean ] && result=$(approving_recheck "$unit" "$tip") && read_result "$result"; } ||
-    refuse 2 "verdict: $sha is not the tip $r_tip of the newest review $OUT/review-$unit-r$n.txt.result"
-  [ "$r_repo" = "$REPO" ] || refuse 2 "verdict: $result reviewed $r_repo, not the context's repo $REPO"
-  opts=(--verdict "$verdict" --sha "$r_tip" --base "$r_base" --file "$r_artifact" ${r_repo_name:+--repo "$r_repo_name"} "$@")
-  if [ -n "$ENTRY" ]; then
-    work_in review "$ENTRY" "${opts[@]}" || return
-  else
-    work_in plan work put "$PLAN" "${result%.result}" && work_in plan review "$PLAN" "$unit" "${opts[@]}" || return
-  fi
-  echo "$result"
-}
-
-cmd_land() { # cmd_land <sha> [<item>] [--check-filter <filter>]: the item only in a plan context
-  local sha=$1 target=("$ENTRY")
-  shift
-  [ -n "$ENTRY" ] || { target=("$PLAN" "$1"); shift; }
-  need "$here/work"
-  work_in land "${target[@]}" --from "$sha" ${REPO_NAME:+--repo "$REPO_NAME"} "$@" || return
-  land_log "${target[1]:-}"
-}
-land_log() { echo "$OUT/land-${ENTRY:-$1}.log"; } # land_log <item>: the retained log of a landing
-
-enter() { # enter <cmd> <ctx> <args ok: 1|0> <usage> [plan|entry|any]: loads the context in that mode, else fails with a log under failed/
+enter() { # enter <cmd> <ctx> <args ok: 1|0> <usage> [entry]: loads the context, an entry context when asked, else fails with a log under failed/
   local failed="$home/failed/$2-$1.log" why
   load "$2" || logged "$1" "$failed" refuse 2 "$1: $why"
   scope=(--plan "$PLAN"); [ -z "$ENTRY" ] || scope=(--entry "$ENTRY")
   [ "$3" -eq 1 ] || logged "$1" "$failed" refuse 2 "$1: usage: bees-round $1 <ctx> $4"
-  case ${5:-plan} in
-    plan) [ -n "$PLAN" ] || logged "$1" "$failed" refuse 2 "$1: $2 is an entry context; $1 needs a plan context" ;;
-    entry) [ -n "$ENTRY" ] || logged "$1" "$failed" refuse 2 "$1: $2 is a plan context; $1 needs an entry context" ;;
-  esac
+  [ "${5:-}" != entry ] || [ -n "$ENTRY" ] ||
+    logged "$1" "$failed" refuse 2 "$1: $2 is a plan context, whose reports already sit in <plan>.work; $1 needs an entry context"
 }
 
 first=${2:-x}; [ "${1:-}" != reviews ] || first=${first%%:*}
-case ${1:-} in new | start | review | recheck | attach | verdict | land)
+case ${1:-} in new | start | review | recheck | attach)
   [[ $first =~ ^[A-Za-z0-9._-]+$ ]] || logged "$1" "$home/failed/$1.log" refuse 2 "$1: invalid context name: $first" ;;
 esac
 ctx=${2:-} codex_round="$HOME/.claude/skills/codex-implementor/scripts/codex-round"
@@ -417,11 +340,11 @@ case ${1:-} in
       esac
     done
     ok=0; [ $# -ge 2 ] && [ -n "$round" ] && ok=1
-    enter start "$ctx" $ok "[--resume] [--round <N>] <item> <lane> [note]" any
+    enter start "$ctx" $ok "[--resume] [--round <N>] <item> <lane> [note]"
     logged start "$OUT/start-$1-r$round.log" cmd_start "$@" ;;
   review)
     shift 2; fresh_opt "$@"; shift ${#fresh[@]} || shift $#
-    enter review "$ctx" $((fresh_ok && $# >= 2 && $# <= 3)) "[--fresh <reason>] <unit> <sha> [note]" any
+    enter review "$ctx" $((fresh_ok && $# >= 2 && $# <= 3)) "[--fresh <reason>] <unit> <sha> [note]"
     reserve "$1" || logged review "$home/failed/$ctx-review.log" refuse 1 "review: cannot reserve a round of $1 in $OUT"
     logged review "$OUT/review-$1-r$round.log" cmd_review "$@" ;;
   reviews)
@@ -430,7 +353,7 @@ case ${1:-} in
     shift; ok=$(($# > 0))
     for t in "$@"; do [[ $t =~ ^[A-Za-z0-9._-]+:[^:[:space:]]+:[^:[:space:]]+$ ]] || ok=0; done
     [ $ok -eq 1 ] || logged reviews "$home/failed/reviews.log" refuse 2 "reviews: usage: bees-round reviews <ctx>:<unit>:<sha>…"
-    enter reviews "$first" 1 "<ctx>:<unit>:<sha>…" any
+    enter reviews "$first" 1 "<ctx>:<unit>:<sha>…"
     summary=$({ mkdir -p "$OUT" && mktemp "$OUT/reviews-$(date +%Y%m%d-%H%M%S)-XXXXXX"; } 2>/dev/null) ||
       logged reviews "$home/failed/$first-reviews.log" refuse $? "reviews: cannot create a summary file in $OUT"
     cmd_reviews "$summary" "$@"; status=$?
@@ -439,25 +362,12 @@ case ${1:-} in
   recheck)
     shift 2; fresh_opt "$@"; shift ${#fresh[@]} || shift $#
     ok=0; [ $fresh_ok == 1 ] && [[ ${1:-} =~ -fix[0-9]+$ ]] && { [ $# -eq 3 ] || [ "$#:${4:-}" = 5:--fix-commits ]; } && ok=1
-    enter recheck "$ctx" $ok "[--fresh <reason>] <unit>-fix<k> <sha> <ids> [--fix-commits <sha>[,<sha>…]]" any
+    enter recheck "$ctx" $ok "[--fresh <reason>] <unit>-fix<k> <sha> <ids> [--fix-commits <sha>[,<sha>…]]"
     reserve "$1" || logged recheck "$home/failed/$ctx-recheck.log" refuse 1 "recheck: cannot reserve a round of $1 in $OUT"
     logged recheck "$OUT/recheck-$1-r$round.log" cmd_recheck "$@" ;;
   attach)
     shift 2
-    enter attach "$ctx" $(($# == 1)) "<file>" any
+    enter attach "$ctx" $(($# == 1)) "<file>" entry
     logged attach "$OUT/attach-${1##*/}.log" cmd_attach "$1" ;;
-  verdict)
-    shift 2; ok=0
-    [ $# -ge 3 ] && [[ $3 =~ ^(clean|findings)$ ]] && ok=1
-    for ((i = 4; i <= $#; i += 2)); do [ "${!i}" = --default ] && [ $i -lt $# ] || ok=0; done
-    enter verdict "$ctx" $ok "<unit> <sha> <clean|findings> [--default <commit>:<proposal>]…" any
-    logged verdict "$OUT/verdict-$1.log" cmd_verdict "$@" ;;
-  land)
-    shift 2; n=$#; [ "${*: -2:1}" != --check-filter ] || n=$(($# - 2))
-    enter land "$ctx" $((n >= 1 && n <= 2)) "<sha> [<item>] [--check-filter <filter>]" any
-    items=0; [ -z "$PLAN" ] || items=1
-    [ "$n" -eq $((items + 1)) ] ||
-      logged land "$home/failed/$ctx-land.log" refuse 2 "land: a plan context needs <sha> <item>, an entry context <sha> alone"
-    logged land "$(land_log "${2:-}")" cmd_land "$@" ;;
   *) usage >&2; exit 2 ;;
 esac

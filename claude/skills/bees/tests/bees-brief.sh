@@ -6,7 +6,6 @@ set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 SCRIPT="$here/../scripts/bees-brief"
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
-. "$(dirname "$0")/fixtures/unmigrated-home.sh"
 fail=0
 ok() { echo "ok   $1"; }
 bad() { echo "FAIL $1"; fail=1; }
@@ -132,10 +131,10 @@ for lead in "" $'Fix commits:\n'; do
   elif [[ "$out" == *"no report-U-07-fix1-fix-r<N>.md"*"Doc edit:"* ]]; then ok "a recheck without a fix report$case fails naming it"; else bad "recheck without a fix report$case: [$out]"; fi
 done
 for codex in "" --codex; do unit=${codex:+U-10-fix1}; unit=${unit:-U-07-fix1}
-  b=$(round=1; IN=$'Doc edit: 12-05-x\nMAJ-09 quotes: state the hash reviewed\n'"$REVIEW_FIX" brief --work "$W" --units $unit --kind recheck $codex)
+  b=$(round=1; IN=$'Doc edit: '"$PLAN"$'\nMAJ-09 quotes: state the hash reviewed\n'"$REVIEW_FIX" brief --work "$W" --units $unit --kind recheck $codex)
   if [ -f "$b" ]; then
-    has "a planning recheck$codex points at its plan doc" "$b" "plan show 12-05-x --doc" 1
-    has "a planning recheck$codex reports its plan doc" "$b" "Reviewed: 12-05-x (plan doc)" 1
+    has "a planning recheck$codex points at its plan doc" "$b" "  cat $(cd "$TMP" && pwd -P)/plan.md" 1
+    has "a planning recheck$codex reports its plan doc" "$b" "Reviewed: $PLAN (plan doc)" 1
     has "a planning recheck$codex keeps the finding's quote" "$b" "state the hash reviewed" 1
     has "a planning recheck$codex needs no fix report" "$b" "Fix report: " 0
     for code in "hash reviewed," "<hash or range>" "fix diff and"; do has "a planning recheck$codex never asks for the $code" "$b" "$code" 0; done
