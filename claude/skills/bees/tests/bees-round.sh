@@ -145,8 +145,8 @@ for cmd in review recheck; do
   out=$("$ROUND" $cmd a --fresh "session expired" "${args[@]}"); code=$?
   check "$cmd-fresh-reaches-codex-round" '[ $code == 0 ] && [ "$(arg "$out" --fresh)" == "session expired" ]' "exit $code: $out"
 done
-logs=$(ls "$BEES_ROUND_HOME/failed"); out=$("$ROUND" recheck --help); code=$?
-check recheck-help-prints-only-its-synopsis '[ $code == 0 ] && [ "$out" == "  bees-round recheck <ctx> [--fresh <reason>] <unit>-fix<k> <sha> <id>[,<id>…] [--fix-commits <sha>[,<sha>…]]" ] && [ "$(ls "$BEES_ROUND_HOME/failed")" == "$logs" ]' "exit $code: $out"
+logs=$(ls "$BEES_ROUND_HOME/failed"); out=$("$ROUND" recheck --help 2>"$TMP/recheck-help.err"); code=$?
+check recheck-help-prints-only-its-synopsis '[ $code == 0 ] && [ "$out" == "  bees-round recheck <ctx> [--fresh <reason>] <unit>-fix<k> <sha> <id>[,<id>…] [--fix-commits <sha>[,<sha>…]]" ] && [ "$(ls "$BEES_ROUND_HOME/failed")" == "$logs" ] && [ ! -s "$TMP/recheck-help.err" ]' "exit $code: $out"
 out=$("$ROUND" bogus --help 2>&1); code=$?
 check unknown-command-help-fails-with-the-manual '[ $code == 2 ] && [[ $out == *"bees-round recheck <ctx>"* ]] && [ "$(ls "$BEES_ROUND_HOME/failed")" == "$logs" ]' "exit $code: $out"
 shb=$(git -C "$TMP/repo-b/.claude/worktrees/lane-1" rev-parse HEAD); rel="$TMP/release"
