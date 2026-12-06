@@ -216,7 +216,7 @@ attached=$(work "$A" show "$id" --json | python3 -c 'import json,sys; print(*jso
 check entry-attach-stores-under-the-basename '[ $code == 0 ] && [ "$out" == "report-$id-impl-r1.md" ] && [ "$attached" == "review-$id-r1.txt review-$id-fix1-r1.txt report-$id-impl-r1.md" ]' "exit $code: $out; attached $attached"
 out=$("$SK/scripts/bees-round" review e "$id" "$sha"); code=$?
 check entry-review-numbers-past-attached-rounds '[ $code == 0 ] && [ "$out" == "$TMP/out-e/review-$id-r3.txt" ]' "exit $code: $out"
-check entry-round-calls-only-the-tools-commands '[ -z "$(cut -d" " -f1 "$TMP/work.argv" | sort -u | grep -vxE "show|claim|attach")" ] && grep -qx "claim $id lane lane-4" "$TMP/work.argv"' "$(cat "$TMP/work.argv")"
+check entry-round-calls-only-the-tools-commands '[ -f "$TMP/work.argv" ] && [ -z "$(cut -d" " -f1 "$TMP/work.argv" | sort -u | grep -vxE "show|claim|attach")" ] && grep -qx "claim $id lane lane-4" "$TMP/work.argv"' "$(cat "$TMP/work.argv" 2>/dev/null || echo "no $TMP/work.argv")"
 fi
 
 exit $fail
