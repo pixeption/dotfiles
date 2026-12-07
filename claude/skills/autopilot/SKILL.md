@@ -30,9 +30,7 @@ section asks for any of these rules, applied in this order:
 
 1. **Owner tag filter**: drop tickets whose `fields.tag` is the named tag (from
    `work find --ready --json`), since the owner does them.
-2. **Can-start skip**: drop any ticket whose next action needs the owner or their authorization
-   under the rules the section cites, even if it is ready and untagged, so a ticket waiting on the
-   owner never starts or holds back eligible work.
+2. **Can-start skip**: Before ranking, apply the can-start and owner-authorization rules the section cites. Skip any ticket that cannot start now, even if it is Ready and untagged, so it never starts or holds back eligible work.
 3. **Priority groups**: rank by the groups the section lists (e.g. `next`, then other bugs, then
    other work).
 4. **Area order**: within each group, order by the area list the section cites, with any mapping
