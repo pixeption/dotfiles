@@ -41,7 +41,7 @@ The lane is `reuse`d before dispatch because the bee only claims it.
   no report: its recheck's stdin carries `Fix commits:` (the commits) instead. A planning review's fix is a plan-doc
   edit: its recheck's stdin carries `Doc edit: <plan>.md`, and the brief points the reviewer at
   that doc. A recheck with none of the three fails.
-- `--include` adds a repo's slot block (nono4u: the workspaces lane brief), its `<placeholders>`
+- `--include` adds a repo's slot block, its `<placeholders>`
   filled by `--set`; an unfilled one fails the run.
 
 ## Continue or spawn
@@ -124,7 +124,7 @@ digest still counts the answer. A must spec is only ever written from such an an
 
 **Off the work tool** the question is a DESIGN row with the next backlog id, where `intake.md` puts
 it, its body the questions text above. The owner answers `DESIGN-<n> <option>` or Other; commit the
-`docs/rules/` edit and the deletion of the answered row together, by path, with body
+rule edit and the deletion of the answered row together, by path, with body
 `DESIGN-<n>: <question>` / `Answer: <answer>`. In an active plan outside a round, its status holds
 `- owner: Q<n> · <decision> — DESIGN-<n> — blocks <ID>` under `## Questions` and `- <ID> · waits on
 Q<n>` under `## Blocked`; on the answer, remove both lines and update every entry citing them in

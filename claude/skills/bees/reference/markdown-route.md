@@ -55,8 +55,7 @@ in [SKILL.md "Small rows skip planning"](../SKILL.md#small-rows-skip-planning).
 
 plan-lifecycle "Planning a plan" step 1, off the tool: the plan's header lists every row it takes
 on one `Rows:` line, which alone marks them held while the plan is open — no backlog state does —
-and each item's landing deletes the rows its Covers takes (nono4u: `workspaces` "Integrate a
-lane").
+and each item's landing deletes the rows its Covers takes (the repo's lane-integration step).
 
 ## Status file, log and landing
 
@@ -68,7 +67,7 @@ line whose work is done is deleted, never struck or marked ✅, because the chec
 
 Once a hand-back is accepted (SKILL.md "Status and acceptance"), land it as a `run_in_background`
 Bash call, since its reruns take minutes and a foreground landing idles every slot, by the
-repository's landing procedure (nono4u: `workspaces` "Integrate a lane", marking `<ID>=✅ <count>`
+repository's lane-integration step (marking `<ID>=✅ <count>`
 and folding `<plan>.status.md`; a target checkout holding uncommitted edits, such as the owner's in
 `~/.config`: run `"$HOME/.claude/skills/bees/scripts/bees-land-dirty" <repo> <sha>`, never stash, reset or cherry-pick there,
 since those refuse or discard the edits); log `[<ID>] accept: <sentence> — <count> green, <filter>, landed

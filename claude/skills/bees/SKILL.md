@@ -13,7 +13,7 @@ brief's work, a **round** one wrapper call; context × turns is the cost the rul
 ## Setup (every new bees session)
 
 Read, in order, nothing else: each plan the owner names and its `<plan>.status.md`, whole (`plan`
-skill "Checklist"), then the lanes — `tools/workspace.sh list` where the repo has it, else the
+skill "Checklist"), then the lanes — the repo's lane list where it has one, else the
 status file's Resources lanes, each checked with `git -C <lane> status` — and, on the work tool,
 `work find --claimed`:
 the whole state, committed or stored at every landing and every stop, so any machine resumes from
@@ -98,7 +98,7 @@ stage first.
 3. **Codex unavailable**: log `review: skipped, codex unavailable`.
    **A Claude usage limit**: start no new unit; report the pause, since codex does not implement.
 
-A repo's own agents (its `.claude/agents/`, such as nono4u's `designer`) are routed by that repo's
+A repo's own agents (its `.claude/agents/`) are routed by that repo's
 workflow doc, not by this list.
 
 Never pass `model:` on the Agent call; the agent files and wrapper flags own it. A round runs only
@@ -151,7 +151,7 @@ procedure in [`reference/markdown-route.md`](reference/markdown-route.md):
    the set, keeping its bookkeeping ([markdown-route.md "Deferral bookkeeping"](reference/markdown-route.md#deferral-bookkeeping)),
    and carry on. A deferred unit with
    unlanded work saves its lane branch as `keep/<item>` and its lane is parked
-   (nono4u `workspaces` skill "Park a lane"), since an unparked lane holds its task branch and
+   (the repo's lane-park step), since an unparked lane holds its task branch and
    cannot be reused.
    **A plan never stops; it closes on what landed.** Past its budget it starts no new sub-item or
    fix unit, lets in-flight work hand back, defers every item still needing implementation or a
@@ -193,8 +193,7 @@ since each launch costs the orchestrator context; it is a pilot, kept only if th
 
 For a brief outside a named round context only:
 `~/.claude/skills/bees/scripts/bees-brief --plan <plan>.md --units <ids> --kind impl --round <N>`
-builds a Claude bee's brief, `--include`-ing the slot block (nono4u
-`.claude/skills/workspaces/templates/lane-brief.txt`) with a `--set` per placeholder; stdin, a
+builds a Claude bee's brief, `--include`-ing the repo's slot block with a `--set` per placeholder; stdin, a
 quoted heredoc, carries only `Piece:`, `Decision:` and `Conflicts:` lines the plan lacks. Pass
 `--work <plan>.work` for a work-only brief and `--entry <ID>` for a plan-less ticket's. `reuse` the
 lane first; hand over the `Hand-off:` line `bees-brief` prints; its first line, before ` · `, is
@@ -271,7 +270,7 @@ One review's lines are one fix unit `<item>-fix<n>`: `reuse <lane> --unit <item>
 <target tip> --target <target>`, `~/.claude/skills/bees/scripts/bees-brief --kind fix` with `--work <plan>.work` (briefs
 "Composing a brief"); once it hands back, recheck `git diff <base>..HEAD` with `bees-round recheck` until it returns APPROVE
 ([review.md "Once per unit"](reference/review.md#once-per-unit) names the command); then land it
-(nono4u: `workspaces` "Integrate a lane") with the subject `fix(<scope>): <item> <ids> — <summary>`
+by the repo's lane-integration step with the subject `fix(<scope>): <item> <ids> — <summary>`
 and no mark; a rebase conflict returns to the implementor, and its resolution diff is rechecked
 before landing again; then the repository's landing-review rule. Log each recheck as "Fixes lines" says. A finding closed by evidence or a reasoned disposition, changing
 nothing in the reviewed artifact, is no fix unit and gets no recheck, since there is no delta to
@@ -286,8 +285,8 @@ filter. This is execution state, not a review/gate fix unit: no `--kind fix`, no
 Agents report gaps and frictions — a missing capability, a confusing command, an unhelpful
 error, a step that took several tries — and you file each as a finding, never only a chat line,
 since an unfiled friction recurs in every session; **only you write** work state — the status files, and the backlog through `~/.claude/skills/bees/scripts/work` on the work tool ("The work tool"), else `docs/backlog.md` and the repo's findings file — since two lanes appending to one table conflict. A commit deleting a backlog row names its ID, so
-`git log --grep <ID>` finds where it went (nono4u's `tools/hooks/commit-msg` refuses one that does not). Route each by
-[`reference/intake.md`](reference/intake.md) at its hand-back and stop; never keep an independent gap queue in a status file. A rule failure enters the backlog through `tools/rules-status.sh <area>` (nono4u): file each of its
+`git log --grep <ID>` finds where it went. Route each by
+[`reference/intake.md`](reference/intake.md) at its hand-back and stop; never keep an independent gap queue in a status file. A rule failure enters the backlog through the repo's rules-status check for that area, where it has one: file each of its
 proposals by the same table. Owner questions follow the table's active-plan/no-plan route;
 only the owner starts a plan, bar an item's replan (`plan` skill "Replanning an item mid-run") and a
 standing delegation in the repo's rules (delegated rows count as confirmed, a plan

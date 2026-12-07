@@ -122,10 +122,10 @@ planner works out how.
 | strength | `must` or `prefer` |
 | `Requirement` | what the owner wants, in plain words; it may cite the repo rules it must respect. One about state that must survive failure (saves, ads, purchases, sync) names the failures it covers, e.g. "a kill mid-ad: yes; two taps inside one save: no", so review has a bar |
 | `Why` | one line |
-| `Check` | its evidence: existing coverage, `test`, `command` (the invocation and its passing result, a render gate included), `device: <phone> — <what to observe>` (the item's implementor observes it through the repo's device harness before landing, only for what nothing else can see — a platform API such as a real app kill or a native picker; shots and transcript are its evidence) or `review: owner`, kept for what only the owner can judge — intent, taste, feel, sound, or whether text says what they meant. What a player finds by playing — reach, scrolling, a tap, Back, a whole flow — is no plan Check: it goes to the area's playtest journeys (nono4u `docs/rules/<area>.journeys.md`), since playtesters and auditors play it |
+| `Check` | its evidence: existing coverage, `test`, `command` (the invocation and its passing result, a render gate included), `device: <phone> — <what to observe>` (the item's implementor observes it through the repo's device harness before landing, only for what nothing else can see — a platform API such as a real app kill or a native picker; shots and transcript are its evidence) or `review: owner`, kept for what only the owner can judge — intent, taste, feel, sound, or whether text says what they meant. What a player finds by playing — reach, scrolling, a tap, Back, a whole flow — is no plan Check: it goes to the area's playtest journeys (the repo's journeys file for the area), since playtesters and auditors play it |
 
 - **Requirements stay in the plan** and end with it; they are never copied into the repo's rules
-  folder (nono4u `docs/rules/`), because a plan's wants are temporary and the rules are the
+  folder, because a plan's wants are temporary and the rules are the
   lasting constraints.
 - **Frozen once approved.** Nothing edits an approved requirement: a change forced by
   infeasibility or a repo-rule conflict goes to the plan's status file as an `owner:` line with the
@@ -238,7 +238,7 @@ without the first box (bees "Lifecycle" step 7). The plan closes once, when it m
 Every plan keeps its state and log here, in Markdown beside it, since the work tool stores no
 plans; on the tool a plan is also a ticket that links its doc (bees "The work tool").
 
-A fresh session resumes from the checklist, `<plan>.status.md` and `tools/workspace.sh list`, and
+A fresh session resumes from the checklist, `<plan>.status.md` and the repo's lane list, and
 reads nothing else. The status file (bees `reference/markdown-route.md` "Status file, log and landing") holds the stage, unfinished work
 only — a finished line is deleted, never struck — and `## Rules`; the log is `<plan>.log.md`; both sit beside the plan, committed with it.
 

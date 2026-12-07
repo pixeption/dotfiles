@@ -20,7 +20,7 @@ Each review stage is at most two codex rounds, one discovery and one recheck of 
 fixes, never a round 3. While an owner answer holds the plan, `Stage: waiting on owner`, its
 Blocked line naming the stage it resumes once answered.
 
-0. `sort feedback`, off the work tool: the designer sorts every `unsorted` backlog row
+0. `sort feedback`, off the work tool: the repo's designer agent sorts every `unsorted` backlog row
    ([markdown-route.md "Sort"](markdown-route.md#sort)). A row is never added to a plan already past `ready`, so the running plan is not disturbed; the next plan picks it up.
 1. `brief draft`: a planner drafts the requirements (`--kind plan-brief`, `--work <plan>.work`)
    for the plan the owner named or a round selected (`plan` skill "The brief: requirements"). Each
@@ -60,7 +60,7 @@ Owner-reserved decisions (SKILL.md "Setup", the repo's rules) stay the owner's.
 **Deliverables are authored in a work slot**: a plan's substantive documents — audit write-ups,
 answer keys, selection or results documents — are authored by a bee holding the repo's work slot
 and land like any item, because the merge checkout only merges and supplies gate commits. The
-repo's slot rules own the details (nono4u: the `workspaces` skill "Who works where").
+repo's slot rules own the details.
 
 ## Choose the mode
 
@@ -97,7 +97,7 @@ after any gate runner has handed back and exited:
 0. Run the alignment audit: drift shows across landings, not in one review. Codex reads, over a
    read-only worktree of the plan's last landed SHA, the plan's Requirements and the rules of
    the areas its items' Covers cite (a legacy plan: its Rules fields) — on the work tool the store's
-   specs (`work find --kind spec <area>`, then `work show <SPEC>`), off it `docs/rules/<area>.md` —
+   specs (`work find --kind spec <area>`, then `work show <SPEC>`), off it the repo's rules file for the area —
    the landed commits
    (`git log --grep` of each item ID) and the log's
    `Deviation:` lines, by the verbatim prompt
