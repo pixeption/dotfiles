@@ -64,7 +64,7 @@
 # --fresh <reason> on review or recheck reaches codex-round, which then starts a new session instead
 # of resuming one, e.g. after it refused to resume an expired session and named --fresh.
 # attach, in an entry context only, stores <file> on the entry under its basename with `work attach
-# <ID> <file>` and prints that name; the orchestrator attaches a worker's report before its review
+# <ID> <file>` and prints that name, passing its `note: ` lines and diagnostics on to stderr; the orchestrator attaches a worker's report before its review
 # and a handoff before spawning the successor, since a worker never writes work state. A plan's
 # reports already sit in <plan>.work. The verdict and the landing are the orchestrator's: a plan's
 # `review:` log line and the repository's landing procedure, then `work close` for an entry.
@@ -354,8 +354,9 @@ cmd_recheck() {
 cmd_attach() {
   need "$here/work"
   [ -f "$1" ] || refuse 2 "attach: no file $1"
-  local err status=0
-  err=$(work_in attach "$ENTRY" "$(cd "$(dirname "$1")" && pwd)/${1##*/}" 2>&1 >/dev/null) || status=$?
+  local out err status=0 errfile; errfile=$(mktemp)
+  out=$(work_in attach "$ENTRY" "$(cd "$(dirname "$1")" && pwd)/${1##*/}" 2>"$errfile") || status=$?
+  err=$({ grep '^note: ' <<<"$out" || true; cat "$errfile"; }); rm -f "$errfile"
   [ -z "$err" ] || printf '%s\n' "$err" | tee /dev/fd/3 >&2
   [ "$status" == 0 ] || return "$status"
   echo "${1##*/}"

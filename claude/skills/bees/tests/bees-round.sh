@@ -212,7 +212,7 @@ if want entry; then
 # Entry mode: a copy of the scripts whose work is a shim logging each call's argv before the real tool.
 SK="$TMP/skills/bees"; mkdir -p "$SK"; cp -R "$here/../scripts" "$here/../templates" "$SK/"; ln -s "$here/../../codex-implementor" "$TMP/skills/"
 printf 'import json,os,sys; d=json.load(sys.stdin); d["attachments"]=d.get("attachments",[])+[os.environ["STUB_ATTACHMENT"]]; print(json.dumps(d))\n' > "$TMP/stub-attachment.py"
-printf '#!/bin/sh\necho "$*" >> %s\n[ "$1:${FAIL_ATTACH:-}" != attach:1 ] || exit 7\n[ "$1:${WARN_ATTACH:-}" != attach:1 ] || echo "work: warning: stub" >&2\n[ "$1:${STUB_ATTACHMENT:+stub}" != show:stub ] || { %s "$@" | python3 %s; exit; }\nexec %s "$@"\n' "$TMP/work.argv" "$here/../scripts/work" "$TMP/stub-attachment.py" "$here/../scripts/work" > "$SK/scripts/work"
+printf '#!/bin/sh\necho "$*" >> %s\n[ "$1:${FAIL_ATTACH:-}" != attach:1 ] || exit 7\n[ "$1:${STUB_ATTACHMENT:+stub}" != show:stub ] || { %s "$@" | python3 %s; exit; }\nexec %s "$@"\n' "$TMP/work.argv" "$here/../scripts/work" "$TMP/stub-attachment.py" "$here/../scripts/work" > "$SK/scripts/work"
 out=$("$SK/scripts/bees-round" start a U-03 lane-3 && git -C "$A/.claude/worktrees/lane-3" commit -q --allow-empty -m work && "$SK/scripts/bees-round" review a U-03 "$(git -C "$A/.claude/worktrees/lane-3" rev-parse HEAD)"); code=$?
 check plan-context-calls-no-tool '[ $code == 0 ] && [ ! -e "$TMP/work.argv" ]' "exit $code: $out; $(cat "$TMP/work.argv" 2>/dev/null)"
 id=$(work "$A" file task lone | sed -n 's/^filed \([^ ]*\) .*/\1/p')
@@ -236,10 +236,10 @@ out=$("$SK/scripts/bees-round" recheck e "$id-fix1" "$sha" MAJ-01 --fix-commits 
 check entry-recheck-passes '[ $code == 0 ]' "exit $code: $out"
 FAIL_ATTACH=1 "$SK/scripts/bees-round" review e "$id" "$sha" >/dev/null; code=$?
 check review-whose-attach-fails-fails '[ $code == 7 ] && [ -f "$TMP/out-e/review-$id-r2.txt" ]' "exit $code: $(ls "$TMP/out-e")"
-echo r > "$TMP/report-$id-impl-r1.md"; out=$(WARN_ATTACH=1 "$SK/scripts/bees-round" attach e "$TMP/report-$id-impl-r1.md" 2>"$TMP/attach.err"); code=$?
+echo r > "$TMP/report-$id-impl-r1.md"; out=$("$SK/scripts/bees-round" attach e "$TMP/report-$id-impl-r1.md" 2>"$TMP/attach.err"); code=$?
 attached=$(work "$A" show "$id" --json | python3 -c 'import json,os,sys; print(*map(os.path.basename, json.load(sys.stdin)["attachments"]))')
 check entry-attach-stores-under-the-basename '[ $code == 0 ] && [ "$out" == "report-$id-impl-r1.md" ] && [ "$attached" == "review-$id-r1.txt review-$id-fix1-r1.txt report-$id-impl-r1.md" ]' "exit $code: $out; attached $attached"
-check entry-attach-passes-on-the-attach-warning '[ "$(cat "$TMP/attach.err")" == "work: warning: stub" ]' "stderr: $(cat "$TMP/attach.err")"
+check entry-attach-passes-on-the-temporary-path-note '[[ $(cat "$TMP/attach.err") == "note: /"*"/report-$id-impl-r1.md is in a temporary directory, which the system may clear" ]]' "stderr: $(cat "$TMP/attach.err")"
 out=$("$SK/scripts/bees-round" review e "$id" "$sha"); code=$?
 check entry-review-numbers-past-attached-rounds '[ $code == 0 ] && [ "$out" == "$TMP/out-e/review-$id-r3.txt" ]' "exit $code: $out"
 out=$(STUB_ATTACHMENT="/elsewhere/review-$id-r5.txt" "$SK/scripts/bees-round" review e "$id" "$sha"); code=$?
