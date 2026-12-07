@@ -18,7 +18,8 @@ since a lane bee runs in another worktree:
 The lane is `reuse`d before dispatch because the bee only claims it.
 
 - `--kind` picks the role's standing rules and return contract and names the `brief-` and `report-`
-  files. An advisor writes its answer to its report file, with no BEES line and no verdict.
+  files. An advisor writes its answer to its report file, ending on its `BEES: advice=` line, with no
+  verdict.
 - `--kind plan-brief` and `--kind plan-expand` are the read-only planner at the `plan` skill's
   `brief draft` and `expand` stages ("Item fields by stage"), each adding its stage block
   (`templates/planner-brief.txt`, `templates/planner-expand.txt`), so one block owns each stage.

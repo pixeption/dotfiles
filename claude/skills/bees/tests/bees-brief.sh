@@ -52,7 +52,11 @@ expect_rules "the reading template holds the shared paragraph" "$T/standing-rule
 for role in implementor planner advisor reviewer; do has "$role template has no reading copy" "$T/standing-rules-$role.txt" "Invoke a skill's entry point" 0; done
 SCOUT='the global "Scouts" rule'
 for role in implementor planner advisor reviewer; do has "$role template has no scout rule of its own" "$T/standing-rules-$role.txt" "sub-agent" 0; done
-for kind in impl advise review plan-expand; do has "$kind brief points at the global scout rule once" "$(brief --plan "$PLAN" --units U-02 --kind $kind)" "$SCOUT" 1; done
+for kind in impl advise review plan-expand; do
+  b=$(brief --plan "$PLAN" --units U-02 --kind $kind)
+  has "$kind brief points at the global scout rule once" "$b" "$SCOUT" 1
+  has "$kind brief hands back once, last" "$b" "Hand back once, last" 1
+done
 b=$(fixbrief --work "$W" --units U-01-fix1 --kind fix)
 expect_rules "fix gets the four hygiene rules" "$b" 1 1 1 1
 points_at "a plan fix points at its item's section" "$b" U-01
@@ -61,6 +65,7 @@ for mode in "--plan $PLAN" "--work $W"; do
   if [ -f "$b" ] && ! grep -q "sed -En" "$b"; then ok "run ($mode) has no section pointer"; else bad "run ($mode): brief [$b]"; fi
   has "run ($mode) has no implementor rules" "$b" "Standing rules:" 0
   has "run ($mode) carries the run contract once" "$b" "$RUN" 1
+  has "run ($mode) hands back once, last" "$b" "Hand back once, last" 1
   has "run ($mode) carries the run return once" "$b" "BEES: results=<unit>:<done|blocked>:-" 1
 done
 for kind in review recheck; do
@@ -160,7 +165,8 @@ if out=$(printf '' | "$SCRIPT" --plan "$PLAN" --units U-01 --kind impl --round 9
 b=$(brief --plan "$PLAN" --units U-01 --kind advise)
 expect_rules "advise gets the first three" "$b" 1 1 1 0
 has "advise is limited to the approved brief and the owner's rules" "$b" "Decide only within the approved brief and the owner's rules" 1
-has "advise has no BEES line" "$b" "BEES: results" 0
+has "advise has no results BEES line" "$b" "BEES: results" 0
+has "advise ends on its advice BEES line" "$b" "BEES: advice=<unit>:<decided|cannot-decide|paused>" 1
 has "advise points at the decision table" "$b" "read bees SKILL.md 'Setup' and apply its decision table" 1
 has "advise carries no copy of the table" "$b" "costly to undo" 0
 row=$(sed -n 's/^Row: //p' "$here/fixtures/report-advise.md")
@@ -255,7 +261,7 @@ id=$(cd "$R" && "$here/../scripts/work" file task lone | sed -n 's/^filed \([^ ]
 b=$(cd "$R" && "$SCRIPT" --entry "$id" --kind advise < /dev/null | head -1 | sed 's/ · .*//')
 has "entry advise reads the ticket" "$b" "work show $id" 1
 has "entry advise carries the advisor rules" "$b" "You answer a question meant for the owner" 1
-has "entry advise has no BEES line" "$b" "BEES" 0
+has "entry advise has no results BEES line" "$b" "BEES: results" 0
 if out=$(cd "$R" && "$SCRIPT" --entry "$id" --units "$id" --kind plan-brief < /dev/null 2>&1); then
   bad "entry plan-brief accepted: [$out]"
 elif [[ $out == *"other kinds need a plan"* ]]; then

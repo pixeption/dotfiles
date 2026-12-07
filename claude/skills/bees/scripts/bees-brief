@@ -74,6 +74,9 @@ def read(path):
         fail(f"{path}: {e.strerror}")
 
 
+HANDBACK = read(TEMPLATES / "standing-rules-handback.txt").strip()
+
+
 SPEC = {
     "advisor": "Context: each unit's section in {plan}; decide the question above, never implement:",
     "plan-brief": "Draft: each unit's section in {plan} is the row or item you draft the brief for, read-only:",
@@ -153,7 +156,7 @@ def standing_rules(role):
     reading, filter_output = read(TEMPLATES / "standing-rules-reading.txt").split("\n\n")
     first, rest = re.split(r"(?<=\.)\n", rules, maxsplit=1)
     shared = reading + ("\n" + filter_output.strip() if role in COMMAND_ROLES else "")
-    return f"{first}\n{shared}\n{rest}"
+    return f"{first}\n{shared}\n{HANDBACK}\n{rest}"
 
 
 def for_plan_doc(text, plan):
@@ -303,6 +306,7 @@ if a.kind in STAGE_BLOCK:
     parts.append(read(TEMPLATES / STAGE_BLOCK[a.kind]).strip())
 if role == "runner":
     parts.append(read(RUN_CONTRACT).strip())
+    parts.append(HANDBACK)
 else:
     parts.append(as_reviewed(standing_rules(role).replace("<report>", shlex.quote(str(report))).strip()))
 if role not in ("advisor", "runner"):

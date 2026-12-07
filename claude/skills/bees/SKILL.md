@@ -197,7 +197,7 @@ owner question.
 
 **Point, don't paste** (acceptance is the plan section, a fix the review file and ids), since a
 pasted line is paid again in your context. **The BEES line** is the outcome: a malformed one is
-yours to judge, never an automatic re-run; `needs-decision` or `blocked` goes to briefs "Consults",
+yours to judge after "Watching rounds" checks whether it is final, never an automatic re-run; `needs-decision` or `blocked` goes to briefs "Consults",
 `handoff` to briefs "Continue or spawn".
 
 ## Watching rounds
@@ -211,9 +211,13 @@ status, so a notification costs one line. Each round's out-file is
 `docs/plans/<plan>.work/review-<unit>-r<N>.txt`, N counting up per unit (a plan-less ticket's in
 its scratch dir, attached to the ticket with `work attach` once read); watch it with
 `~/.claude/skills/bees/scripts/bees-watch <out-file>` or `--dir <plan>.work`. Read [`reference/watching.md`](reference/watching.md) on a flag or a
-termination; a stuck round goes to the owner in one line. A bee's hand-back with a BEES line is
-final even when the harness says it still waits on its own background work: in the same turn,
-`TaskStop` it and act on the result, since no later notification is due.
+termination; a stuck round goes to the owner in one line. A bee's hand-back is final when it ends
+on its role's last contract line — the BEES line, and for a reviewer the verdict after it — even
+when the harness says it still waits on its own background work: in the same turn, `TaskStop` it
+and act on the result, since no later notification is due. Any other hand-back (a placeholder, no
+BEES line, a review without its verdict) is not final: while that agent still runs, wait for its
+next hand-back and never brief another bee into its lane, and confirm it has ended before you
+re-dispatch the lane, since two agents would then work one lane.
 
 ## Status and acceptance
 
