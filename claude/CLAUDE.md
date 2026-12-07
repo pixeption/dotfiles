@@ -23,6 +23,9 @@ itself.
 
 Tests are durable specifications, not implementation scaffolding.
 
+- Most fixes need no new test. A trivial or small change — a typo, a wrong constant, a layout or copy
+  tweak, wiring, a one-line guard — lands on the existing suite. Add a test only when the rules
+  below call for one.
 - Add a persistent test only when its failure would reveal a real defect a caller or player would
   hit and no existing test would catch: a domain rule or invariant, a boundary or failure case of
   a public contract, or a regression for a bug that reached an integrated target.
@@ -64,7 +67,7 @@ own grep and read output stays there every turn.
 
 `game-core` (including `pipeline-ui`) and `game-build` are **mine**, developed in parallel with
 `nono4u` — not frozen third-party dependencies. When an issue, blocker or missing capability shows
-up in a consumer, find the root cause and **fix it in the owning package, with a test**.
+up in a consumer, find the root cause and **fix it in the owning package**.
 
 - **game-core** lives in `nono4u/GameCore/` (a git subtree; `~/code/game-core` is a frozen export
   mirror — never implement there). Fix it under `GameCore/Packages/<pkg>/`, in the same lane and
