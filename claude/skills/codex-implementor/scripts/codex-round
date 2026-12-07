@@ -193,7 +193,7 @@ opencode_resume_checks() {
   local pinned; pinned="$(curl -sf -m 10 "${url}/session/${session}" | jq -r '.directory // empty')"
   [ -n "$pinned" ] || die 1 "session ${session} not found on ${url} — start a new session without -s"
   [ "$(cd "$pinned" 2>/dev/null && pwd -P)" = "$workdir" ] ||
-    die 1 "session ${session} is pinned to ${pinned}, not ${workdir} — resume it from that directory (a bees recheck: bees-review-worktree --key <the review's key> <fix sha>) or start a new session"
+    die 1 "session ${session} is pinned to ${pinned}, not ${workdir} — resume it from that directory (a bees recheck: \"\$HOME/.claude/skills/bees/scripts/bees-review-worktree\" --key \"\$review_key\" \"\$repo\" \"\$fix_sha\" \"\$HOME/.claude/skills/codex-implementor/scripts/codex-round\" review -C '{}' -p \"\$prompt\" -o \"\$output\" -s \"\$session\") or start a new session"
   "$here/opencode-budget" "$session" "$promptfile" "$continue_line" || exit 1
 }
 cli_resume_checks() {
