@@ -13,7 +13,9 @@ brief's work, a **round** one wrapper call; context × turns is the cost the rul
 ## Setup (every new bees session)
 
 Read, in order, nothing else: each plan the owner names and its `<plan>.status.md`, whole (`plan`
-skill "Checklist"), then `tools/workspace.sh list` and, on the work tool, `work find --claimed`:
+skill "Checklist"), then the lanes — `tools/workspace.sh list` where the repo has it, else the
+status file's Resources lanes, each checked with `git -C <lane> status` — and, on the work tool,
+`work find --claimed`:
 the whole state, committed or stored at every landing and every stop, so any machine resumes from
 it. Open one section only when a decision of yours turns on it, by
 `awk -v id='<ID>' '/^#+ /{ if (d && length($1) <= d) exit; if ($2 == id) d = length($1) } d' <plan>.md`,
@@ -321,8 +323,8 @@ The tool refuses only what would corrupt its data and warns on the rest, so thes
   then its model or, for a bee, its lane (`bees-work-d2/opus`, `bees-work-d2/lane-2`), since a
   claim then names the session to message about the ticket, and bees answer through that
   session. It claims with a note on what it does and updates it (`work update <ID> --note`) as it goes.
-  A claim the board shows red may be forgotten: release it only once its lane is gone from
-  `tools/workspace.sh list`, since a live lane may still be working.
+  A claim the board shows red may be forgotten: release it only once its lane is gone from the
+  lanes Setup reads, since a live lane may still be working.
 - **Plans are tickets**: a plan is one task whose body is a goal line and
   `Plan: docs/plans/<stem>.md`; a plan of existing tickets holds them as sub-tasks (`--sub`), which
   reserves them while you hold its claim.

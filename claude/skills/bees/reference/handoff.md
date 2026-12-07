@@ -50,7 +50,7 @@ Fill `<plan>` and `<read>` in the template, by the first line for a plan and the
 plan-less tickets, with `entries` the ticket IDs the handoff file names, and pipe it to the handoff script, which reads the brief from stdin and is not on PATH:
 
 ```sh
-plan=docs/plans/<plan>.md read='its checklist and status file, then `tools/workspace.sh list`'
+plan=docs/plans/<plan>.md read='its checklist and status file, then the lanes (bees Setup)'
 plan='the round' read="<handoff file>, then \`work show <ID>\` for each of: $entries, and \`work find --claimed\`"
 sed -e "s|<plan>|$plan|g" -e "s|<read>|$read|g" ~/.claude/skills/bees/templates/successor-brief.txt |
   ~/.claude/skills/handoff/scripts/spawn-handoff.sh --cwd <repo> --task "${plan##*/} continued" --model '<exact current model id>'
