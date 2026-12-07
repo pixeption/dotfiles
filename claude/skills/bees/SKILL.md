@@ -323,8 +323,10 @@ The tool refuses only what would corrupt its data and warns on the rest, so thes
   then its model or, for a bee, its lane (`bees-work-d2/opus`, `bees-work-d2/lane-2`), since a
   claim then names the session to message about the ticket, and bees answer through that
   session. It claims with a note on what it does and updates it (`work update <ID> --note`) as it goes.
-  A claim the board shows red may be forgotten: release it only once its lane is gone from the
-  lanes Setup reads, since a live lane may still be working.
+  A claim the board shows red may be forgotten. Release it only after confirming its lane no longer
+  exists: use `tools/workspace.sh list` where available, otherwise run `git worktree list --porcelain`
+  in the claim's repository. If you cannot identify the claim's lane, leave the claim in place, since
+  a live lane may still be working.
 - **Plans are tickets**: a plan is one task whose body is a goal line and
   `Plan: docs/plans/<stem>.md`; a plan of existing tickets holds them as sub-tasks (`--sub`), which
   reserves them while you hold its claim.
