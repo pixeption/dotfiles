@@ -291,6 +291,8 @@ The tool refuses only what would corrupt its data and warns on the rest, so thes
 - **Link specs**: file with `--link` every spec a ticket touches (and any related ticket), since the echo and
   "linked from" read them. Read the specs the echo shows: work contradicting one, or that no spec
   covers, asks the owner. After changing a spec, `work find` what links it.
+- **A spec's statement is a bullet list**, one rule per line (`- …`), each a plain sentence of what
+  is true now, since a paragraph of rules is unreadable on the board; a change rewrites its line.
 - **One question per ticket**: `work ask` packs everything the owner must decide into one question
   in the question shape (briefs "Consults"), since asking again replaces it; an active plan asks
   its open `Q<n>` lines on its plan task. Never start a ticket whose question is open. An answer
