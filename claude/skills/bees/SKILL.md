@@ -247,11 +247,13 @@ integration, and, unless the budget stopped dispatch, brief the next sub-item in
 item with `--message` naming it and its sub-items.
 
 **The review**, once per item, by codex in the background, needs no lane: run
-`bees-round review <ctx> <ID> <new>` (without a round context,
+`~/.claude/skills/bees/scripts/bees-round review <ctx> <ID> <new>` (without a round context,
 `~/.claude/skills/bees/scripts/bees-review-worktree --key <stem>/<ID> <repo> <new> ~/.claude/skills/codex-implementor/scripts/codex-round review -C {} -p <prompt> -o <output> -u <ID> -m <model> -e <effort>`;
 a skill's repo is its `~/.config`), which reviews `git show <new>` minus `docs/plans/<plan>.*` against the
 item's section over a detached worktree it removes however the review ends, at one path per `--key` so a recheck resumes its session and another plan's same item ID does not collide
 ([`reference/review.md`](reference/review.md) to choose or brief a reviewer).
+
+For a recheck without a round context, append `--no-subagents` to the `codex-round review` command.
 
 Log lines, their kinds (`accept`, `review`, `gate`, `decision`, `stop`, `escape`,
 `handoff`) and the owner-event markers follow the `plan` skill "Log"; `tools/digest.sh` reads them
