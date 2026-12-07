@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
 """Assemble a Claude bee's brief from the unit-specific lines on stdin and the verbatim templates.
 
-  bees-brief --plan <plan.md> --units DR-02,DR-01 --kind impl [--round N]
-  bees-brief --plan <plan.md> --units GATE-1 --kind run < slot-sha-commands
-  bees-brief --work <plan.work> --units DR-02-fix1 --kind fix < fixes-filter-review-or-gate
-  bees-brief --plan <plan.md> --units STEP-07 --kind plan-expand < planner-lines
-  bees-brief --work <plan.work> [--units Q-03] --kind plan-brief < planner-lines
-  bees-brief --entry <ID> --kind impl|fix|review|recheck < unit-lines
-  bees-brief --entry <ID> --kind advise [< question-lines]
+  bees-brief --kind {impl,review,advise,run} (--plan <plan.md> | --work <dir>) --units <IDs>
+  bees-brief --kind plan-expand --plan <plan.md> --units <IDs>
+  bees-brief --kind {fix,recheck} --work <dir> --units <IDs>
+  bees-brief --kind plan-brief --plan <plan.md> --units <IDs>
+  bees-brief --kind plan-brief --work <plan.work> [--units <IDs>]
+  bees-brief --kind {impl,fix,review,recheck,advise} --entry <ID> [--units <IDs>]
              [--include <file> --set 'lane=lane-1' --set 'task branch=…' …] < unit-lines
 
 Writes <plan>.work/brief-<units>-<kind>-r<N>.txt and prints the file to read, then ` · <N> lines`
@@ -26,10 +25,10 @@ nothing is stored: a worker never writes work state, so the orchestrator attache
 A recheck takes its fix report from the scratch dir, where the fix wrote it, since the tool
 attaches files but never hands them back.
 --entry <ID> defaults --units to <ID>. --entry <ID> --kind advise briefs an advisor on a lone ticket:
-stdin may be empty, since the ticket is the context; planner kinds still need a plan.
+stdin may be empty, since the ticket is the context.
 --kind run runs the commands stdin names (slot, target SHA, commands): no plan section, only
 codex-implementor's run contract.
---kind fix and --kind recheck take --work only, since a fix unit has no plan section of its own; a
+--kind fix and --kind recheck take --work when not using --entry, since a fix unit has no plan section of its own; a
 fix unit <item>-fix<n> whose plan (the .md beside <plan>.work) has the item's section points at
 that section as its acceptance, as --plan would, while
 a gate repair (GATE-<n>-fix<m>, a row with no section) or an audit points at none. A fix's stdin
