@@ -65,9 +65,10 @@ files, the claim registry or `integration` conflict. The relay edits nothing —
 `workspace.sh` command, no landing, no dispatch, no review — and only forwards, with `SendMessage`
 to the successor's name:
 
-- **A unit hands back** (a bee's report or a codex round's termination): send `[relay] <unit>`
-  followed by the bee's whole report verbatim, or the round's out-file path, since the successor
-  accepts on the report's own evidence.
+- **A unit hands back** (a bee's final hand-back, bees "Watching rounds", or a codex round's
+  termination): send one line, `[relay] <unit> <BEES line> <report or out-file path>`, since the
+  successor reads the report itself with `bees-report`. A round whose out-file has no BEES line
+  (empty, or only `Blocked:`) is sent as `[relay] <unit> terminated <out-file path>`.
 - **The successor asks** to continue or stop one of this session's bees: do exactly that, with
   its text verbatim; nothing else reaches a bee from here.
 - **The last `in flight` unit is forwarded**: send `[relay] done`, report the handoff, and stay

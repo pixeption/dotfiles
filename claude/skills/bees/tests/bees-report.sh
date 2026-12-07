@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Offline test for bees-report: runs the CLI on the report shapes under fixtures/ (a Claude review,
-# a codex review, a codex implementation out-file with its .usage) and on a throwaway git lane, and
-# asserts the lines it must and must not print and its exit code.
+# a codex review, a codex implementation out-file with its .usage, an advisor report) and on a
+# throwaway git lane, and asserts the lines it must and must not print and its exit code.
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 SCRIPT="$here/../scripts/bees-report"
@@ -36,6 +36,7 @@ check alignment-audit-several 0 'instead of SKILL\.md' 'BEES|CHANGES_REQUIRED' -
 check digest-unchanged-without-flags 0 '^### MAJ-02 — Major' 'var key' -- "$FIX/report-claude-review.md"
 check digest-need-in-combined-heading 0 'keep the 30 s timeout' - -- "$FIX/impl-codex.txt"
 check digest-usage-context 0 '^Context: 74,291 tokens' - -- "$FIX/impl-codex.txt"
+check advisor-report-shows-decision 0 '^Decision:' - -- "$FIX/report-advise.md"
 
 git -C "$TMP" init -q lane && cd "$TMP/lane" && git config user.email t@t && git config user.name t
 echo a > a && git add a && git commit -qm "base" && base=$(git rev-parse HEAD)
