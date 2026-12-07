@@ -191,6 +191,7 @@ since each launch costs the orchestrator context; it is a pilot, kept only if th
 
 ## Briefing an agent
 
+For a brief outside a named round context only:
 `~/.claude/skills/bees/scripts/bees-brief --plan <plan>.md --units <ids> --kind impl --round <N>`
 builds a Claude bee's brief, `--include`-ing the slot block (nono4u
 `.claude/skills/workspaces/templates/lane-brief.txt`) with a `--set` per placeholder; stdin, a
@@ -247,7 +248,7 @@ integration, and, unless the budget stopped dispatch, brief the next sub-item in
 item with `--message` naming it and its sub-items.
 
 **The review**, once per item, by codex in the background, needs no lane: run
-`~/.claude/skills/bees/scripts/bees-round review <ctx> <ID> <new>` (without a round context,
+`~/.claude/skills/bees/scripts/bees-round review <ctx> --from <new>^ <ID> <new>` (without a round context,
 `~/.claude/skills/bees/scripts/bees-review-worktree --key <stem>/<ID> <repo> <new> ~/.claude/skills/codex-implementor/scripts/codex-round review -C {} -p <prompt> -o <output> -u <ID> -m <model> -e <effort>`;
 a skill's repo is its `~/.config`), which reviews `git show <new>` minus `docs/plans/<plan>.*` against the
 item's section over a detached worktree it removes however the review ends, at one path per `--key` so a recheck resumes its session and another plan's same item ID does not collide
@@ -356,15 +357,15 @@ plan task, as many as [markdown-route.md "Unblock and select"](reference/markdow
 says, with its scout check (one already done → `work close <ID> --drop "done in <sha>"`); a ticket
 whose question is open, or deferred, is off that list until answered or undeferred. In an open plan,
 an item is startable once its Depends rows are ✅. File the round's plan task with `--sub` of the
-selection and claim it before planning. A lone eligible ticket gets no plan: claim it, brief it
-with `bees-brief --entry <ID>`, land, review and close it; a decision or draft it needs goes to an
+selection and claim it before planning. A lone eligible ticket gets no plan: use an `--entry <ID>` context and follow
+"Briefing an agent" to start it, then land, review and close it; a decision or draft it needs goes to an
 advisor briefed with `bees-brief --entry <ID> --kind advise`. A deferred ticket is
 `work release <ID> --defer "<what landed, the blocker, its keep/ branch>"`, the plan files kept as
 markdown-route.md "Deferral bookkeeping" says.
 
 ### Singleton fix-to-land
 
-After a findings review, record the Fixes lines on the ticket. Reuse the lane at the target tip and run `~/.claude/skills/bees/scripts/bees-brief --kind fix --entry <ID>` for a worker fix. Keep the worker's report beside its brief in the entry's scratch directory, `<work repo>/docs/attachments/<ID>/`, where `bees-brief --entry` and an entry context's `bees-round` write. Recheck `git diff <base>..HEAD` with `bees-round recheck` using the newest fix report there, or supply `Fix commits: <sha...>` on recheck stdin if you committed the fix yourself. Record each verdict on the ticket as `[<item>-fix<n>] review: <fixed-tip-sha> recheck <APPROVE | ids open> (<file>)`. Land only after recording `APPROVE` for the exact tip being landed; if conflict resolution changes that tip, recheck and record the new verdict first. After landing, remove the resolved Fixes lines, attach the review evidence with `bees-round attach <ctx> <file>`, commit `docs/attachments/<ID>/` and close the ticket.
+After a findings review, record the Fixes lines on the ticket. Reuse the lane at the target tip and run `~/.claude/skills/bees/scripts/bees-brief --kind fix --entry <ID>` for a worker fix. Before rechecking, run `~/.claude/skills/bees/scripts/bees-round attach <ctx> <worker-report>`. Run `~/.claude/skills/bees/scripts/bees-round recheck <ctx> --from <base> <item>-fix<n> <fixed-tip-sha> <id>[,<id>…]`; it picks up the newest fix report. If you committed the fix yourself, append `--fix-commits <sha>[,<sha>…]`. Record each verdict on the ticket as `[<item>-fix<n>] review: <fixed-tip-sha> recheck <APPROVE | ids open> (<file>)`. Land only after recording `APPROVE` for the exact tip being landed; if conflict resolution changes that tip, recheck and record the new verdict first. After landing, remove the resolved Fixes lines, commit `docs/attachments/<ID>/` in the work repo, and close the ticket; the recheck already attached its output.
 
 ## What you say to the user
 
