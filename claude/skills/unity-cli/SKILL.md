@@ -80,8 +80,8 @@ instance is running", a refused `test.run`, a mid-reload socket); editing *any* 
 another driver holds the editor puts that editor into a broken compile, a domain reload or Safe
 Mode. Two drivers that both retry starve each other forever.
 
-The rule is organisational; the `bees` orchestrator assigns resources and nono4u's
-`tools/workspace.sh` records who holds one:
+The rule is organisational; the `bees` orchestrator assigns resources and the repo's
+lane registry, where it has one, records who holds one:
 
 - Exactly one agent drives a resource at a time, named in its brief, and no other agent edits
   sources it resolves to while it does.
@@ -363,8 +363,8 @@ What each run does, and why (the first three bullets only with `--shard-root`):
   name. Every shard computes the same disjoint, covering split. `unity
   test --filter`/`--shard` cost ~50 s of filter parsing per shard; exact names cost nothing.
 - **The timings store** is one file per project in its git common dir,
-  `<git-common-dir>/unity-suite/timings/<project folder, / as %>.xml` (nono4u: `.git/unity-suite/timings/GameCore.xml`
-  and `Game.xml`), shared by every worktree and outliving any shard folder; a project outside git
+  `<git-common-dir>/unity-suite/timings/<project folder, / as %>.xml` (e.g. `.git/unity-suite/timings/GameCore.xml`),
+  shared by every worktree and outliving any shard folder; a project outside git
   keeps `<dir>/timings.xml`. Every shard reads one snapshot taken before the first starts, and the
   write-back is atomic, so concurrent runs on one project never see a half-written file.
 - **`[Explicit]` tests are not run** (a name filter would run them) but are merged in as

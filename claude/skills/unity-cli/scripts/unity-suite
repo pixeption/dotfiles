@@ -306,7 +306,7 @@ check_checkouts() {
 }
 
 # 0 when Unity re-exported <project>'s package resolution since its manifest last changed, the rule
-# of nono4u's preflight: a run on a stale resolution tests other packages than the manifest names.
+# of a lane preflight: a run on a stale resolution tests other packages than the manifest names.
 packages_resolved() {
   local export="$1/Library/PackageManager/workspace-packages.json"
   [[ -f "$export" && ! "$export" -ot "$1/Packages/manifest.json" ]]

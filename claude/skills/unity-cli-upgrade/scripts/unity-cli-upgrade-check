@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Read-only report of the installed vs latest Unity CLI and each project's com.unity.pipeline pin.
-# Usage: unity-cli-upgrade-check [project-dir...]
+# Usage: unity-cli-upgrade-check <project-dir>...  (a package-owning project before the ones compiling it)
 # Exit 0 everything is latest, 10 an upgrade is available, 1 a check failed.
 set -euo pipefail
 export PATH="$HOME/.unity/bin:$PATH"
@@ -9,8 +9,7 @@ for tool in unity python3; do
   command -v "$tool" >/dev/null || { echo "$tool not found on PATH: install it, then re-run" >&2; exit 1; }
 done
 
-# GameCore first: it owns the packages that declare Pipeline commands, and nono4u/Game compiles them.
-(( $# )) || set -- "$HOME/code/nono4u/GameCore" "$HOME/code/nono4u/Game"
+(( $# )) || { echo "usage: unity-cli-upgrade-check <project-dir>...: name the Unity projects (the repo's CLAUDE.md lists them)" >&2; exit 1; }
 
 cli=$(unity self-update --check --format json) || { echo "unity self-update --check failed" >&2; exit 1; }
 versions=$(unity pipeline list-versions --format json) || { echo "unity pipeline list-versions failed" >&2; exit 1; }

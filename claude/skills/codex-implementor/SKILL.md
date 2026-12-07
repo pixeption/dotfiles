@@ -28,7 +28,7 @@ A review's command lines are codex-review's "Run it".
 `tools/agents/tester-exec`, with the lane's `.claude/agents/<role>.md` body before the brief as the
 Claude tester has it; it binds the role and lane for that script and refuses rather than run
 unguarded, never on the CLI. Launch it only by the line the repo's playtest script prints
-(nono4u: `playtest launch <run> <brief-file>`), since that names the run's own role and lane.
+(the repo's tester launch line), since that names the run's own role and lane.
 
 `review` and `tester` run with `OPENCODE_CONFIG` unset and refuse a server that exposes Playwright.
 
