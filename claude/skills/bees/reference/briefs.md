@@ -103,9 +103,8 @@ changed comes back `Cannot decide`. Log each answer `- <date> [<ID>] decision: <
 the decision. A unit blocked again after an advised way through gets an ASK.
 
 **Question shape**, the one form of every owner question: an ASK for the blocked ticket (with an
-active plan, its plan task), batching every question already known for it, filed by
-`work file ask "<decision>" --for <ID> --questions $'<questions text>'`. Filing it
-blocks `<ID>` until its last question is answered. Use this question shape:
+active plan, its plan task), filed by `work file ask "<decision>" --for <ID> --questions $'<questions text>'`
+as the `work` skill's "Asks and owner jobs" says. Use this question shape:
 
 Repeat this block once per question: `<question>` followed by 2–4 `- <option>` lines, exactly one ending in ` (recommended)`, each with its cost (what choosing it costs or changes) on one indented line right under it. Separate blocks with a blank line. The board supplies free-text Other.
 
@@ -113,17 +112,12 @@ For example, run:
 `"$HOME/.claude/skills/bees/scripts/work" file ask "Cache location" --for TASK-12 --questions $'Where does the build cache live?\n- In the shared store (recommended)\n  one more ref every lane fetches\n- In each worktree\n  lanes rebuild what another already built'`
 
 A question whose answer binds later work ends its text with the spec it writes
-(`spec <area> <new|ID>: "<exact wording>"`); a do-it-or-drop-it question has none. Before asking,
-search the specs and open ASKs (`work find --kind spec`, `work find --kind ask`): a matching answer
-is reused, a matching open question is referenced, never asked again. A distinct question that
-arises while the ticket's ASK is open is filed as another ASK for the same ticket. A question that
-reopens an answered one names the spec it reopens and why.
+(`spec <area> <new|ID>: "<exact wording>"`); a do-it-or-drop-it question has none.
 
-**Answering**: the owner answers each question on the board, picking an option or writing Other.
-An answer given in chat is recorded by `work reply <ASK-ID> --q <N> (--pick <K> | --other "<text>") --owner`.
-The ASK closes with its last answer and retains the answers as the record. Its ticket stays blocked while any blocker remains open.
-Then write every answer that binds later work to a spec (`work file spec` or `work update`, merging
-what it overlaps), delete only this ASK's `owner:` and Blocked lines and update every entry citing the ASK,
+**Answering**: the owner answers each question on the board, picking an option or writing Other;
+an answer given in chat, and the specs binding answers become, follow the `work` skill's "Asks and
+owner jobs". The ASK closes with its last answer and retains the answers as the record.
+Then, with those specs written (merging what they overlap), delete only this ASK's `owner:` and Blocked lines and update every entry citing the ASK,
 commit those by path as `docs(rules): <ID> — <summary>`, and log
 `- <date> [<ID>] decision: <plain sentence> — owner-answer <ASK-ID>, spec <ID>, <sha>`, so the
 digest still counts the answer. A must spec is only ever written from such an answer.

@@ -296,53 +296,29 @@ No row is ever added to a plan already past `ready` ([plan-lifecycle "Planning a
 
 ## The work tool
 
-A repo is on the work tool when it holds `.bees/config.json`: its tickets (tasks, bugs, findings),
-specs and owner questions live in the tool's store, read and written only through
-`~/.claude/skills/bees/scripts/work` (`work help` lists every command), never a file, since every
-lane sees each write at once. Off the tool the backlog is Markdown
+A repo is on the work tool when it holds `.bees/config.json`: its tickets, specs and owner
+questions live in the tool's store, read and written through
+`~/.claude/skills/bees/scripts/work`. Load the `work` skill before any write: it owns the tool's
+usage rules (search before filing, specs, asks and owner jobs, `WORK_ACTOR` and claims, closing
+after landing); this section adds only orchestration. Off the tool the backlog is Markdown
 ([`reference/markdown-route.md`](reference/markdown-route.md)). The tool has no plans: every plan
 is a Markdown doc with its status file and log, whose only writer is you
 ([markdown-route.md "Status file, log and landing"](reference/markdown-route.md#status-file-log-and-landing)).
-The tool refuses only what would corrupt its data and warns on the rest, so these rules are yours:
 
-- **Search before filing**: `work find <regex>` first, and merge a duplicate the filing echo shows
-  with `work close <dup> --dup <kept>`, since two tickets split one problem's evidence.
-- **Link specs**: file with `--link` every spec a ticket touches (and any related ticket), since the echo and
-  "linked from" read them. Read the specs the echo shows: work contradicting one, or that no spec
-  covers, asks the owner. After changing a spec, `work find` what links it.
-- **A spec's statement is a bullet list**, one rule per line (`- …`), each a plain sentence of what
-  is true now, since a paragraph of rules is unreadable on the board; a change rewrites its line.
-- **Batch a ticket's questions**: `work file ask "<decision>" --for <ID> --questions …` batches
-  all known questions for `<ID>` in one ASK using the [question shape in Consults](reference/briefs.md#consults).
-  If a distinct question arises while that ASK is open, file
-  another ASK for the same ticket; reuse a matching open question. An active plan asks for its
-  plan task. Filing it blocks `<ID>`, so it leaves Ready until the last answer; an answer the
-  owner gives in chat is recorded with `work reply <ASK-ID> … --owner`. An answer that binds later
-  work becomes a spec (`work file spec`, `work update`).
 - **Approval**: play back once any spec an owner's request contradicts; the request, in their own
   words or confirmed after that, is its yes, also for every spec edit it forces: file and report
   them without asking again, since re-asking only repeats the request. A plan for delegated tickets
   records `**Brief approved:** delegated` and starts (plan-lifecycle "Planning a plan"). Anything else asks first: work
   breaking a spec, or an agent's own idea outside the backlog.
-- **Owner jobs**: a job only the owner can do is a task plus an ASK for it,
-  `work file ask "<job>" --for <ID> --questions …`, whose question asks them to do it (done, or
-  drop it), so it shows in the board's Owner lane.
+- **Asks**: every owner question takes the [question shape in Consults](reference/briefs.md#consults).
 - **Findings**: what is not certain is a finding, filed by you after review and replay, never by a
   tester or bee, since only you see every report. Triage turns it into a bug or task
   (`work update <ID> --kind`), merges it (`--dup`), asks the owner, or drops it (`--drop`).
-- **Claims**: every writer sets `WORK_ACTOR` to its session's name, the one `ListAgents` gives it,
-  then its model or, for a bee, its lane (`bees-work-d2/opus`, `bees-work-d2/lane-2`), since a
-  claim then names the session to message about the ticket, and bees answer through that
-  session. It claims with a note on what it does and updates it (`work update <ID> --note`) as it goes.
-  A claim the board shows red may be forgotten. Release it only after confirming its lane no longer
-  exists: use `tools/workspace.sh list` where available, otherwise run `git worktree list --porcelain`
-  in the claim's repository. If you cannot identify the claim's lane, leave the claim in place, since
-  a live lane may still be working.
+- **Claims**: bees answer through the session their `WORK_ACTOR` names.
 - **Plans are tickets**: a plan is one task whose body is a goal line and
   `Plan: docs/plans/<stem>.md`; a plan of existing tickets holds them as sub-tasks (`--sub`), which
-  reserves them while you hold its claim.
-- **Close after landing**: close each ticket yourself (`work close <ID>`) once its work has landed,
-  and a plan's task at its close (plan-lifecycle "Plan close"), since the tool closes nothing itself.
+  reserves them while you hold its claim. Close a plan's task at its close (plan-lifecycle
+  "Plan close").
 - **Shape specs with the owner** on a new project or feature, and offer it unprompted when work
   first reaches an area `work find --kind spec` shows no spec for, since rules otherwise arrive
   only when a decision blocks work. Talk the feature through casually — what the owner does, wants
@@ -354,8 +330,7 @@ The tool refuses only what would corrupt its data and warns on the rest, so thes
 **Round** on the tool: no sort step, since an unsorted report is a finding triaged as above. Select
 from `work find --ready`, in its order (the config's priority field), the tickets under no claimed
 plan task, as many as [markdown-route.md "Unblock and select"](reference/markdown-route.md#unblock-and-select)
-says, with its scout check (one already done → `work close <ID> --drop "done in <sha>"`); a ticket
-whose question is open, or deferred, is off that list until answered or undeferred. In an open plan,
+says, with its scout check (one already done → `work close <ID> --drop "done in <sha>"`). In an open plan,
 an item is startable once its Depends rows are ✅. File the round's plan task with `--sub` of the
 selection and claim it before planning. A lone eligible ticket gets no plan: use an `--entry <ID>` context and follow
 "Briefing an agent" to start it, then land, review and close it; a decision or draft it needs goes to an
