@@ -224,7 +224,7 @@ Done when: the close report is sent.
 ```
 
 A red gate becomes a Fixes line (bees `reference/markdown-route.md` "Fixes lines"), then a rerun on the repaired SHA. A repo whose
-rule keeps full suites out of plans (nono4u PROC-5) has no GATE row; its plan closes on this checklist
+rule keeps full suites out of plans has no GATE row; its plan closes on this checklist
 without the first box (bees "Lifecycle" step 7). The plan closes once, when it meets the checklist.
 
 ## Sources and snippets

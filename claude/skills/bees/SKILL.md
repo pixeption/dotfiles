@@ -120,7 +120,7 @@ an `escape` line.
          "Round" step 2, and no in-flight work can clear them → in a round, defer the blocked
          units ("Round" step 3); otherwise report starvation and stop.
 - [ ] 7. Close once [markdown-route.md "Close"](reference/markdown-route.md#close) allows. A
-         repo whose rule keeps full suites out of plans (nono4u PROC-5) has no GATE row: its plan closes on that alone → "Plan close".
+         repo whose rule keeps full suites out of plans has no GATE row: its plan closes on that alone → "Plan close".
          A repo holding `tools/gate.sh` adds a GATE row, run once its items landed, even with
          reviews out: a `bee-haiku` run of the full suites on its target SHA. Red → Fixes line
          `GATE-<n> · red at <sha> · <failing tests>`, fix unit `GATE-<n>-fix<m>`, rerun on the
@@ -273,7 +273,7 @@ One review's lines are one fix unit `<item>-fix<n>`: `reuse <lane> --unit <item>
 ([review.md "Once per unit"](reference/review.md#once-per-unit) names the command); then land it
 (nono4u: `workspaces` "Integrate a lane") with the subject `fix(<scope>): <item> <ids> — <summary>`
 and no mark; a rebase conflict returns to the implementor, and its resolution diff is rechecked
-before landing again; then the repository's landing-review rule (nono4u PROC-10). Log each recheck as "Fixes lines" says. A finding closed by evidence or a reasoned disposition, changing
+before landing again; then the repository's landing-review rule. Log each recheck as "Fixes lines" says. A finding closed by evidence or a reasoned disposition, changing
 nothing in the reviewed artifact, is no fix unit and gets no recheck, since there is no delta to
 check: delete its line and log `[<item>] decision: <id> closed — <the evidence or reason>`.
 
@@ -290,7 +290,7 @@ since an unfiled friction recurs in every session; **only you write** work state
 [`reference/intake.md`](reference/intake.md) at its hand-back and stop; never keep an independent gap queue in a status file. A rule failure enters the backlog through `tools/rules-status.sh <area>` (nono4u): file each of its
 proposals by the same table. Owner questions follow the table's active-plan/no-plan route;
 only the owner starts a plan, bar an item's replan (`plan` skill "Replanning an item mid-run") and a
-standing delegation in the repo's rules (nono4u's PROC-09: delegated rows count as confirmed, a plan
+standing delegation in the repo's rules (delegated rows count as confirmed, a plan
 built from them as owner-started), which "Round" runs.
 No row is ever added to a plan already past `ready` ([plan-lifecycle "Planning a plan"](reference/plan-lifecycle.md#planning-a-plan)).
 

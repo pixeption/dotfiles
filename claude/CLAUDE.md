@@ -83,8 +83,7 @@ up in a consumer, find the root cause and **fix it in the owning package**.
   blocker — it regenerates and hides the real gap. Fix the source so the result is reproducible
   from committed files alone.
 - If it can't be fixed cleanly at the root, **stop and surface it** — don't shim the consumer.
-- A package change gets its own review; in nono4u that is the review of its landed commit
-  (nono4u PROC-10).
+- A package change gets its own review; in nono4u that is the review of its landed commit.
 - For a feature that hasn't shipped or been adopted yet, prefer an **aggressive rewrite** (delete
   the old types, redesign cleanly) over a migration that preserves legacy shapes.
 
@@ -123,6 +122,8 @@ Rules for writing or editing a skill, after Anthropic's
   algorithm references are labelled as such. Every non-obvious default carries a one-line reason
   in the script. A missing dependency fails loudly, naming it and the fix.
 - **Cross-skill links** name a heading (bees "Routing"), never a `§3`-style number.
+- **A global skill names no project's spec, ticket or file**: it names a concept ("the repo's
+  feedback rule") that the repo's CLAUDE.md maps, since project IDs are renumbered and retired.
 - **Workflows** end with a checkable "Done when" and put the verify → fix loop up front.
 
 ## Browser automation
