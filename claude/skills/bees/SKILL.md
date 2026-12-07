@@ -203,6 +203,13 @@ for the whole review in the final message, since codex-round keeps only that in 
 [`reference/briefs.md`](reference/briefs.md) for any kind but `impl`, a scout, a blocker or an
 owner question.
 
+**Run a round's steps through `~/.claude/skills/bees/scripts/bees-round`** (its reference is
+`bees-round --help`), never by hand, since each call then reads the repo, plan or entry, branch
+and out-dir from one context: `bees-round new <ctx>` writes that context once per plan or entry,
+and `bees-round start <ctx> <item> <lane>` switches the lane to the unit's branch, claiming an
+entry's ticket. Its `review`, `recheck` and `attach` belong to "Status and acceptance" and
+"Singleton fix-to-land".
+
 **Point, don't paste** (acceptance is the plan section, a fix the review file and ids), since a
 pasted line is paid again in your context. **The BEES line** is the outcome: a malformed one is
 yours to judge after "Watching rounds" checks whether it is final, never an automatic re-run; `needs-decision` or `blocked` goes to briefs "Consults",
@@ -355,7 +362,7 @@ markdown-route.md "Deferral bookkeeping" says.
 
 ### Singleton fix-to-land
 
-After a findings review, record the Fixes lines on the ticket. Reuse the lane at the target tip and run `~/.claude/skills/bees/scripts/bees-brief --kind fix --entry <ID>` for a worker fix. Keep the worker's report beside its brief in the entry's scratch directory. Recheck `git diff <base>..HEAD` using the newest fix report there, or supply `Fix commits: <sha...>` on recheck stdin if you committed the fix yourself. Record each verdict on the ticket as `[<item>-fix<n>] review: <fixed-tip-sha> recheck <APPROVE | ids open> (<file>)`. Land only after recording `APPROVE` for the exact tip being landed; if conflict resolution changes that tip, recheck and record the new verdict first. After landing, remove the resolved Fixes lines, attach the review evidence, and close the ticket.
+After a findings review, record the Fixes lines on the ticket. Reuse the lane at the target tip and run `~/.claude/skills/bees/scripts/bees-brief --kind fix --entry <ID>` for a worker fix. Keep the worker's report beside its brief in the entry's scratch directory. Recheck `git diff <base>..HEAD` with `bees-round recheck` using the newest fix report there, or supply `Fix commits: <sha...>` on recheck stdin if you committed the fix yourself. Record each verdict on the ticket as `[<item>-fix<n>] review: <fixed-tip-sha> recheck <APPROVE | ids open> (<file>)`. Land only after recording `APPROVE` for the exact tip being landed; if conflict resolution changes that tip, recheck and record the new verdict first. After landing, remove the resolved Fixes lines, attach the review evidence with `bees-round attach <ctx> <file>`, and close the ticket.
 
 ## What you say to the user
 
