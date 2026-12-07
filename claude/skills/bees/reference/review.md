@@ -24,9 +24,11 @@ When codex is unavailable (both channels down or a usage limit), the review is s
 Code reviews check the change against the item's section, the requirements its Covers names and
 its Tests (a legacy item: its brief fields; a batch item: its quoted row); a plan-less entry's,
 against the entry's Description and the specs it is governed by, with their Checks. The reviewed SHA is the landed
-SHA, and its verdict is the item's `review:` log line. Recheck 1 of a fix unit starts a fresh
-session pointed at the review file; every later recheck of that fix unit resumes the previous round's
-session (codex-review "One session for the whole loop").
+SHA, and its verdict is the item's `review:` log line. A recheck runs through `bees-round recheck`
+(without a round context, `bees-review-worktree --key <the review's key> <fix sha>`), never
+`codex-round -C <fix lane>`, because a codex session is pinned to the review worktree's path.
+Recheck 1 of a fix unit starts a fresh session pointed at the review file; every later recheck of
+that fix unit resumes the previous round's session (codex-review "One session for the whole loop").
 
 ## The review
 

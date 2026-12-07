@@ -256,8 +256,8 @@ not-started item depending on the faulty one; a Minor runs only in an idle lane,
 like any gap ("Intake"); a Nit rides with a fix unit. No exact fix: a diagnosis first.
 One review's lines are one fix unit `<item>-fix<n>`: `reuse <lane> --unit <item>-fix<n> --base
 <target tip> --target <target>`, `~/.claude/skills/bees/scripts/bees-brief --kind fix` with `--work <plan>.work` (briefs
-"Composing a brief"); once it hands back, codex `--kind recheck` on `git diff <base>..HEAD` until it returns APPROVE
-([review.md "Once per unit"](reference/review.md#once-per-unit)); then land it
+"Composing a brief"); once it hands back, recheck `git diff <base>..HEAD` with `bees-round recheck` until it returns APPROVE
+([review.md "Once per unit"](reference/review.md#once-per-unit) names the command); then land it
 (nono4u: `workspaces` "Integrate a lane") with the subject `fix(<scope>): <item> <ids> — <summary>`
 and no mark; a rebase conflict returns to the implementor, and its resolution diff is rechecked
 before landing again; then the repository's landing-review rule (nono4u PROC-10). Log each recheck as "Fixes lines" says. A finding closed by evidence or a reasoned disposition, changing
