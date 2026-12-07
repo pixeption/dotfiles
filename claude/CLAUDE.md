@@ -21,25 +21,27 @@ itself.
 
 ## Tests
 
-Tests are durable specifications, not implementation scaffolding.
+Tests are durable specifications, not implementation scaffolding. Every test costs run time on
+every gate, so the default is no new test.
 
-- Most fixes need no new test. A trivial or small change — a typo, a wrong constant, a layout or copy
-  tweak, wiring, a one-line guard — lands on the existing suite. Add a test only when the rules
-  below call for one.
-- Add a persistent test only when its failure would reveal a real defect a caller or player would
-  hit and no existing test would catch: a domain rule or invariant, a boundary or failure case of
-  a public contract, or a regression for a bug that reached an integrated target.
+- A fix whose correctness is visible in its diff needs no new test, whatever its size: a typo, a
+  wrong constant, a missing guard, a copy, layout or wiring change. It lands on the existing suite.
+- Add a persistent test only when a defect a caller or player would hit could come back unnoticed
+  and no existing test would catch it: an untested domain rule or invariant, a boundary or failure
+  case of a public contract, or a bug that reached a player or the owner and is not obvious from
+  its fix. Name that reason when you report the change; no reason, no test.
+- Use the cheapest tier that observes the behavior. Add an integration test (Unity play mode, a
+  live editor) only when no plain test can see the behavior, and extend an existing one first.
+- Reviewers apply the same rules: a missing test is a finding only when this section requires one.
 - Don't test accessors, wiring, layout, logging, compiler-guaranteed types, private details or
   trivial forwarding.
-- Use the cheapest tier that observes the behavior; an integration test only when the behavior
-  exists only at a seam no plain test can see.
 - Each repo's CLAUDE.md or rules narrow what is tested further.
 - Test through public interfaces; prefer real components or small fakes over mocks.
 - Search for an existing test first and extend or parameterize it rather than adding a near copy.
 - Throwaway tests are fine while iterating; remove them before committing.
-- Delete a test only when this change removed the behavior it covers. Report other obsolete,
-  brittle or duplicate tests instead of deleting them. Never delete or weaken a failing test to
-  get green.
+- Delete a test only when this change removed the behavior it covers, or in a pruning pass the
+  owner asked for. Otherwise report obsolete, brittle or duplicate tests instead of deleting them.
+  Never delete or weaken a failing test to get green.
 - A test should survive a refactor that leaves observable behavior unchanged.
 - Run the smallest relevant set while iterating; each repo's CLAUDE.md defines the suites.
 
