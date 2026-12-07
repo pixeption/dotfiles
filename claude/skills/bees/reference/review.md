@@ -43,8 +43,8 @@ it:
 - A reviewer is fresh, read-only, holds no resource, and is never the implementor of the unit.
 - It covers a **quiescent tree** — an item's is the detached worktree at its landed SHA — never
   while another agent edits the same domain.
-- Accepting a new document key, command or config surface takes an **end-to-end fixture through
-  the real path** (apply/export/run), not only a helper's unit tests.
+- Accepting a new document key, command or config surface is proven **through the real path**
+  (apply/export/run, or an existing end-to-end test), not only by a helper's unit tests.
 
 ## Rechecks and the end of the loop
 

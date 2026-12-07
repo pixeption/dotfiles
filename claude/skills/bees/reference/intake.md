@@ -12,7 +12,7 @@ approved acceptance does not hold.
 
 | Found | Where it goes |
 |---|---|
-| A defect or missing capability in an owned package (game-core, game-build) that the current unit would otherwise work around | fixed at the owning source first — its own unit, test and review — before the dependent work continues, never shimmed; not cleanly fixable at the root → stop and surface it (global `CLAUDE.md` "Owned packages") |
+| A defect or missing capability in an owned package (game-core, game-build) that the current unit would otherwise work around | fixed at the owning source first — its own unit and review — before the dependent work continues, never shimmed; not cleanly fixable at the root → stop and surface it (global `CLAUDE.md` "Owned packages") |
 | Blocks the current unit's approved acceptance, not an owned package | an implementation-time blocker (SKILL.md "Fixes"): a Fixes line on that unit; it corrects execution and queues no future work |
 | Anything else a rule covers: a defect, a wrong result, a flaky check, a recurring cost, a missing capability, an owned-package defect the unit does not depend on | a finding the orchestrator writes in the repo's findings file, where it has one, its Rules naming those rule IDs, the ID the findings file's header allocates; else a proposed backlog row, state `review`; it becomes work only once triage accepts it and a plan selects it |
 | A checkable rule accepted without its check | a finding by the row above, its Rules naming that rule; the rule's `**Check:**` reads `unchecked: <finding id>` |

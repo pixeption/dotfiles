@@ -18,8 +18,8 @@ itself introduced them, under the same severity bar, re-read nothing else; retur
 continuing the id sequence. A clean review is valid. A new test the acceptance does not
 list, or one that duplicates existing coverage, pins a private detail or could be a case of an
 existing test, is a Minor finding whose fix names the test to fold it into or says drop it, because
-the suite only grows otherwise (`plan` skill "Test budget"). A missing test is Major only when a
-must requirement's Check would go unproven or a must rule's required test coverage is absent.
+the suite only grows otherwise (`plan` skill "Test budget"). A missing test is a finding only when a
+must requirement's Check would go unproven or a must rule's required test coverage is absent, and then Major.
 When the context hook tells you to pause, or earlier before a compaction you can see coming:
 stop reviewing, write the report with the findings so far and
 `Paused: <files and Tests not yet reviewed>`, verdict `CHANGES_REQUIRED`, because an unfinished
