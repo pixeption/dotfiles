@@ -17,8 +17,9 @@
 # successor reuses it. --plan or --entry, exactly one, picks the mode, never inferred: a plan
 # context names the plan's Markdown doc, whose briefs go to <plan>.work, and never calls the tool;
 # an entry context's commands never read a plan. new's defaults:
-#   --out        an entry context's <work repo>/docs/attachments/<ID>, where its bees-brief scratch lives,
-#                committed when the ticket closes; a plan context must name one.
+#   --out        plan contexts only, and required there; an entry context's out-dir is always
+#                <work repo>/docs/attachments/<ID>, where its bees-brief scratch lives, committed when
+#                the ticket closes, and --out is refused.
 #   --repo       the work repo; the code repo whose lanes the round switches and reviews.
 #   --base main  the branch a unit's branch starts from and is reviewed against.
 #   --lanes      <repo>/.claude/worktrees, where bees lanes live.
@@ -162,7 +163,7 @@ cmd_new() {
   [ -n "$WORK_REPO" ] && [ "${PLAN:+1}${ENTRY:+1}" = 1 ] && [ -n "$BRANCH" ] && [ -n "$OUT$ENTRY" ] ||
     refuse 2 "new needs --work-repo, exactly one of --plan and --entry, --branch, and --out for a plan"
   WORK_REPO=$(cd "$WORK_REPO" && pwd) || refuse 2 "new: no work repo $WORK_REPO"
-  OUT=${OUT:-$WORK_REPO/docs/attachments/$ENTRY}
+  if [ -n "$ENTRY" ]; then [ -z "$OUT" ] || refuse 2 "new: --out is only for plan contexts"; OUT="$WORK_REPO/docs/attachments/$ENTRY"; fi
   REPO=$(cd "${REPO:-$WORK_REPO}" && pwd) || refuse 2 "new: no repo $REPO"
   [ -z "$PLAN" ] || [[ $PLAN == *.md && -f $PLAN ]] || refuse 2 "new: --plan $PLAN is no plan .md file"
   [ -z "$PLAN" ] || PLAN=$(cd "$(dirname "$PLAN")" && pwd)/${PLAN##*/}

@@ -51,9 +51,9 @@ pointed() { (cd "$TMP" && eval "$(grep -m1 "/scripts/work show $1\$" "$eb")"); }
 check entry-brief-points-at-entry-and-spec '[ $code == 0 ] && pointed "$id" | grep -q ENTRY-TITLE && pointed UI-1 | grep -q SPEC-STATEMENT' "exit $code: $out"
 check entry-brief-holds-no-work-mutation '[ "$(store)" == "$before" ]' "refs/work/store moved from $before to $(store)"
 report=$(grep -om1 "[^ ']*/report-$id-impl-r1\.md" "$eb" | head -1); echo REPORT-BODY > "$report"; export BEES_ROUND_HOME="$TMP/rounds"
-"$SCRIPTS/bees-round" new e --work-repo "$E" --entry "$id" --branch be --out "$TMP/out-e" >/dev/null || bad "bees-round new --entry"
+"$SCRIPTS/bees-round" new e --work-repo "$E" --entry "$id" --branch be >/dev/null || bad "bees-round new --entry"
 name=$("$SCRIPTS/bees-round" attach e "$report"); code=$?
-attachments() { work "$E" show "$1" --json | python3 -c 'import json,sys; print(*json.load(sys.stdin).get("attachments", []))'; }
+attachments() { work "$E" show "$1" --json | python3 -c 'import json,os,sys; print(*map(os.path.basename, json.load(sys.stdin).get("attachments", [])))'; }
 check entry-attach-lists-on-the-entry '[ $code == 0 ] && [ "$name" == "${report##*/}" ] && [ "$(attachments "$id")" == "$name" ]' "exit $code: $name"
 
 # A cross-repo entry: the code repo C is not the store; start claims the entry and switches C's lane,
@@ -61,7 +61,7 @@ check entry-attach-lists-on-the-entry '[ $code == 0 ] && [ "$name" == "${report#
 C="$TMP/code"; fixture "$C"; echo .claude/ >> "$C/.git/info/exclude"; lane="$C/.claude/worktrees/lane-1"
 git -C "$C" worktree add -q --detach "$lane"
 id=$(filed CROSS)
-"$SCRIPTS/bees-round" new x --work-repo "$E" --entry "$id" --repo "$C" --branch bx --out "$TMP/out-x" >/dev/null || bad "bees-round new cross-repo"
+"$SCRIPTS/bees-round" new x --work-repo "$E" --entry "$id" --repo "$C" --branch bx >/dev/null || bad "bees-round new cross-repo"
 entry_acceptance() { # entry_acceptance <kind> <prompt>: looks up the entry and UI-1, and points at no item section, Covers or Tests field
   local f=$2
   check "entry-$1-takes-the-entry-and-its-specs" 'grep -q "/scripts/work show $id\$" "$f" && grep -q "/scripts/work show UI-1\$" "$f" && ! grep -qiE "item.s? section|unit-section|Covers|Tests field" "$f"' "$(grep -iE "work show|section|Covers|Tests field" "$f")"
@@ -86,13 +86,13 @@ chmod +x "$CODEX"
 git -C "$lane" commit -q --allow-empty -m work
 sha=$(git -C "$lane" rev-parse HEAD)
 out=$("$SCRIPTS/bees-round" review x "$id" "$sha"); code=$?
-check entry-review-attaches-its-out-file '[ $code == 0 ] && [ "$out" == "$TMP/out-x/review-$id-r1.txt" ] && [ "$(attachments "$id")" == "review-$id-r1.txt" ]' "exit $code: $out; attached $(attachments "$id")"
+check entry-review-attaches-its-out-file '[ $code == 0 ] && [ "$out" == "$E/docs/attachments/$id/review-$id-r1.txt" ] && [ "$(attachments "$id")" == "review-$id-r1.txt" ]' "exit $code: $out; attached $(attachments "$id")"
 entry_acceptance review "$out"
 for n in 2 10; do echo "FIX-R$n" > "$(dirname "$fb")/report-$id-fix1-fix-r$n.md"; done
 out=$("$SCRIPTS/bees-round" recheck x "$id-fix1" "$sha" MAJ-01); code=$?
 fixed=$(grep -om1 "[^ ']*/report-$id-fix1-fix-r[0-9]*\.md" "$out")
 entry_acceptance recheck "$out"
-check entry-recheck-takes-the-newest-fix-report '[ $code == 0 ] && [ "$out" == "$TMP/out-x/review-$id-fix1-r1.txt" ] && grep -qx FIX-R10 "$fixed"' "exit $code: $out; fix report ${fixed:-none}"
+check entry-recheck-takes-the-newest-fix-report '[ $code == 0 ] && [ "$out" == "$E/docs/attachments/$id/review-$id-fix1-r1.txt" ] && grep -qx FIX-R10 "$fixed"' "exit $code: $out; fix report ${fixed:-none}"
 out=$("$SCRIPTS/bees-round" recheck x "$id-fix2" "$sha" MAJ-01 --fix-commits "$sha"); code=$?
 check entry-recheck-without-fix-report-names-fix-commits '[ $code == 0 ] && grep -qx "Fix commits: $sha" "$out"' "exit $code: $out"
 

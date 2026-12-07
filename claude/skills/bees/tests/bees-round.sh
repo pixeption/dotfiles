@@ -217,7 +217,7 @@ out=$("$SK/scripts/bees-round" start a U-03 lane-3 && git -C "$A/.claude/worktre
 check plan-context-calls-no-tool '[ $code == 0 ] && [ ! -e "$TMP/work.argv" ]' "exit $code: $out; $(cat "$TMP/work.argv" 2>/dev/null)"
 id=$(work "$A" file task lone | sed -n 's/^filed \([^ ]*\) .*/\1/p')
 lane="$A/.claude/worktrees/lane-4"; git -C "$A" worktree add -q --detach "$lane"
-"$SK/scripts/bees-round" new e --work-repo "$A" --entry "$id" --branch be --out "$TMP/out-e" >/dev/null || bad "new --entry"
+"$SK/scripts/bees-round" new e --work-repo "$A" --entry "$id" --branch be >/dev/null || bad "new --entry"
 for resume in "" --resume; do
   out=$("$SK/scripts/bees-round" start e $resume OTHER lane-4); code=$?
   check "entry-start${resume}-refuses-another-item" '[ $code == 2 ] && [[ $out == *"start: OTHER is not the context'"'"'s entry $id"* ]] && ! grep -qs "^claim " "$TMP/work.argv"' "exit $code: $out"
@@ -235,15 +235,16 @@ check review-briefs-the-tip-it-resolved-first '[ $code == 0 ] && grep -qF "..$sh
 out=$("$SK/scripts/bees-round" recheck e "$id-fix1" "$sha" MAJ-01 --fix-commits "$sha"); code=$?
 check entry-recheck-passes '[ $code == 0 ]' "exit $code: $out"
 FAIL_ATTACH=1 "$SK/scripts/bees-round" review e "$id" "$sha" >/dev/null; code=$?
-check review-whose-attach-fails-fails '[ $code == 7 ] && [ -f "$TMP/out-e/review-$id-r2.txt" ]' "exit $code: $(ls "$TMP/out-e")"
+check review-whose-attach-fails-fails '[ $code == 7 ] && [ -f "$A/docs/attachments/$id/review-$id-r2.txt" ]' "exit $code: $(ls "$A/docs/attachments/$id")"
 echo r > "$TMP/report-$id-impl-r1.md"; out=$("$SK/scripts/bees-round" attach e "$TMP/report-$id-impl-r1.md" 2>"$TMP/attach.err"); code=$?
 attached=$(work "$A" show "$id" --json | python3 -c 'import json,os,sys; print(*map(os.path.basename, json.load(sys.stdin)["attachments"]))')
-check entry-attach-stores-under-the-basename '[ $code == 0 ] && [ "$out" == "report-$id-impl-r1.md" ] && [ "$attached" == "review-$id-r1.txt review-$id-fix1-r1.txt report-$id-impl-r1.md" ]' "exit $code: $out; attached $attached"
+first=$(work "$A" show "$id" --json | python3 -c 'import json,os,sys; print(os.path.realpath(json.load(sys.stdin)["attachments"][0]))')
+check entry-attach-stores-under-the-basename '[ $code == 0 ] && [ "$out" == "report-$id-impl-r1.md" ] && [ "$attached" == "review-$id-r1.txt review-$id-fix1-r1.txt report-$id-impl-r1.md" ] && [ "$first" == "$(cd "$A" && pwd -P)/docs/attachments/$id/review-$id-r1.txt" ]' "exit $code: $out; attached $attached; first $first"
 check entry-attach-passes-on-the-temporary-path-note '[[ $(cat "$TMP/attach.err") == "note: /"*"/report-$id-impl-r1.md is in a temporary directory, which the system may clear" ]]' "stderr: $(cat "$TMP/attach.err")"
 out=$("$SK/scripts/bees-round" review e "$id" "$sha"); code=$?
-check entry-review-numbers-past-attached-rounds '[ $code == 0 ] && [ "$out" == "$TMP/out-e/review-$id-r3.txt" ]' "exit $code: $out"
+check entry-review-numbers-past-attached-rounds '[ $code == 0 ] && [ "$out" == "$A/docs/attachments/$id/review-$id-r3.txt" ]' "exit $code: $out"
 out=$(STUB_ATTACHMENT="/elsewhere/review-$id-r5.txt" "$SK/scripts/bees-round" review e "$id" "$sha"); code=$?
-check entry-review-numbers-past-an-absolute-attachment '[ $code == 0 ] && [ "$out" == "$TMP/out-e/review-$id-r6.txt" ]' "exit $code: $out"
+check entry-review-numbers-past-an-absolute-attachment '[ $code == 0 ] && [ "$out" == "$A/docs/attachments/$id/review-$id-r6.txt" ]' "exit $code: $out"
 check entry-round-calls-only-the-tools-commands '[ -f "$TMP/work.argv" ] && [ -z "$(cut -d" " -f1 "$TMP/work.argv" | sort -u | grep -vxE "show|claim|attach")" ] && grep -qx "claim $id lane lane-4" "$TMP/work.argv"' "$(cat "$TMP/work.argv" 2>/dev/null || echo "no $TMP/work.argv")"
 fi
 
