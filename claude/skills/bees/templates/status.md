@@ -10,7 +10,7 @@ Stage: <brief draft | brief review | expand | plan review | ready | in progress 
 
 ## Questions
 - owner: <ASK-ID> · <decision> — blocks <ID>
-<!-- The ASK's questions: Repeat this block once per question: `<question>` followed by 2–4 `- <option> (<cost>)` lines, exactly one ending in ` (recommended)`. Separate blocks with a blank line. The board supplies free-text Other. -->
+<!-- The ASK's questions: Repeat this block once per question: `<question>` followed by 2–4 `- <option>` lines, exactly one ending in ` (recommended)`, each with its cost (what choosing it costs or changes) on one indented line right under it. Separate blocks with a blank line. The board supplies free-text Other. -->
 
 ## Blocked
 - <ID> · waits on <ASK-ID>
