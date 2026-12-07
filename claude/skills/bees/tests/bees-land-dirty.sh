@@ -21,11 +21,10 @@ g checkout -q -b clash main; commit base.txt theirs; clash=$(g rev-parse HEAD)
 g checkout -q main; commit base.txt ours
 echo edited > "$repo/dirty.txt"
 
-"$SCRIPT" "$repo" "$two" >/dev/null 2>"$TMP/two.err" && [ -f "$repo/a.txt" ] && [ -f "$repo/b.txt" ] &&
+"$SCRIPT" "$repo" "$two" >/dev/null 2>"$TMP/two.err" && [ "$(g show HEAD:a.txt)" = a ] && [ "$(g show HEAD:b.txt)" = b ] && [ "$(cat "$repo/dirty.txt")" = edited ] &&
   ok "lands both commits of a two-commit branch" || bad "two-commit: $(cat "$TMP/two.err")"
 "$SCRIPT" "$repo" "$one" >/dev/null 2>"$TMP/one.err" && [ "$(g show HEAD:c.txt)" = c ] &&
   ok "lands a single-commit branch" || bad "single-commit: $(cat "$TMP/one.err")"
-[ "$(cat "$repo/dirty.txt")" = edited ] && ok "keeps uncommitted edits" || bad "uncommitted edit lost"
 head=$(g rev-parse HEAD)
 "$SCRIPT" "$repo" "$clash" >/dev/null 2>"$TMP/clash.err"; code=$?
 [ "$code" = 2 ] && grep -q "rebase it first" "$TMP/clash.err" && [ "$(g rev-parse HEAD)" = "$head" ] &&
