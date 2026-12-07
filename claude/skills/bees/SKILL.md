@@ -102,7 +102,7 @@ A repo's own agents (its `.claude/agents/`, such as nono4u's `designer`) are rou
 workflow doc, not by this list.
 
 Never pass `model:` on the Agent call; the agent files and wrapper flags own it. A round runs only
-its item's filter, the full suites only a GATE row or the repo's gate host. A full-suite run holds
+its item's filter, the full suites only a GATE row or an explicit request. A full-suite run holds
 the machine's one exclusive slot, shared by every gate run and `--kind run` job on it, until the
 suite exits, since parallel full suites overload the shared machine; a bug caught a level later is
 an `escape` line.
@@ -120,7 +120,7 @@ an `escape` line.
          "Round" step 2, and no in-flight work can clear them → in a round, defer the blocked
          units ("Round" step 3); otherwise report starvation and stop.
 - [ ] 7. Close once [markdown-route.md "Close"](reference/markdown-route.md#close) allows. A
-         repo whose gate rule keeps its gate out of plans (nono4u PROC-11) has no GATE row: its plan closes on that alone → "Plan close".
+         repo whose rule keeps full suites out of plans (nono4u PROC-5) has no GATE row: its plan closes on that alone → "Plan close".
          A repo holding `tools/gate.sh` adds a GATE row, run once its items landed, even with
          reviews out: a `bee-haiku` run of the full suites on its target SHA. Red → Fixes line
          `GATE-<n> · red at <sha> · <failing tests>`, fix unit `GATE-<n>-fix<m>`, rerun on the
