@@ -265,7 +265,7 @@ has "entry advise reads the ticket" "$b" "work show $id" 1
 has "entry advise carries the advisor rules" "$b" "You answer a question meant for the owner" 1
 has "entry advise has no results BEES line" "$b" "BEES: results" 0
 b=$(cd "$R" && echo "Objective: x." | "$SCRIPT" --entry "$id" --kind impl | head -1 | sed 's/ · .*//')
-if [[ "$b" == */brief-$id-impl-r1.txt ]] && [ -f "$b" ]; then ok "entry defaults --units to the entry"; else bad "entry without --units: [$b]"; fi
+if [ "$b" == "$(cd "$R" && pwd -P)/docs/attachments/$id/brief-$id-impl-r1.txt" ] && [ -f "$b" ]; then ok "entry defaults --units to the entry and writes in its attachments dir"; else bad "entry without --units: [$b]"; fi
 if out=$(cd "$R" && "$SCRIPT" --entry "$id" --units "$id" --kind plan-brief < /dev/null 2>&1); then
   bad "entry plan-brief accepted: [$out]"
 elif [[ $out == *"other kinds need a plan"* ]]; then

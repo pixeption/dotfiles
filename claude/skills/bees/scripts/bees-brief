@@ -18,8 +18,8 @@ with the report path. --work <dir> replaces --plan when there is no plan section
 Plans are Markdown files (the tool has no plans): the plan doc is read and pointed at directly.
 --entry <ID>, for a plan-less entry and kinds impl, fix, review, recheck and advise only, points at `work
 show <ID>` and `work show <SPEC>` for each of the entry's specs as the acceptance and verification
-instead of plan sections; a fix's and recheck's brief and report go to one scratch dir per repo
-and entry, other kinds' to a fresh one, so an unpublished impl or review round reserves nothing;
+instead of plan sections; every kind's brief and report go to the entry's scratch dir
+<work repo>/docs/attachments/<ID>/, committed when the ticket closes;
 nothing is stored: a worker never writes work state, so the orchestrator attaches its report or handoff with
 `bees-round attach`. A round already attached to the entry is taken, as one in the scratch dir is.
 A recheck takes its fix report from the scratch dir, where the fix wrote it, since the tool
@@ -50,7 +50,7 @@ Exit 1 on a missing template, an existing brief or report (rounds are never over
 concurrent reviews never share a report), an unfilled placeholder in an include, a --set that
 fills nothing, --plan for fix or recheck, or a fix brief missing a label.
 """
-import argparse, hashlib, json, pathlib, re, shlex, subprocess, sys, tempfile
+import argparse, json, pathlib, re, shlex, subprocess, sys
 
 TEMPLATES = pathlib.Path(__file__).resolve().parent.parent / "templates"
 RUN_CONTRACT = TEMPLATES.parent.parent / "codex-implementor" / "templates" / "run-contract.md"
@@ -180,20 +180,12 @@ def newest_fix_report():
     return rounds[max(rounds)] if rounds else None
 
 
-def shared_scratch(key):
-    """One scratch dir per repo and plan or entry, so a recheck finds the report its fix wrote beside its brief."""
-    root = subprocess.check_output(["git", "rev-parse", "--show-toplevel"], text=True).strip()
-    repo = hashlib.sha1(str(pathlib.Path(root).resolve()).encode()).hexdigest()[:12]
-    path = pathlib.Path(tempfile.gettempdir()) / f"bees-brief-{repo}-{key}"
-    path.mkdir(mode=0o700, exist_ok=True)
-    return path
-
-
 def entry_scratch():
-    """Fix and recheck share a dir so the recheck finds the fix report; other kinds reserve no round there."""
-    if a.kind in WORK_ONLY:
-        return shared_scratch(a.entry)
-    return pathlib.Path(tempfile.mkdtemp(prefix=f"bees-brief-{a.entry}-"))
+    """The entry's durable dir in the work repo, committed when the ticket closes, so `work attach` keeps its files."""
+    root = subprocess.check_output(["git", "rev-parse", "--show-toplevel"], text=True).strip()
+    path = pathlib.Path(root) / "docs" / "attachments" / a.entry
+    path.mkdir(parents=True, exist_ok=True)
+    return path
 
 
 def fill(text, values, used):
