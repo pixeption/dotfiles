@@ -92,8 +92,8 @@ unless new evidence changes the question; otherwise, in order:
    - **no rule, costly to undo**, or `Cannot decide`: the unit is **blocked**: its lane branch
      saved as `keep/<ID>` and the lane parked as in SKILL.md "Round" step 3, the Blocked line
      naming that branch; other work continues. On the work tool it files an ASK in the question
-     shape, with the line `- owner: ASK-<n> · <decision> — blocks <ID>` under `## Questions` and
-     `- <ID> · waits on ASK-<n>` under `## Blocked`; off it, a DESIGN row ("Off the work tool"
+     shape, with the line `- owner: <ASK-ID> · <decision> — blocks <ID>` under `## Questions` and
+     `- <ID> · waits on <ASK-ID>` under `## Blocked`; off it, a DESIGN row ("Off the work tool"
      below). In a round it defers instead, with no `owner:` or Blocked line, its ASK or DESIGN row
      still filed ([markdown-route.md "Deferral bookkeeping"](markdown-route.md#deferral-bookkeeping),
      on the work tool SKILL.md "The work tool").
@@ -118,12 +118,12 @@ arises while the ticket's ASK is open is filed as another ASK for the same ticke
 reopens an answered one names the spec it reopens and why.
 
 **Answering**: the owner answers each question on the board, picking an option or writing Other.
-An answer given in chat is recorded by `work reply ASK-<n> --q <N> (--pick <K> | --other "<text>") --owner`.
-The ASK closes with its last answer and its ticket unblocks; the answers stay on it as the record.
+An answer given in chat is recorded by `work reply <ASK-ID> --q <N> (--pick <K> | --other "<text>") --owner`.
+The ASK closes with its last answer and retains the answers as the record. Its ticket stays blocked while any blocker remains open.
 Then write every answer that binds later work to a spec (`work file spec` or `work update`, merging
-what it overlaps), delete the `owner:` and Blocked lines and update every entry citing the ASK,
+what it overlaps), delete only this ASK's `owner:` and Blocked lines and update every entry citing the ASK,
 commit those by path as `docs(rules): <ID> — <summary>`, and log
-`- <date> [<ID>] decision: <plain sentence> — owner-answer ASK-<n>, spec <ID>, <sha>`, so the
+`- <date> [<ID>] decision: <plain sentence> — owner-answer <ASK-ID>, spec <ID>, <sha>`, so the
 digest still counts the answer. A must spec is only ever written from such an answer.
 
 **Off the work tool** the question is a DESIGN row with the next backlog id, where `intake.md` puts

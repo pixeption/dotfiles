@@ -305,7 +305,7 @@ The tool refuses only what would corrupt its data and warns on the rest, so thes
   distinct question arises while that ASK is open, file another ASK for the same ticket; reuse a
   matching open question. An active plan asks for its plan task. Filing it
   blocks `<ID>`, so it leaves Ready until the last answer; an answer the owner gives in chat is
-  recorded with `work reply ASK-<n> … --owner`. An answer that binds later work becomes a spec
+  recorded with `work reply <ASK-ID> … --owner`. An answer that binds later work becomes a spec
   (`work file spec`, `work update`).
 - **Approval**: play back once any spec an owner's request contradicts; the request, in their own
   words or confirmed after that, is its yes, also for every spec edit it forces: file and report
