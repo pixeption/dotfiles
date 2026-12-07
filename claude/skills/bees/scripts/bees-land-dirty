@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Land <sha> onto the checked-out branch of <repo> whose checkout holds someone's uncommitted edits,
-# never stashing or resetting them: build the commit with merge-tree and commit-tree, check that its
-# delta applies to both index and worktree, then move the ref and apply the delta to both.
+# Land every commit up to <sha> not yet on the checked-out branch of <repo> (from their merge-base),
+# whose checkout holds someone's uncommitted edits, never stashing or resetting them: build one commit
+# with merge-tree and commit-tree, check that its delta applies to both index and worktree, then move
+# the ref and apply the delta to both.
 #
 #   bees-land-dirty <repo> <sha> [message]
 #
@@ -17,7 +18,7 @@ repo=$1 sha=$2 msg=${3:-}
 cd "$repo" 2>/dev/null || fail "no such repo: $repo"
 old=$(git rev-parse --verify -q HEAD) || fail "$repo has no HEAD"
 git rev-parse --verify -q "$sha^{commit}" >/dev/null || fail "no such commit: $sha"
-tree=$(git merge-tree --write-tree --merge-base="$sha^" "$old" "$sha" 2>/dev/null | head -1) \
+tree=$(git merge-tree --write-tree "$old" "$sha" 2>/dev/null | head -1) \
   || fail "$sha conflicts with $(git branch --show-current); rebase it first"
 new=$(git commit-tree "$tree" -p "$old" -m "${msg:-$(git log -1 --format=%B "$sha")}" 2>/dev/null) \
   || fail "cannot create landing commit; check Git author identity and repository permissions"
