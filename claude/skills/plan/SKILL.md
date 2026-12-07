@@ -264,13 +264,12 @@ file the line points to. Kinds:
 | `review` | a landed commit was reviewed | SHA, `clean` or `findings <ids> → Fixes`, file |
 | `gate` | a gate row ran the full suites or read the host's gate | SHA, commands, counts, `green` or `red` |
 | `decision` | a ruling: the owner's, or an agent's the owner already allowed | ids; an owner event adds its marker |
-| `default` | an agent decision taken without the owner, which the owner can veto | `Q<n>` it answers |
 | `stop` | a thread stopped | why, ids |
 | `escape` | a bug caught one test level later than it should have been | test, gate, fix SHA |
 | `handoff` | a session handed its work to a successor | handoff file |
 
 Owner-event markers, after the ` — ` of a `decision` line: `owner-answer Q<n>` (an answered
-question, before it leaves the status file), `owner-veto <Q<n>|plan>`, `owner-feedback <row id>`.
+question, before it leaves the status file) and `owner-feedback <row id>`.
 The digest counts them, so an answered question keeps its history.
 
 ```markdown
@@ -278,7 +277,6 @@ The digest counts them, so an answered question keeps its history.
 - 2026-09-24 14:40 [STEP-05] review: the hint rows passed review — 3b73b3a clean (review-STEP-05-r1.txt)
 - 2026-09-24 15:02 [STEP-07] decision: the level picker is split into three smaller steps — D8, STEP-07.1–07.3
 - 2026-09-24 15:30 decision: the owner chose a dark board for night mode — owner-answer Q3
-- 2026-09-24 15:40 [STEP-08] default: hints stay free until the shop exists — Q4
 - 2026-09-24 16:40 [STEP-05] escape: a hint-row bug slipped past unit tests — UIStylePatchTests caught at GATE-1, fixed 9c1e2d0
 - 2026-09-24 17:10 [GATE-1] gate: every game and core test passes — 9c1e2d0 unity-suite GameCore 1204 · Game 2281 green
 - 2026-09-24 17:20 [STEP-05] accept: hint numbers ship — STEP-05.1 + STEP-05.2, landed 4d2a7f1, covers R2, DEMO-01
