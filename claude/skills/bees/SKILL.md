@@ -301,8 +301,10 @@ The tool refuses only what would corrupt its data and warns on the rest, so thes
 - **Findings**: what is not certain is a finding, filed by you after review and replay, never by a
   tester or bee, since only you see every report. Triage turns it into a bug or task
   (`work update <ID> --kind`), merges it (`--dup`), asks the owner, or drops it (`--drop`).
-- **Claims**: a lane sets `WORK_ACTOR` to its lane and model (`lane-2/sonnet`), so history and claims
-  say who, claims with a note on what it does and updates it (`work update <ID> --note`) as it goes.
+- **Claims**: every writer sets `WORK_ACTOR` to its session's name, the one `ListAgents` gives it,
+  then its model or, for a bee, its lane (`bees-work-d2/opus`, `bees-work-d2/lane-2`), since a
+  claim then names the session to message about the ticket, and bees answer through that
+  session. It claims with a note on what it does and updates it (`work update <ID> --note`) as it goes.
   A claim the board shows red may be forgotten: release it only once its lane is gone from
   `tools/workspace.sh list`, since a live lane may still be working.
 - **Plans are tickets**: a plan is one task whose body is a goal line and
