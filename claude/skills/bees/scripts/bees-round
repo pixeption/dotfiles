@@ -354,7 +354,7 @@ cmd_recheck() {
 cmd_attach() {
   need "$here/work"
   [ -f "$1" ] || refuse 2 "attach: no file $1"
-  local out err status=0 errfile; errfile=$(mktemp)
+  local out err status=0 errfile; errfile=$(mktemp "$OUT/.attach-stderr.XXXXXX") || refuse 2 "attach: cannot create stderr capture in $OUT"
   out=$(work_in attach "$ENTRY" "$(cd "$(dirname "$1")" && pwd)/${1##*/}" 2>"$errfile") || status=$?
   err=$({ grep '^note: ' <<<"$out" || true; cat "$errfile"; }); rm -f "$errfile"
   [ -z "$err" ] || printf '%s\n' "$err" | tee /dev/fd/3 >&2
