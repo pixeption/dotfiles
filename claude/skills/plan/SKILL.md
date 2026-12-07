@@ -268,8 +268,9 @@ file the line points to. Kinds:
 | `escape` | a bug caught one test level later than it should have been | test, gate, fix SHA |
 | `handoff` | a session handed its work to a successor | handoff file |
 
-Owner-event markers, after the ` — ` of a `decision` line: `owner-answer Q<n>` (an answered
-question, before it leaves the status file) and `owner-feedback <row id>`.
+Owner-event markers, after the ` — ` of a `decision` line: `owner-answer ASK-<n>` for a work-tool
+ASK, `owner-answer Q<n>` for a Markdown-plan question (before it leaves the status file), and
+`owner-feedback <row id>`.
 The digest counts them, so an answered question keeps its history.
 
 ```markdown

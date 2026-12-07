@@ -3,7 +3,7 @@ Review checks one landing at a time; this audit looks for drift across all of th
 - the plan's Requirements section, and the rules of the areas its items' Covers cite (a legacy
   plan: its Rules fields): <docs/rules/<area>.md …>;
 - the plan's landed commits, `git log --grep '<ID>'` for each item ID: <IDs>;
-- the plan log's `Deviation:` and `default:` lines: <log path>.
+- the plan log's `Deviation:` lines: <log path>.
 Report each drift as one finding, one line, with continuing ids:
 `AL-<n> — <kind> — <commits> — <proposed backlog row naming its rules, or an RA-05 question>`,
 where <kind> is one of:

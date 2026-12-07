@@ -89,20 +89,21 @@ unless new evidence changes the question; otherwise, in order:
 2. Its row decides what is written:
    - **no rule, reversible**: the advisor decides, choosing the option that changes the fewest
      rules' meanings; log it as below and the unit continues on it.
-   - **no rule, costly to undo**, or `Cannot decide`: an ASK in the question shape, the line
-     `- owner: ASK-<n> · <decision> — blocks <ID>` under `## Questions` and `- <ID> · waits on
-     ASK-<n>` under `## Blocked`; the unit is **blocked**: its lane branch saved as `keep/<ID>` and
-     the lane parked as in SKILL.md "Round" step 3, the Blocked line naming that branch; other work
-     continues. In a round it defers instead, with no `owner:` or Blocked line, its ASK still filed
-     ([markdown-route.md "Deferral bookkeeping"](markdown-route.md#deferral-bookkeeping), on the
-     work tool SKILL.md "The work tool").
+   - **no rule, costly to undo**, or `Cannot decide`: the unit is **blocked**: its lane branch
+     saved as `keep/<ID>` and the lane parked as in SKILL.md "Round" step 3, the Blocked line
+     naming that branch; other work continues. On the work tool it files an ASK in the question
+     shape, with the line `- owner: ASK-<n> · <decision> — blocks <ID>` under `## Questions` and
+     `- <ID> · waits on ASK-<n>` under `## Blocked`; off it, a DESIGN row ("Off the work tool"
+     below). In a round it defers instead, with no `owner:` or Blocked line, its ASK or DESIGN row
+     still filed ([markdown-route.md "Deferral bookkeeping"](markdown-route.md#deferral-bookkeeping),
+     on the work tool SKILL.md "The work tool").
 
 An advisor decides only within the approved brief and the owner's rules; a question needing either
 changed comes back `Cannot decide`. Log each answer `- <date> [<ID>] decision: <answer> (<report>)`, then re-brief per "Continue or spawn" with the STOP report and
 the decision. A unit blocked again after an advised way through gets an ASK.
 
-**Question shape**, the one form of every owner question: one ASK per blocked ticket (with an
-active plan, its plan task), holding every question the owner must decide for it, filed by
+**Question shape**, the one form of every owner question: an ASK for the blocked ticket (with an
+active plan, its plan task), batching every question already known for it, filed by
 `work file ask "<decision>" --for <ID> --questions $'<questions text>'`. Filing it
 blocks `<ID>` until its last question is answered. The questions text (copied into
 `templates/status.md`):
@@ -112,8 +113,9 @@ Repeat this block once per question: `<question>` followed by 2–4 `- <option> 
 A question whose answer binds later work ends its text with the spec it writes
 (`spec <area> <new|ID>: "<exact wording>"`); a do-it-or-drop-it question has none. Before asking,
 search the specs and open ASKs (`work find --kind spec`, `work find --kind ask`): a matching answer
-is reused, a matching open question is referenced, never asked again. A question that reopens an
-answered one names the spec it reopens and why.
+is reused, a matching open question is referenced, never asked again. A distinct question that
+arises while the ticket's ASK is open is filed as another ASK for the same ticket. A question that
+reopens an answered one names the spec it reopens and why.
 
 **Answering**: the owner answers each question on the board, picking an option or writing Other.
 An answer given in chat is recorded by `work reply ASK-<n> --q <N> (--pick <K> | --other "<text>") --owner`.
@@ -127,4 +129,8 @@ digest still counts the answer. A must spec is only ever written from such an an
 **Off the work tool** the question is a DESIGN row with the next backlog id, where `intake.md` puts
 it, its body the questions text above. The owner answers `DESIGN-<n> <option>` or Other; commit the
 `docs/rules/` edit and the deletion of the answered row together, by path, with body
-`DESIGN-<n>: <question>` / `Answer: <answer>`.
+`DESIGN-<n>: <question>` / `Answer: <answer>`. In an active plan outside a round, its status holds
+`- owner: Q<n> · <decision> — DESIGN-<n> — blocks <ID>` under `## Questions` and `- <ID> · waits on
+Q<n>` under `## Blocked`; on the answer, remove both lines and update every entry citing them in
+that commit, then log `- <date> [<ID>] decision: <answer> — owner-answer Q<n>`. In a round, the
+DESIGN row names the deferred row it blocks.

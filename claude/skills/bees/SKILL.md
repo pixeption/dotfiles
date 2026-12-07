@@ -299,10 +299,11 @@ The tool refuses only what would corrupt its data and warns on the rest, so thes
   covers, asks the owner. After changing a spec, `work find` what links it.
 - **A spec's statement is a bullet list**, one rule per line (`- …`), each a plain sentence of what
   is true now, since a paragraph of rules is unreadable on the board; a change rewrites its line.
-- **One ASK per ticket**: `work file ask "<decision>" --for <ID> --questions …` packs everything
-  the owner must decide for `<ID>` into one ASK of several questions in the question shape (briefs
-  "Consults"): each with 2–4 options and their costs, one `(recommended)`, and the free-text Other
-  every ASK offers. An active plan asks its open questions in one ASK for its plan task. Filing it
+- **Batch a ticket's questions**: `work file ask "<decision>" --for <ID> --questions …` batches
+  all known questions for `<ID>` in one ASK, in the question shape (briefs "Consults"): each with
+  2–4 options and their costs, one `(recommended)`, and the free-text Other every ASK offers. If a
+  distinct question arises while that ASK is open, file another ASK for the same ticket; reuse a
+  matching open question. An active plan asks for its plan task. Filing it
   blocks `<ID>`, so it leaves Ready until the last answer; an answer the owner gives in chat is
   recorded with `work reply ASK-<n> … --owner`. An answer that binds later work becomes a spec
   (`work file spec`, `work update`).
