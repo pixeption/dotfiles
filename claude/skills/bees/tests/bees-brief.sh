@@ -201,6 +201,8 @@ has "plan-brief brief points at the unit section" "$b" "sed -En '/^### U-02 ·" 
 expect_pause plan-brief "$b"
 b=$(brief --work "$TMP/work" --units Q-03 --kind plan-brief)
 if [ -f "$b" ] && ! grep -q "sed -En" "$b" && [ "$(count "$b" "$BRIEF_BLOCK")" == 1 ]; then ok "plan-brief needs no plan file"; else bad "plan-brief --work: brief [$b]"; fi
+b=$(brief --work "$TMP/fresh.work" --kind plan-brief)
+if [[ "$b" == */brief-fresh-plan-brief-r*.txt ]] && [ -f "$b" ]; then ok "plan-brief --work needs no --units"; else bad "plan-brief without --units: [$b]"; fi
 if echo x | "$SCRIPT" --plan "$PLAN" --units U-01 --kind plan-ac --round 98 >/dev/null 2>&1; then bad "kind plan-ac is gone"; else ok "kind plan-ac is gone"; fi
 if echo x | "$SCRIPT" --plan "$PLAN" --units U-01 --kind plan --round 99 >/dev/null 2>&1; then bad "kind plan is gone"; else ok "kind plan is gone"; fi
 names() { # names <kind> <units>: the brief is brief-<units>-<kind>-r<N>.txt and its last Report line names report-<units>-<kind>-r<N>.md beside it
@@ -262,6 +264,8 @@ b=$(cd "$R" && "$SCRIPT" --entry "$id" --kind advise < /dev/null | head -1 | sed
 has "entry advise reads the ticket" "$b" "work show $id" 1
 has "entry advise carries the advisor rules" "$b" "You answer a question meant for the owner" 1
 has "entry advise has no results BEES line" "$b" "BEES: results" 0
+b=$(cd "$R" && echo "Objective: x." | "$SCRIPT" --entry "$id" --kind impl | head -1 | sed 's/ · .*//')
+if [[ "$b" == */brief-$id-impl-r1.txt ]] && [ -f "$b" ]; then ok "entry defaults --units to the entry"; else bad "entry without --units: [$b]"; fi
 if out=$(cd "$R" && "$SCRIPT" --entry "$id" --units "$id" --kind plan-brief < /dev/null 2>&1); then
   bad "entry plan-brief accepted: [$out]"
 elif [[ $out == *"other kinds need a plan"* ]]; then

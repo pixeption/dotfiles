@@ -5,8 +5,8 @@
   bees-brief --plan <plan.md> --units GATE-1 --kind run < slot-sha-commands
   bees-brief --work <plan.work> --units DR-02-fix1 --kind fix < fixes-filter-review-or-gate
   bees-brief --plan <plan.md> --units STEP-07 --kind plan-expand < planner-lines
-  bees-brief --work <plan.work> --units Q-03 --kind plan-brief < planner-lines
-  bees-brief --entry <ID> --units <ID> --kind impl|fix|review|recheck < unit-lines
+  bees-brief --work <plan.work> [--units Q-03] --kind plan-brief < planner-lines
+  bees-brief --entry <ID> --kind impl|fix|review|recheck < unit-lines
   bees-brief --entry <ID> --kind advise [< question-lines]
              [--include <file> --set 'lane=lane-1' --set 'task branch=…' …] < unit-lines
 
@@ -25,8 +25,8 @@ nothing is stored: a worker never writes work state, so the orchestrator attache
 `bees-round attach`. A round already attached to the entry is taken, as one in the scratch dir is.
 A recheck takes its fix report from the scratch dir, where the fix wrote it, since the tool
 attaches files but never hands them back.
---entry <ID> --kind advise briefs an advisor on a lone ticket: --units defaults to <ID> and stdin may
-be empty, since the ticket is the context; planner kinds still need a plan.
+--entry <ID> defaults --units to <ID>. --entry <ID> --kind advise briefs an advisor on a lone ticket:
+stdin may be empty, since the ticket is the context; planner kinds still need a plan.
 --kind run runs the commands stdin names (slot, target SHA, commands): no plan section, only
 codex-implementor's run contract.
 --kind fix and --kind recheck take --work only, since a fix unit has no plan section of its own; a
@@ -40,7 +40,8 @@ filter). A gate repair of unknown cause is a codex diagnosis first
 --codex, for --kind review or recheck, briefs a codex round's -p: codex-round keeps only the final
 message, so templates/return-reviewer-codex.txt asks for the whole review there and no report file.
 --kind advise asks an advisor a question meant for the owner: advisor rules, no return contract.
---kind plan-brief drafts the plan's requirements (plan-brief needs no plan file); --kind plan-expand
+--kind plan-brief drafts the plan's requirements (plan-brief needs no plan file; with --work, --units
+defaults to the plan's name); --kind plan-expand
 creates a plan's items from its Requirements section, needing no item section for --units, or expands
 a legacy plan's named items. Both are the read-only planner: its standing rules plus the stage's
 block from templates/planner-<stage>.txt.
@@ -205,7 +206,7 @@ def fill(text, values, used):
     return PLACEHOLDER.sub(sub, text)
 
 
-ap = argparse.ArgumentParser()
+ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 where = ap.add_mutually_exclusive_group(required=True)
 where.add_argument("--plan")
 where.add_argument("--work")
@@ -221,9 +222,10 @@ a = ap.parse_args()
 if a.entry and a.kind not in ENTRY_KINDS:
     fail(f"--entry is for --kind {', '.join(ENTRY_KINDS)}: other kinds need a plan")
 lone_advise = bool(a.entry) and a.kind == "advise"
-if not a.units and not lone_advise:
+fresh_plan_brief = bool(a.work) and a.kind == "plan-brief"
+a.units = a.units or a.entry or (pathlib.Path(a.work).stem if fresh_plan_brief else None)
+if not a.units:
     ap.error("the following arguments are required: --units")
-a.units = a.units or a.entry
 if not a.entry:
     a.plan, a.work = (pathlib.Path(p) if p else None for p in (a.plan, a.work))
 units = a.units.split(",")
