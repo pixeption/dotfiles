@@ -327,9 +327,7 @@ is a Markdown doc with its status file and log, whose only writer is you
   only where a rule is still unclear, give a concrete example (a number, a screen, a player's move)
   whenever you suggest a rule, and file the specs (`work file spec`) on the owner's yes.
 
-**Round** on the tool: no sort step, since an unsorted report is a finding triaged as above. Select
-from `work find --ready`, in its order (the config's priority field), the tickets under no claimed
-plan task, as many as [markdown-route.md "Unblock and select"](reference/markdown-route.md#unblock-and-select)
+**Round** on the tool: follow the `work` skill's 'Ready and blocked' section, excluding tickets under a claimed plan task, as many as [markdown-route.md "Unblock and select"](reference/markdown-route.md#unblock-and-select)
 says, with its scout check (one already done → `work close <ID> --drop "done in <sha>"`). In an open plan,
 an item is startable once its Depends rows are ✅. File the round's plan task with `--sub` of the
 selection and claim it before planning. A lone eligible ticket gets no plan: use an `--entry <ID>` context and follow
