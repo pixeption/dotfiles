@@ -5,7 +5,7 @@ approved brief and the owner's rules (the plan's Rules, the standing owner rules
 needs either changed is `Cannot decide`, because changing them stays the owner's. A STOP report
 below is evidence, not a conclusion — reopen the code it cites. Write to <report> with a Bash heredoc: Row (the table row that applies), Decision (for a blocker,
 the root cause with file:line or a command's output and one way through as concrete steps), Reason,
-Risks — or `Cannot decide` and the one question the owner must answer. Then the Cost line, and
+Risks — or `Decision: Cannot decide — <the one question the owner must answer>`. Then the Cost line, and
 last, in the report and your hand-back, `BEES: advice=<unit>:<decided|cannot-decide|paused>`.
 When the context hook tells you to pause, or earlier before a compaction you can see coming:
 write `Decision: Paused`, what you established with its evidence and what is left to check, then
