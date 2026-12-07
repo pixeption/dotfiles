@@ -19,18 +19,24 @@ it. Open one section only when a decision of yours turns on it, by
 `awk -v id='<ID>' '/^#+ /{ if (d && length($1) <= d) exit; if ($2 == id) d = length($1) } d' <plan>.md`,
 which matches `<ID>` literally at any depth and stops before the next peer or ancestor heading. A
 helper is read only by its `--help`, never `cat` or Read, since a dump stays in your context every
-turn. The plan's Rules override the defaults. Every decision takes the first row that fits; the
-owner is never asked mid-run, since a question stalls the run on them:
+turn. The plan's Rules override the defaults. Every decision takes the first row that fits; a
+run never waits on the owner, since a question would stall it on them:
 
 | row | do |
 |---|---|
 | a rule covers it | follow it |
 | only a prefer rule applies | decide and write why |
-| no rule, reversible | take the default closest to the rules (the option changing the fewest rules' meanings), built to be swapped behind one named seam stated in the report; queue its question and log it as a default the owner can veto (briefs "Consults"), and continue |
+| no rule, reversible | decide it yourself, choosing the option that changes the fewest rules' meanings, and log it as a `decision:` line; one you cannot settle goes to an advisor (briefs "Consults"), and only what neither of you can settle becomes a blocking ASK |
 | no rule, costly to undo — always release, store, accounts, pricing, legal | block the item (briefs "Consults"; a round defers it, "Round") and work on others |
 
 A decision you cannot classify, a change to a frozen artifact included, goes to the advisors (briefs
 "Consults"), who classify it by this table.
+
+Ask the owner in chat when they are in the session and the answer steers that conversation
+(shaping a spec, clarifying a request). File an ASK (briefs "Consults") when another session or a
+later run acts on the answer, or when a run would otherwise wait on an absent owner; a chat question
+still unanswered when the session stops becomes an ASK, since only the board reaches an absent owner.
+
 Read [`reference/plan-lifecycle.md`](reference/plan-lifecycle.md) to plan or choose the mode, run
 "Preflight" before the session's first codex review, or "Plan close" once "Lifecycle" step 7 allows.
 
@@ -137,7 +143,7 @@ procedure in [`reference/markdown-route.md`](reference/markdown-route.md):
    through "Lifecycle" 5–8 to its close (step 7) and "Plan close". A plan a row brought skips
    planning: commit its `Stage: in progress` before its first dispatch, so no other round takes it, and
    run it through "Lifecycle" 5–8 beside the new one. Any unit the round cannot complete — three
-   reds, a question with no default, a blocker nothing in the round clears, a missing capability —
+   reds, an open ASK, a blocker nothing in the round clears, a missing capability —
    **defers**, so one stuck item never holds its plan's close; a fix unit defers its item. Collect
    the item and its dependents. Undo their landed work and fixes in reverse landing order across
    the set, keeping its bookkeeping ([markdown-route.md "Deferral bookkeeping"](reference/markdown-route.md#deferral-bookkeeping)),
@@ -237,7 +243,7 @@ repo is its `~/.config`), which reviews `git show <new>` minus `docs/plans/<plan
 item's section over a detached worktree it removes however the review ends, at one path per `--key` so a recheck resumes its session and another plan's same item ID does not collide
 ([`reference/review.md`](reference/review.md) to choose or brief a reviewer).
 
-Log lines, their kinds (`accept`, `review`, `gate`, `decision`, `default`, `stop`, `escape`,
+Log lines, their kinds (`accept`, `review`, `gate`, `decision`, `stop`, `escape`,
 `handoff`) and the owner-event markers follow the `plan` skill "Log"; `tools/digest.sh` reads them
 for the owner.
 
@@ -293,17 +299,21 @@ The tool refuses only what would corrupt its data and warns on the rest, so thes
   covers, asks the owner. After changing a spec, `work find` what links it.
 - **A spec's statement is a bullet list**, one rule per line (`- …`), each a plain sentence of what
   is true now, since a paragraph of rules is unreadable on the board; a change rewrites its line.
-- **One question per ticket**: `work ask` packs everything the owner must decide into one question
-  in the question shape (briefs "Consults"), since asking again replaces it; an active plan asks
-  its open `Q<n>` lines on its plan task. Never start a ticket whose question is open. An answer
-  that binds later work becomes a spec (`work file spec`, `work update`).
+- **One ASK per ticket**: `work file ask "<decision>" --for <ID> --questions …` packs everything
+  the owner must decide for `<ID>` into one ASK of several questions in the question shape (briefs
+  "Consults"): each with 2–4 options and their costs, one `(recommended)`, and the free-text Other
+  every ASK offers. An active plan asks its open questions in one ASK for its plan task. Filing it
+  blocks `<ID>`, so it leaves Ready until the last answer; an answer the owner gives in chat is
+  recorded with `work reply ASK-<n> … --owner`. An answer that binds later work becomes a spec
+  (`work file spec`, `work update`).
 - **Approval**: play back once any spec an owner's request contradicts; the request, in their own
   words or confirmed after that, is its yes, also for every spec edit it forces: file and report
   them without asking again, since re-asking only repeats the request. A plan for delegated tickets
   records `**Brief approved:** delegated` and starts (plan-lifecycle "Planning a plan"). Anything else asks first: work
   breaking a spec, or an agent's own idea outside the backlog.
-- **Owner jobs**: a job only the owner can do is a task whose question asks them to do it
-  (`work file task "<job>" --ask "<what to do>"`), so it shows in Needs you.
+- **Owner jobs**: a job only the owner can do is a task plus an ASK for it,
+  `work file ask "<job>" --for <ID> --questions …`, whose question asks them to do it (done, or
+  drop it), so it shows in the board's Owner lane.
 - **Findings**: what is not certain is a finding, filed by you after review and replay, never by a
   tester or bee, since only you see every report. Triage turns it into a bug or task
   (`work update <ID> --kind`), merges it (`--dup`), asks the owner, or drops it (`--drop`).

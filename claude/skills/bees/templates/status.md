@@ -9,10 +9,11 @@ Stage: <brief draft | brief review | expand | plan review | ready | in progress 
 - <ID> after <IDs>
 
 ## Questions
-- owner: Q<n> · <decision> — A: <option> (<cost>) · B: <option> (<cost>) — default A[ — rule <area> <new|ID>: "<exact wording>"] — <blocks <ID> | default taken in <ID>>
+- owner: ASK-<n> · <decision> — blocks <ID>
+<!-- The ASK's questions: Repeat this block once per question: `<question>` followed by 2–4 `- <option> (<cost>)` lines, exactly one ending in ` (recommended)`. Separate blocks with a blank line. The board supplies free-text Other. -->
 
 ## Blocked
-- <ID> · waits on Q<n>
+- <ID> · waits on ASK-<n>
 
 ## Resources
 - <lane>: <unit> (<branch>) · integration: <holder|free>

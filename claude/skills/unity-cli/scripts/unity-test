@@ -74,7 +74,7 @@ $COMPILE"
 
 unity command console.clear --project-path "$PROJECT" --format json >/dev/null 2>&1
 
-# The test framework asks to save modified scenes before a run; the editor auto-cancels that
+# The test framework prompts to save modified scenes before a run; the editor auto-cancels that
 # "Scene(s) Have Been Modified" dialog and the run never starts, holding the exec gate. A dirty
 # untitled active scene holds nothing anyone saved, so it is replaced by an empty one; a dirty titled
 # scene is the user's work, so it is only named if the run hangs. Prints the first dirty titled

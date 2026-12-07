@@ -100,7 +100,7 @@ after any gate runner has handed back and exited:
    specs (`work find --kind spec <area>`, then `work show <SPEC>`), off it `docs/rules/<area>.md` —
    the landed commits
    (`git log --grep` of each item ID) and the log's
-   `Deviation:`/`default:` lines, by the verbatim prompt
+   `Deviation:` lines, by the verbatim prompt
    `~/.claude/skills/codex-review/templates/alignment-audit-prompt.txt`: `~/.claude/skills/codex-implementor/scripts/codex-round review -e
    high -u AUDIT -o <plan>.work/review-AUDIT-r1.txt`, one discovery round, no recheck. When codex
    is unavailable it is never skipped: a `bee-opus-high` runs it from

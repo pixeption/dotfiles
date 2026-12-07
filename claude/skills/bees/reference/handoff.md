@@ -36,8 +36,8 @@ successor could only wait and the relay pays every report twice.
 - [ ] Without a plan (a plan-less ticket on [the work tool](../SKILL.md#the-work-tool)): write a
       handoff file outside the repo (`mktemp -t bees-handoff`) holding the ticket IDs; for each
       in-flight unit, its lane and out-file or report path; this relay's name; and the owner rules
-      no ticket records — and pass it by path. An owner question stays a `work ask` on its ticket,
-      never a handoff note, since only an ask reaches Needs you.
+      no ticket records — and pass it by path. An owner question stays an ASK on its ticket (briefs
+      "Consults"), never a handoff note, since only an ASK reaches the owner on the board.
 - [ ] Log `handoff: <tab name>` without committing and follow the commit-cadence link in SKILL.md
       "Status and acceptance".
 - [ ] Spawn the successor (below) and confirm it is up (ListAgents shows its name).
