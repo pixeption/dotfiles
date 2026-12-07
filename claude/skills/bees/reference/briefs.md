@@ -105,13 +105,12 @@ the decision. A unit blocked again after an advised way through gets an ASK.
 **Question shape**, the one form of every owner question: an ASK for the blocked ticket (with an
 active plan, its plan task), batching every question already known for it, filed by
 `work file ask "<decision>" --for <ID> --questions $'<questions text>'`. Filing it
-blocks `<ID>` until its last question is answered. The questions text (copied into
-`templates/status.md`):
+blocks `<ID>` until its last question is answered. Use this question shape:
 
 Repeat this block once per question: `<question>` followed by 2–4 `- <option>` lines, exactly one ending in ` (recommended)`, each with its cost (what choosing it costs or changes) on one indented line right under it. Separate blocks with a blank line. The board supplies free-text Other.
 
-For example:
-`work file ask "Cache location" --for TASK-12 --questions $'Where does the build cache live?\n- In the shared store (recommended)\n  one more ref every lane fetches\n- In each worktree\n  lanes rebuild what another already built'`
+For example, run:
+`"$HOME/.claude/skills/bees/scripts/work" file ask "Cache location" --for TASK-12 --questions $'Where does the build cache live?\n- In the shared store (recommended)\n  one more ref every lane fetches\n- In each worktree\n  lanes rebuild what another already built'`
 
 A question whose answer binds later work ends its text with the spec it writes
 (`spec <area> <new|ID>: "<exact wording>"`); a do-it-or-drop-it question has none. Before asking,
