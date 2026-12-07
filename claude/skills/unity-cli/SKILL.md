@@ -38,7 +38,7 @@ Offline test: `tests/result-json.sh`.
 Everyday verbs: `status`, `open`, `close`, `recompile`, `test`, `run`, `command` (alias
 `cmd`), `job`. `unity --help` has the rest (`assets`, `docs`, `pipeline`, `mcp`, `editors`,
 `config`, `watch`, `shell`, …), and `unity commands --grep <pattern>` finds a CLI command by
-keyword across names, descriptions and options. This repo builds through `game-build`, not `unity build`.
+keyword across names, descriptions and options. For builds, follow the repo's build procedure where one is mapped.
 Version-matched API docs: `unity docs GameObject --url` from the project (`--manual`, `--search`,
 `--editor-version <v>`).
 
@@ -70,8 +70,7 @@ at the end, through `unity-suite`.
 ## One driver per project (read this first)
 
 **A Unity resource is a project plus every source directory it resolves to.** Projects whose
-resolved sources overlap are one resource. A worktree's `Game/` and `GameCore/` are one resource;
-separate worktrees are separate resources.
+resolved sources overlap are one resource. Apply the same resolved-source overlap rule across worktrees.
 
 The resource covers the project's live editor, a batch `unity test`, `unity command`, the
 `Temp/UnityLockfile`, its own `Assets/` and every package it resolves by `file:` path (a pinned git

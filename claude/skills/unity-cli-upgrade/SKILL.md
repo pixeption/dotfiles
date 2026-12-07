@@ -18,7 +18,7 @@ a project here.
 
 ```bash
 S=~/.claude/skills/unity-cli-upgrade/scripts
-$S/unity-cli-upgrade-check <project-dir>...       # the projects the user named, else the repo's Unity projects
+$S/unity-cli-upgrade-check <project-dir>...       # Pass each user-named project directory as a separate argument. If the user names none, read ‘Unity projects’ in the repo's `CLAUDE.md` and pass those directories explicitly.
 ```
 
 Read-only. One row for the CLI and one per project, each ending `ok` or `UPGRADE`. Exit 0 means

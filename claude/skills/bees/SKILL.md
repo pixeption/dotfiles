@@ -193,7 +193,7 @@ since each launch costs the orchestrator context; it is a pilot, kept only if th
 
 For a brief outside a named round context only:
 `~/.claude/skills/bees/scripts/bees-brief --plan <plan>.md --units <ids> --kind impl --round <N>`
-builds a Claude bee's brief, `--include`-ing the repo's slot block with a `--set` per placeholder; stdin, a
+builds a Claude bee's brief, adding `--include` and a `--set` per placeholder only if the repo's `CLAUDE.md` maps a slot block; stdin, a
 quoted heredoc, carries only `Piece:`, `Decision:` and `Conflicts:` lines the plan lacks. Pass
 `--work <plan>.work` for a work-only brief and `--entry <ID>` for a plan-less ticket's. `reuse` the
 lane first; hand over the `Hand-off:` line `bees-brief` prints; its first line, before ` · `, is
