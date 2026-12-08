@@ -261,7 +261,7 @@ file the line points to. Kinds:
 
 | kind | event | after the ` — ` |
 |---|---|---|
-| `accept` | an item or sub-item passed its filter | count, filter, `covers <IDs>` (the item's Covers; a legacy item's `rules <IDs>`); an item's landing adds `landed <sha>`; every accept ends with the unit's `cost <n> tokens` or `cost $<n>`. Use the unit's measured total tokens or billed dollars from runner telemetry. If the runner has no usage sidecar, the hand-back's Cost line must include that measured total. Do not use current context size as cost. |
+| `accept` | an item or sub-item passed its filter | count, filter, `covers <IDs>` (the item's Covers; a legacy item's `rules <IDs>`); an item's landing adds `landed <sha>`; every accept ends with the unit's `cost <n> tokens` or `cost $<n>`. Use the unit's measured total tokens or billed dollars from runner telemetry. Use a sidecar only if it contains a measured total for the whole unit. Otherwise, use a measured whole-unit total from the hand-back's Cost line or derive it from this round's runner telemetry, excluding earlier rounds in a resumed session. Do not use current context size as cost. |
 | `dispatch` | a unit was briefed into a slot | slot, brief file, the model (`bee-opus-low`, `codex …`) |
 | `review` | a landed commit was reviewed | SHA, `clean` or `findings <ids> → Fixes`, file |
 | `gate` | a gate row ran the full suites or read the host's gate | SHA, commands, counts, `green` or `red` |

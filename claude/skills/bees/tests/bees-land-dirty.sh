@@ -37,12 +37,13 @@ commit dirty.txt clean
 g checkout -q -b lane; commit x.txt x; lane=$(g rev-parse HEAD)
 g checkout -q -b overlap main; commit docs/p.log.md lane-log; overlap=$(g rev-parse HEAD)
 g checkout -q main
-echo planned > "$repo/docs/p.md"; echo logged > "$repo/docs/p.log.md"
+echo planned > "$repo/docs/p.md"
 echo staged > "$repo/dirty.txt"; g add dirty.txt; echo unstaged > "$repo/dirty.txt"
 head=$(g rev-parse HEAD)
 "$SCRIPT" "$repo" "$overlap" --fold-plan docs/p.md >/dev/null 2>"$TMP/overlap.err"; code=$?
 [ "$code" = 2 ] && grep -q "bookkeeping" "$TMP/overlap.err" && [ "$(g rev-parse HEAD)" = "$head" ] &&
   ok "fold refuses a lane edit to the plan's files before HEAD moves" || bad "fold overlap: code $code $(cat "$TMP/overlap.err")"
+echo logged > "$repo/docs/p.log.md"
 "$SCRIPT" "$repo" "$lane" --fold-plan "$repo/docs/p.md" >/dev/null 2>"$TMP/fold.err" &&
   [ "$(g show HEAD:x.txt)" = x ] && [ "$(g show HEAD:docs/p.md)" = planned ] && [ "$(g show HEAD:docs/p.log.md)" = logged ] &&
   [ "$(g show HEAD:dirty.txt)" = clean ] && [ "$(g show :dirty.txt)" = staged ] && [ "$(cat "$repo/dirty.txt")" = unstaged ] &&

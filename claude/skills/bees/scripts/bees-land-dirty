@@ -28,7 +28,7 @@ if [ -n "$plan" ]; then
   plan=${plan#"$PWD/"}
   [ -f "$plan" ] || fail "no plan $plan in $repo"
   for f in "$plan" "${plan%.md}.status.md" "${plan%.md}.log.md"; do [ ! -e "$f" ] || fold+=("$f"); done
-  [ -z "$(git diff --name-only "$(git merge-base "$old" "$sha")" "$sha" -- "${fold[@]}")" ] \
+  [ -z "$(git diff --name-only "$(git merge-base "$old" "$sha")" "$sha" -- "$plan" "${plan%.md}.status.md" "${plan%.md}.log.md")" ] \
     || fail "$sha edits the plan's bookkeeping files; land them from integration, not the lane"
 fi
 tree=$(git merge-tree --write-tree "$old" "$sha" 2>/dev/null | head -1) \
