@@ -261,7 +261,7 @@ file the line points to. Kinds:
 
 | kind | event | after the ` — ` |
 |---|---|---|
-| `accept` | an item or sub-item passed its filter | count, filter, `covers <IDs>` (the item's Covers; a legacy item's `rules <IDs>`); an item's landing adds `landed <sha>`; every accept ends with the unit's `cost <n> tokens` or `cost $<n>`, from its report's Cost or `.usage` |
+| `accept` | an item or sub-item passed its filter | count, filter, `covers <IDs>` (the item's Covers; a legacy item's `rules <IDs>`); an item's landing adds `landed <sha>`; every accept ends with the unit's `cost <n> tokens` or `cost $<n>`. Use the unit's measured total tokens or billed dollars from runner telemetry. If the runner has no usage sidecar, the hand-back's Cost line must include that measured total. Do not use current context size as cost. |
 | `dispatch` | a unit was briefed into a slot | slot, brief file, the model (`bee-opus-low`, `codex …`) |
 | `review` | a landed commit was reviewed | SHA, `clean` or `findings <ids> → Fixes`, file |
 | `gate` | a gate row ran the full suites or read the host's gate | SHA, commands, counts, `green` or `red` |
@@ -283,7 +283,7 @@ The digest counts them, so an answered question keeps its history.
 - 2026-09-24 15:30 decision: the owner chose a dark board for night mode — owner-answer Q3
 - 2026-09-24 16:40 [STEP-05] escape: a hint-row bug slipped past unit tests — UIStylePatchTests caught at GATE-1, fixed 9c1e2d0
 - 2026-09-24 17:10 [GATE-1] gate: every game and core test passes — 9c1e2d0 unity-suite GameCore 1204 · Game 2281 green
-- 2026-09-24 17:20 [STEP-05] accept: hint numbers ship — STEP-05.1 + STEP-05.2, landed 4d2a7f1, covers R2, DEMO-01
+- 2026-09-24 17:20 [STEP-05] accept: hint numbers ship — STEP-05.1 + STEP-05.2, landed 4d2a7f1, covers R2, DEMO-01, cost 310k tokens
 - 2026-09-24 18:00 [STEP-09] stop: the shop screen waits on a missing price table — blocked after two attempts
 ```
 

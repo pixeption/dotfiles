@@ -103,7 +103,7 @@ def usage_line(path):
     except (OSError, ValueError):
         return []
     ctx = usage.get("context_tokens")
-    return [f"Context: {ctx:,} tokens (.usage)"] if isinstance(ctx, int) else []
+    return [f"Context: {ctx:,} tokens (.usage; current context, not cost)"] if isinstance(ctx, int) else []
 
 
 def git(lane, *args):

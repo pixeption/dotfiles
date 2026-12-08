@@ -69,9 +69,9 @@ Once a hand-back is accepted (SKILL.md "Status and acceptance"), land it as a `r
 Bash call, since its reruns take minutes and a foreground landing idles every slot, by the
 repository's lane-integration step (marking `<ID>=✅ <count>`,
 which folds the plan, `<plan>.status.md` and the log into the item commit; a target checkout holding uncommitted edits, such as the owner's in
-`~/.config`: run `"$HOME/.claude/skills/bees/scripts/bees-land-dirty" <repo> <sha>`, never stash, reset or cherry-pick there,
-since those refuse or discard the edits); log `[<ID>] accept: <sentence> — <count> green, <filter>, landed
-<new>, covers <IDs>`, write `<ID> · landed <new> · review <out-file>` in Now until its `review:`
+`~/.config`: run `"$HOME/.claude/skills/bees/scripts/bees-land-dirty" <repo> <sha> --fold-plan <plan>`, never stash, reset or cherry-pick there,
+since those refuse or discard the edits); log the landing accept using plan "Log", including landed <new> and
+ending with cost <n> tokens or cost $<n>, write `<ID> · landed <new> · review <out-file>` in Now until its `review:`
 line is logged, and `reuse` the lane at once. Start its review (SKILL.md "Status and acceptance")
 and log `[<ID>] review: <new> <clean | findings <ids> → Fixes> (<file>)`.
 
@@ -79,7 +79,7 @@ and log `[<ID>] review: <new> <clean | findings <ids> → Fixes> (<file>)`.
 plan, status file or log yourself: a handoff, dispatch, review line, decision, accept line,
 Resources or Now/Next edit stays uncommitted in integration and rides the next landing, since a
 commit per edit buries the landings in the history. When the session stops (an owner wait, `ready`
-or the close), run `bees-round checkpoint <ctx> "<reason>"` once: the one docs-only commit, by path.
+or the close), run `"$HOME/.claude/skills/bees/scripts/bees-round" checkpoint <ctx> "<reason>"` once: the one docs-only commit, by path.
 
 ## Fixes lines
 

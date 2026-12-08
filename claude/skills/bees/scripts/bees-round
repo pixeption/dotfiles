@@ -374,6 +374,7 @@ cmd_attach() {
 
 cmd_checkpoint() {
   local dir=${PLAN%/*} name=${PLAN##*/} files=() f
+  [ -f "$PLAN" ] || refuse 2 "checkpoint: missing plan $PLAN; recreate the context with bees-round new"
   for f in "$PLAN" "${PLAN%.md}.status.md" "${PLAN%.md}.log.md"; do [ ! -e "$f" ] || files+=("$f"); done
   git -C "$dir" add -- "${files[@]}" || return 1
   if git -C "$dir" diff --cached --quiet HEAD -- "${files[@]}"; then echo "nothing to checkpoint"; return 0; fi
