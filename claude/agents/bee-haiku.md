@@ -1,6 +1,6 @@
 ---
 name: bee-haiku
-description: "Bees gate runner: in a repo holding `tools/gate.sh` runs a plan GATE's full suites on its target SHA, exactly as briefed, and reports the results, deciding nothing. Haiku, with no memory so runs stay independent."
+description: "Runs the gate command from the repo's CLAUDE.md concept table for an authorized plan GATE row, on the briefed target SHA, and reports the results without deciding the verdict."
 model: haiku
 ---
 

@@ -121,8 +121,9 @@ an `escape` line.
          units ("Round" step 3); otherwise report starvation and stop.
 - [ ] 7. Close once [markdown-route.md "Close"](reference/markdown-route.md#close) allows. A
          repo whose rule keeps full suites out of plans has no GATE row: its plan closes on that alone → "Plan close".
-         A repo holding `tools/gate.sh` adds a GATE row, run once its items landed, even with
-         reviews out: a `bee-haiku` run of the full suites on its target SHA. Red → Fixes line
+         Add a GATE row only if the repo's CLAUDE.md concept table explicitly calls for running the
+         gate in plans; a missing, `none`, or on-demand-only gate means no GATE row. The row runs once
+         its items landed, even with reviews out: a `bee-haiku` run of the full suites on its target SHA. Red → Fixes line
          `GATE-<n> · red at <sha> · <failing tests>`, fix unit `GATE-<n>-fix<m>`, rerun on the
          repaired tip; check it off only when green on a SHA after which no covered fix landed.
          That gate green, or counted green as "Round" step 3 allows, → "Plan close".

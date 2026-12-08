@@ -206,7 +206,8 @@ Review and landing are never their own rows. Plan, status and log edits ride in 
 or a docs-only commit when the session stops (bees `reference/markdown-route.md` "Status file, log
 and landing"); log lines are never committed alone.
 
-Where the repo runs its gate in plans (its checkout holds `tools/gate.sh`), a plan ends with a
+Add a GATE row only if the repo's CLAUDE.md concept table explicitly calls for running the gate
+in plans; a missing, `none`, or on-demand-only gate means no GATE row. Then a plan ends with a
 final `GATE-<n>` row (1 pt, `Depends` listing every item ID). In a plan of
 large items the planner may place more `GATE-<n>` rows between items, each depending on the items
 before it, so a break is caught while it is a few commits old.
