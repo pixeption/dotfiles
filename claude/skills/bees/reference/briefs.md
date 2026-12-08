@@ -20,12 +20,12 @@ the owner.
 finding's first line, the `.usage` context, BEES and verdict; `--finding MAJ-02,F3` adds those
 whole blocks (an id the file lacks prints `MISSING:`). A Claude bee's report path is absolute,
 since a lane bee runs in another worktree:
-`<repo>/docs/plans/<plan>.work/report-<unit>-<kind>-r<N>.md`; the `report-` prefix keeps it out of
+`<store>/plans/<stem>/work/report-<unit>-<kind>-r<N>.md`; the `report-` prefix keeps it out of
 `~/.claude/skills/bees/scripts/bees-watch --dir`.
 
 ## Composing a brief
 
-The lane is `reuse`d before dispatch because the bee only claims it.
+The lane is started on the unit's branch before dispatch because the bee only claims it.
 
 - `--kind` picks the role's standing rules and return contract and names the `brief-` and `report-`
   files. An advisor writes its answer to its report file, ending on its `BEES: advice=` line, with no
@@ -39,7 +39,7 @@ The lane is `reuse`d before dispatch because the bee only claims it.
   never copying it.
 - A run (a gate's suites, a baseline) is `--kind run --units GATE-<n>`, stdin naming the slot, target SHA
   and commands, carrying codex-implementor's `templates/run-contract.md` and no plan section.
-- `--kind fix` and `--kind recheck` take `--work <plan>.work`, or `--entry <ID>` for a plan-less
+- `--kind fix` and `--kind recheck` take `--work <plan>/work`, or `--entry <ID>` for a plan-less
   entry, since a fix unit has no section of its own; a plan fix unit `<item>-fix<n>` points at its
   item's section, a gate repair or `AUDIT` at none. A
   review-finding fix's stdin carries `Fixes:`, `Review:` (report, finding ids) and `Filter:` (the
@@ -49,7 +49,7 @@ The lane is `reuse`d before dispatch because the bee only claims it.
   A recheck's brief names the fix unit's newest `report-<unit>[-fix<n>]-fix-r<N>.md`, read beside
   its brief in the scratch dir (shared per repo and plan or entry), so evidence the fix recorded outside its diff is checked. A fix the orchestrator committed itself has
   no report: its recheck's stdin carries `Fix commits:` (the commits) instead. A planning review's fix is a plan-doc
-  edit: its recheck's stdin carries `Doc edit: <plan>.md`, and the brief points the reviewer at
+  edit: its recheck's stdin carries `Doc edit: <plan>/plan.md`, and the brief points the reviewer at
   that doc. A recheck with none of the three fails.
 - `--include` adds a repo's slot block, its `<placeholders>`
   filled by `--set`; an unfilled one fails the run.

@@ -101,8 +101,8 @@ commit: show it and keep adjusting until I say it's right. Pushing still needs i
 
 ## Plans and structured docs
 
-- Write a non-trivial plan (e.g. a refactor) to a markdown file in the repo before implementing,
-  following the repo's docs convention if it has one; summarize it in chat too.
+- Write a non-trivial plan (e.g. a refactor) before implementing, in the project's work store
+  (`<store>/plans/<stem>/`, the `plan` skill's layout), never in the repo; summarize it in chat too.
 - For any plan, audit, design review or other markdown deliverable with enumerated items, load the
   `plan` skill and follow its format.
 

@@ -65,7 +65,7 @@ session is busy and no client is attached, and exits 1 naming why otherwise.
 - Run the wrapper via the **Bash tool with `run_in_background: true`**; you are notified when it
   exits. `$T` (prompts, briefs, worktrees) is your scratchpad.
 - `-o` is taken verbatim and refused if it already holds a round. Under bees it is
-  `$W/review-<unit>-r<N>.txt` with `$W` = `docs/plans/<plan>.work`; `bees-watch` relies on
+  `$W/review-<unit>-r<N>.txt` with `$W` the plan's `work/`, `<store>/plans/<stem>/work`; `bees-watch` relies on
   that `-r<N>` naming. Without a plan any path works.
 - `-u <unit>` (repeatable) labels the round's `BEES:` line. `--repo <dir>` (repeatable) names a
   sibling repo the round reads or edits, so preflight checks the fence allows it.

@@ -6,13 +6,17 @@ description: >-
 
 # Plan and audit format
 
-One format for plans, audits and design reviews, so any session (or machine) can pick one up
-from the committed files alone.
+One format for plans, audits and design reviews, so any session on this machine can pick one up
+from its folder in the project's store alone.
 
 ## File name
 
-`<MM-DD>-<slug>.md`, the date the plan is created (`10-30-backlog-clear.md`), so a folder listing
-reads in creation order; its companions share the stem (`<MM-DD>-<slug>.status.md`, `.log.md`, `.work/`).
+A plan is the folder `<store>/plans/<MM-DD>-<slug>/`, its stem the date the plan is created
+(`10-30-backlog-clear`), so a listing reads in creation order. `<store>` is the project's `store` in
+`~/.config/bees-work/board.json`, else `store_root/<name>`. The folder holds `plan.md`, `status.md`,
+`log.md` and `work/` (briefs, reviews, evidence). It is hand-edited Markdown, written only by the
+plan's orchestrator, never committed and never written by `bin/work`; the plan's tracking task
+carries `Plan: <stem>`. Nothing in it is deleted while the plan runs, beyond finished status lines.
 
 ## Header
 
@@ -27,7 +31,7 @@ Right under the title:
 **Brief approved:** 2026-09-25
 ```
 
-`Method` only when something was actually verified. Stage lives only in `<plan>.status.md` (bees
+`Method` only when something was actually verified. Stage lives only in `status.md` (bees
 `reference/markdown-route.md` "Status file, log and landing"). `Brief approved` appears once the owner approves the brief and never
 changes after: the brief is the only owner-approved part of a plan and is frozen from then on. A
 plan the owner shaped in conversation records that provenance in its header; a direct
@@ -207,9 +211,8 @@ or inadmissible test, or a check outside its item's own change, as hard as a mis
 
 An item lands on green as **one commit** whose subject names its id (and whose body lists its
 sub-items), found with `git log --grep '<ID>'`; its landed commit is then reviewed (bees "Status and acceptance").
-Review and landing are never their own rows. Plan, status and log edits ride in an item's landing
-or a docs-only commit when the session stops (bees `reference/markdown-route.md` "Status file, log
-and landing"); log lines are never committed alone.
+Review and landing are never their own rows. Plan, status and log edits are store writes, never
+part of a commit (bees `reference/markdown-route.md` "Status file, log and landing").
 
 Add a GATE row only if the repo's CLAUDE.md concept table explicitly calls for running the gate
 in plans; a missing, `none`, or on-demand-only gate means no GATE row. Then a plan ends with a
@@ -225,7 +228,7 @@ A gate's section is only a checklist; the final gate's closes the plan, so it ca
 - [ ] No open Critical or Major Fixes line
 - [ ] Every must requirement's Check holds for retained work; each prefer is met or its deviation recorded; the close report names the deferred row (bees "Round" step 3) for each requirement left unmet
 - [ ] Alignment audit's findings routed (bees "Plan close")
-- [ ] Plan close (bees "Plan close"): report sent, `Stage: closed` committed, OpenCode server stopped or the reason it remains running reported
+- [ ] Plan close (bees "Plan close"): report sent, plan task closed, plan folder deleted or held for the owner ("Deleting a plan"), OpenCode server stopped or the reason it remains running reported
 Done when: the close report is sent.
 ```
 
@@ -235,18 +238,18 @@ without the first box (bees "Lifecycle" step 7). The plan closes once, when it m
 
 ## Sources and snippets
 
-- Source references are clickable relative links to the exact line: `[World.cs:92](../../Game/Assets/World.cs#L92)`,
-  ranges `#L84-L112`. Paths outside the repo (e.g. `~/.claude/skills/...`) stay inline code.
+- Source references name the repo-relative path and exact line in inline code, `Game/Assets/World.cs:92`,
+  ranges `:84-112`, since the plan sits outside the repo. Paths outside the repo stay `~/`-rooted (e.g. `~/.claude/skills/...`).
 - Code in a plan uses a language-tagged fence (` ```csharp `, ` ```sh `), never a bare one.
 
 ## Status file and log (plans that span sessions)
 
-Every plan keeps its state and log here, in Markdown beside it, since the work tool stores no
-plans; on the tool a plan is also a ticket that links its doc (bees "The work tool").
+Every plan keeps its state and log in its store folder, beside `plan.md`, since the work tool's
+tickets hold no plans; on the tool a plan is also a task carrying `Plan: <stem>` (bees "The work tool").
 
-A fresh session resumes from the checklist, `<plan>.status.md` and the repo's lane list, and
+A fresh session resumes from the store: the checklist, `status.md` and the repo's lane list, and
 reads nothing else. The status file (bees `reference/markdown-route.md` "Status file, log and landing") holds the stage, unfinished work
-only — a finished line is deleted, never struck — and `## Rules`; the log is `<plan>.log.md`; both sit beside the plan, committed with it.
+only — a finished line is deleted, never struck — and `## Rules`; the log is `log.md`; neither is committed.
 
 **Rules** are owner rules for this plan only, edited in place; a new rule names the one it replaces,
 so a reader never reconciles two. Never environment lines — machine checks are re-run per session
@@ -256,8 +259,7 @@ An unknown fact in the status file is written `unknown`, never reconstructed.
 
 ### Log
 
-`<plan>.log.md`, append-only, one line per event, so `tools/digest.sh` can tell the owner what
-happened without a second journal:
+`log.md`, append-only, one line per event, so the plan's history needs no second journal:
 
 `- <YYYY-MM-DD HH:MM> [<ID>] <kind>: <plain sentence about what changed for the game> — <ids, SHA, counts, file>`
 
@@ -277,8 +279,8 @@ file the line points to. Kinds:
 
 Owner-event markers, after the ` — ` of a `decision` line: `owner-answer <ASK-ID>` for a work-tool
 ASK, `owner-answer Q<n>` for a Markdown-plan question (before it leaves the status file), and
-`owner-feedback <row id>`. Use the full handle, for example `owner-answer ASK-3fa91c`.
-The digest counts them, so an answered question keeps its history.
+`owner-feedback <row id>`. Use the full handle, for example `owner-answer ASK-3fa91c`, so an
+answered question keeps its history.
 
 ```markdown
 - 2026-09-24 11:05 [STEP-05] dispatch: the hint rows start in lane-1 — brief-STEP-05-impl-r1.txt, bee-opus-medium
@@ -293,17 +295,17 @@ The digest counts them, so an answered question keeps its history.
 ```
 
 Take times from `date '+%F %H:%M'`, never from memory. Old lines are never rewritten.
-`[<ID>] accept:` is the shape `bees-watch` greps to hide superseded rounds. The digest's lead time
-runs from an item's first timed `[<ID>] dispatch:` to its landing accept, so both carry the ID and
-time; an old line without them or a cost prints `–`.
+`[<ID>] accept:` is the shape `bees-watch` greps to hide superseded rounds. An item's lead time
+runs from its first timed `[<ID>] dispatch:` to its landing accept, so both carry the ID and time.
 
 ## Deleting a plan
 
-A plan is never deleted at its close: it stays, `Stage: closed`, until the owner asks to delete it,
-because its log and results are the record of what it measured and decided.
-"Delete a plan" means the plan **and every file that travels with it**: `<plan>.md`,
-`<plan>.log.md`, `<plan>.status.md`, any other `<plan>.*` beside it, and the gitignored `.work/` — without asking about
-each one. First search the repo, outside the plans being deleted, for their stems: a plan that an
-open backlog entry, finding, owner question or other plan still cites waits for the owner's decision,
-since its `.work/` evidence cannot be recovered. List what you deleted and say that `.work/` is not
-recoverable, since it is gitignored.
+A plan is deleted at its close: the report is sent, the plan task is closed, then the whole folder
+`<store>/plans/<stem>/` goes, `work/` included, without asking about each file. The report, the
+closed task and the landed commits are the record. First check every open ticket for a link into
+the folder: from the project's integration checkout, list the open tickets with `work find --json`
+(skipping `kind: spec` records), read each with `work show <ID> --json`, and search its body,
+question and answer text, history text and resolved attachments for the stem and the folder's
+paths. A plan an open ticket still links waits for the owner's decision, since the store is not
+versioned and a deleted file cannot be recovered; report the hold and the ticket. List what you
+deleted.

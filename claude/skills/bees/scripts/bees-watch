@@ -3,7 +3,7 @@
 # BUSY, is a permission ask waiting, what is the context size. Replaces tailing the .log.
 #
 #   bees-watch <out-file>...            # the out-file passed to codex-round
-#   bees-watch --dir <plan>.work [--all] # its codex rounds; only running or flagged ones unless --all
+#   bees-watch --dir <plan>/work [--all] # its codex rounds; only running or flagged ones unless --all
 #   bees-watch ... --stale-min 20       # mark STALE past this age (default 20)
 #
 # A round is finished once the wrapper wrote .usage; `failed` when its out-file is then empty or
@@ -12,7 +12,7 @@
 # scoped per directory), or a live wrapper whose last log event is inside a step; an ask waiting is
 # read from /permission for that directory too. Rounds with .usage or superseded never touch the server.
 # In --dir mode a failed or DEAD round is history, not flagged, once its unit has a newer round or
-# a `[<unit>] review:` line in <plan>.log.md. --dir reads only round logs named
+# a `[<unit>] review:` line in the sibling <plan>/log.md. --dir reads only round logs named
 # review-<units>-r<N>.txt.log, never opencode-serve-<port>.log.
 # A quiet BUSY round says whether opencode-activity sees a tool or a model stream; one sample cannot
 # tell a slow stream from a stalled one, so stalls are opencode-round's call (it compares samples).
@@ -53,7 +53,7 @@ history() {
   units="${stem#review-}"
   for u in ${units//+/ }; do reviewed "$u" || return 1; done
 }
-reviewed() { grep -qF "[$1] review:" "${dir%.work}.log.md" 2>/dev/null; }
+reviewed() { grep -qF "[$1] review:" "$(dirname "$dir")/log.md" 2>/dev/null; }
 activity_bin="$(dirname "$0")/../../codex-implementor/scripts/opencode-activity"
 [ -x "$activity_bin" ] || { echo "bees-watch: missing dependency $activity_bin — install the codex-implementor skill beside bees" >&2; exit 2; }
 activity() { "$activity_bin" "$url" "$(cat "$1.cwd" 2>/dev/null)" "$2" 2>/dev/null; }

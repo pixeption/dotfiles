@@ -1,8 +1,9 @@
 # Plan state in Markdown
 
-Every plan keeps its state in committed Markdown beside its doc, since the work tool stores no
-plans; its tickets, selection and deferral go through `work` (SKILL.md "The work tool"). Dispatch,
-acceptance and handoff stay in SKILL.md.
+Every plan keeps its state in Markdown in its store folder, `<store>/plans/<stem>/` (`plan` skill
+"File name"), never committed, since the work tool's tickets hold no plans; its tickets, selection
+and deferral go through `work` (SKILL.md "The work tool"). Dispatch, acceptance and handoff stay in
+SKILL.md.
 
 ## Unblock and select
 
@@ -15,13 +16,17 @@ priority order, then highest severity first, filling from the next group or area
 out. Before planning, a `bee-scout` checks the selected tickets against the history and the
 current code, since a ticket can outlive its fix: one already done is closed (`work close <ID>
 --drop "done in <sha>"`), one duplicating an open ticket is merged (`--dup`), and the next
-eligible ticket takes its place. A selected ticket whose body holds `Plan: <plan>.md`, naming a
+eligible ticket takes its place. A selected ticket whose body holds `Plan: <stem>`, naming a
 `ready` plan, brings that plan into the round (SKILL.md "Round" step 3).
 
 ## Deferral bookkeeping
 
 SKILL.md "Round" step 3: undoing a deferred set preserves plan, status, log and ticket
-bookkeeping. Release each deferred item's ticket with `work release <ID> --defer "<what landed,
+bookkeeping. A deferred item with unlanded work keeps it on `keep/<item>`: confirm the branch
+contains the lane tip (`git -C <lane> merge-base --is-ancestor HEAD keep/<item>`), then return the
+clean, editor-stopped lane by detaching it at the target tip under the repo's lane guard (its
+`lane_tool`'s `reserve`, where `.bees/config.json` names one), since a lane left on its task branch
+is in use. Release or defer the ticket separately: release each deferred item's ticket with `work release <ID> --defer "<what landed,
 the blocker and last output, open Fixes, any unanswered question, its keep/ branch>"`, remove its
 Fixes lines from status and its entries from the gates, and log `defer: <item> — <reason>`.
 
@@ -34,27 +39,27 @@ rows skip planning"](../SKILL.md#small-rows-skip-planning).
 
 ## Status file, log and landing
 
-A plan keeps state in `<plan>.status.md`, a copy of [`templates/status.md`](../templates/status.md),
-and `<plan>.log.md`, committed, nothing derived. The status file holds only unfinished work: a
+A plan keeps state in its folder's `status.md`, a copy of [`templates/status.md`](../templates/status.md),
+and `log.md`, store files, nothing derived. The status file holds only unfinished work: a
 line whose work is done is deleted, never struck or marked ✅, because the checklist, the log and
 `git log --grep` already record it and a growing file is reread every session. `Next` lists only
 `<ID> after <IDs>`; a note for a later unit's brief goes into that unit's plan section.
 
 Once a hand-back is accepted (SKILL.md "Status and acceptance"), land it as a `run_in_background`
 Bash call, since its reruns take minutes and a foreground landing idles every slot, by the
-repository's lane-integration step (marking `<ID>=✅ <count>`,
-which folds the plan, `<plan>.status.md` and the log into the item commit; a target checkout holding uncommitted edits, such as the owner's in
-`~/.config`: run `"$HOME/.claude/skills/bees/scripts/bees-land-dirty" <repo> <sha> --fold-plan <plan>`, never stash, reset or cherry-pick there,
-since those refuse or discard the edits); log the landing accept using plan "Log", including landed <new> and
-ending with cost <n> tokens or cost $<n>, write `<ID> · landed <new> · review <out-file>` in Now until its `review:`
-line is logged, and `reuse` the lane at once. Start its review (SKILL.md "Status and acceptance")
+repository's lane-integration step over `"$HOME/.claude/skills/bees/scripts/bees-land" <target-checkout> <lane> [--push] [message]`:
+it rebases the lane onto the target, squashes it into one commit, keeps a target's uncommitted
+edits (such as the owner's in `~/.config`) and leaves the lane detached at the squash, landed and
+ready for its next unit; never stash, reset or cherry-pick in a target, since those refuse or
+discard the edits. Then mark the item's row `✅` in `plan.md`, log the landing accept using plan "Log", including landed <new> and
+ending with cost <n> tokens or cost $<n>, and write `<ID> · landed <new> · review <out-file>` in Now until its `review:`
+line is logged. Start its review (SKILL.md "Status and acceptance")
 and log `[<ID>] review: <new> <clean | findings <ids> → Fixes> (<file>)`.
 
-**Commit cadence**: one commit per item, plan files folded into its landing. Never commit the
-plan, status file or log yourself: a handoff, dispatch, review line, decision, accept line,
-Resources or Now/Next edit stays uncommitted in integration and rides the next landing, since a
-commit per edit buries the landings in the history. When the session stops (an owner wait, `ready`
-or the close), run `"$HOME/.claude/skills/bees/scripts/bees-round" checkpoint <ctx> "<reason>"` once: the one docs-only commit, by path.
+**No plan commits**: one commit per item, holding only its code. The plan, status file, log and
+`work/` are store files, edited in place and never committed or folded into a landing, so a handoff,
+dispatch, review line, decision, accept line, Resources or Now/Next edit is saved when written and a
+stopping session has nothing to commit.
 
 ## Fixes lines
 

@@ -14,14 +14,13 @@ handoff needs only the preflight.
 ## Planning a plan
 
 A task plan (`plan` skill "Other plan formats") skips this section. SKILL.md "Lifecycle" steps 1–4, from `brief draft` to `ready`; the stage moves at
-each step: change the status file's `Stage:` and commit by path only when stopping for the owner
-or reaching `ready` ([markdown-route.md "Status file, log and landing"](markdown-route.md#status-file-log-and-landing)).
+each step: change the status file's `Stage:` in the store, never committed ([markdown-route.md "Status file, log and landing"](markdown-route.md#status-file-log-and-landing)).
 Each review stage is at most two codex rounds, one discovery and one recheck of the
 fixes, never a round 3. While an owner answer holds the plan, `Stage: waiting on owner`, its
 Blocked line naming the stage it resumes once answered.
 
 0. A ticket is never added to a plan already past `ready`, so the running plan is not disturbed; the next plan picks it up.
-1. `brief draft`: a planner drafts the requirements (`--kind plan-brief`, `--work <plan>.work`)
+1. `brief draft`: a planner drafts the requirements (`--kind plan-brief`, `--work <plan>/work`)
    for the plan the owner named or a round selected (`plan` skill "The brief: requirements"). Each
    requirement states an owner want from the owner's words or an eligible ticket selected through
    `work find --ready`. A want neither source backs is invented work: drop it or route the gap
@@ -75,12 +74,12 @@ turns every external directory into an unanswered ask, denies a newly allowed on
 model id that exists:
 
 ```sh
-~/.claude/skills/codex-implementor/scripts/opencode-preflight -m <model> -C <repo the unit edits> --repo <each other repo the unit reads or edits>...
+~/.claude/skills/codex-implementor/scripts/opencode-preflight -m <model> -C <repo the unit edits> --repo <plan> --repo <each other repo the unit reads or edits>...
 ```
 
 Exit 0 = the server is up, carries the fence, lists the model, and every `--repo` outside `-C` is
 inside the fence (as given and symlink-resolved; the last matching rule wins). A repo you do not
-pass is unchecked, so pass the plan's repo and every sibling the brief names, as absolute paths.
+pass is unchecked, so pass the plan's repo, the plan folder and every sibling the brief names, as absolute paths.
 A failure restarts an idle server and checks again; a busy server is never restarted, but a wedged
 one (its session listing never answers) is idle once no round is attached. What still
 fails names the path to allow in `opencode.jsonc` — an owner edit; their reviews are skipped and
@@ -98,27 +97,28 @@ after any gate runner has handed back and exited:
    the landed commits
    (`git log --grep` of each item ID) and the log's
    `Deviation:` lines, by the verbatim prompt
-   `~/.claude/skills/codex-review/templates/alignment-audit-prompt.txt`: `~/.claude/skills/codex-implementor/scripts/codex-round review -e
-   high -u AUDIT -o <plan>.work/review-AUDIT-r1.txt`, one discovery round, no recheck. When codex
+   `~/.claude/skills/codex-review/templates/alignment-audit-prompt.txt`: `~/.claude/skills/codex-implementor/scripts/codex-round review --repo <plan> -e
+   high -u AUDIT -o <plan>/work/review-AUDIT-r1.txt`, one discovery round, no recheck. When codex
    is unavailable it is never skipped: a `bee-opus-high` runs it from
-   `~/.claude/skills/bees/scripts/bees-brief --work <plan>.work --kind review --units AUDIT`, stdin pointing at that prompt and naming the target
+   `~/.claude/skills/bees/scripts/bees-brief --work <plan>/work --kind review --units AUDIT`, stdin pointing at that prompt and naming the target
    SHA, rules, commits and log. Route each `AL-<n>` finding, never fix it: one a rule backs → a
    finding naming its Rules (SKILL.md "Intake"); one no rule covers → a finding with Rules `none`, or a question only when the owner must decide (SKILL.md "Intake"). Log
    `[AUDIT] review: <n> findings → rows <ids>, Q<ids> (<file>)`.
-1. No lane may still be claimed by this plan's units: land its work, save it to a `keep/` branch
-   and park the lane (SKILL.md "Round" step 3), or release a lane holding none, since only a
-   landing releases a claim; a lane kept for an owner question is named in the report.
-2. Compose the report and keep it in the status file until it is sent.
+1. No lane may still be reserved by this plan's units: land its work, or save it to `keep/<item>`
+   and return the lane detached at the target tip ([markdown-route.md "Deferral bookkeeping"](markdown-route.md#deferral-bookkeeping)),
+   then release the lane's reservation; a lane kept for an owner question is named in the report.
+2. Run the open-ticket check of `plan` skill "Deleting a plan", then compose the report, naming any
+   hold it found, and keep it in the status file until it is sent.
 3. Stop the OpenCode server with `opencode-preflight --stop`, which stops only an idle one;
    otherwise record why it remains running.
 4. Send the report.
-5. Make the one close commit by path: the status file's `Stage: closed` and the report under its
-   `## Report`, the report in the body too. Subject: `docs(plans): close <plan> — <one clause>`. On the work tool,
-   then close the plan's task (`work close <ID>`), with any ticket it holds whose changes landed.
+5. On the work tool, close the plan's task (`work close <ID>`), with any ticket it holds whose
+   changes landed.
+6. Delete the plan folder, `work/` included (`plan` skill "Deleting a plan"), unless step 2 found an
+   open ticket linking into it: then the folder stays for the owner. No commit records the close.
 
-The plan's files and its `.work/` stay until the owner asks to delete them (`plan` skill "Deleting
-a plan"). Before step 5, Now names the next unfinished close step; after it no close action remains, and
-the close commit is the durable completion record.
+Until the folder is deleted, Now names the next unfinished close step. The sent report, the closed
+task and the landed commits are the durable completion record.
 
 The report (about 10 lines) comes from the checklist, the status file and the log: the items
 landed with their SHAs (`git log --grep '<ID>'`); the findings and their fix units (the log's

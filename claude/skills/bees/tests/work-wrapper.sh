@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The real bees-brief, bees-watch and bees-round entry points through the skill's work
 # wrapper and the real tool, a clone of TOOL_REPO's main (default ~/code/bees-work): a plan runs on
-# its Markdown files and never touches the store, and a plan-less entry is briefed from and recorded
+# its Markdown folder in the store and never touches a ticket record, and a plan-less entry is briefed from and recorded
 # on the tool. HOME, the launcher cache and the tool repo live in a throwaway directory, so nothing
 # outside it changes.
 set -uo pipefail
@@ -19,19 +19,20 @@ fixture() { git init -q -b main "$1" && git -C "$1" commit -q --allow-empty -m i
 out=$(HOME="$TMP/nohome" "$SCRIPTS/work" help 2>&1); code=$?
 check wrapper-names-the-missing-launcher '[ $code == 127 ] && [[ $out == *"$TOOL_REPO/tools/install.sh"* ]]' "exit $code: $out"
 
-# A plan: the brief points at the plan doc, the watch reads the plan's log, and the store is never touched.
+# A plan: the brief points at the plan doc, the watch reads the plan's log, and no ticket record is touched.
 P="$TMP/plan-repo"; fixture "$P"; register "$P"
-printf '# Plan\n\n## Requirements\n\n| R1 | must |\n\n## Items\n\n### U-01 · first\n\nSECTION-BODY\n' > "$P/plan.md"
-out=$(cd "$P" && printf 'Objective: test.\n' | "$SCRIPTS/bees-brief" --plan plan.md --units U-01 --kind impl 2>&1); code=$?
+PD="$STORES/plan-repo/plans/12-08-p"; mkdir -p "$PD"
+printf '# Plan\n\n## Requirements\n\n| R1 | must |\n\n## Items\n\n### U-01 · first\n\nSECTION-BODY\n' > "$PD/plan.md"
+out=$(cd "$P" && printf 'Objective: test.\n' | "$SCRIPTS/bees-brief" --plan "$PD" --units U-01 --kind impl 2>&1); code=$?
 pb=$(head -1 <<<"$out" | sed 's/ · .*//')
-check plan-brief-points-at-the-doc '[ $code == 0 ] && [ "$(dirname "$pb")" -ef "$P/plan.work" ] && grep -q SECTION-BODY <(eval "$(grep -m1 "sed -En .*U-01" "$pb")")' "exit $code: $out"
-: > "$P/plan.work/review-X-r1.txt"; echo '{}' > "$P/plan.work/review-X-r1.txt.usage"; : > "$P/plan.work/review-X-r1.txt.log"
-out=$(cd "$P" && "$SCRIPTS/bees-watch" --dir plan.work --url http://127.0.0.1:9 2>&1); code=$?
+check plan-brief-points-at-the-doc '[ $code == 0 ] && [ "$(dirname "$pb")" -ef "$PD/work" ] && grep -q SECTION-BODY <(eval "$(grep -m1 "sed -En .*U-01" "$pb")")' "exit $code: $out"
+: > "$PD/work/review-X-r1.txt"; echo '{}' > "$PD/work/review-X-r1.txt.usage"; : > "$PD/work/review-X-r1.txt.log"
+out=$(cd "$P" && "$SCRIPTS/bees-watch" --dir "$PD/work" --url http://127.0.0.1:9 2>&1); code=$?
 check plan-watch-flags-unreviewed '[ $code == 1 ] && grep -q "^review-X-r1.txt: failed" <<<"$out"' "exit $code: $out"
-echo '- [X] review: abc clean' > "$P/plan.log.md"
-out=$(cd "$P" && "$SCRIPTS/bees-watch" --dir plan.work --url http://127.0.0.1:9 2>&1); code=$?
+echo '- [X] review: abc clean' > "$PD/log.md"
+out=$(cd "$P" && "$SCRIPTS/bees-watch" --dir "$PD/work" --url http://127.0.0.1:9 2>&1); code=$?
 check plan-watch-hides-reviewed '[ $code == 0 ] && grep -q hidden <<<"$out"' "exit $code: $out"
-check plan-touches-no-store '[ -z "$(ls -A "$STORES/plan-repo")" ]' "$(ls -A "$STORES/plan-repo")"
+check plan-touches-no-ticket-record '[ "$(ls -A "$STORES/plan-repo")" == plans ]' "$(ls -A "$STORES/plan-repo")"
 
 # A plan-less entry: the brief points at the entry and its spec; the orchestrator attaches the report.
 E="$TMP/entry"; fixture "$E"; register "$E"
@@ -59,7 +60,7 @@ id=$(filed CROSS)
 "$SCRIPTS/bees-round" new x --work-repo "$E" --entry "$id" --repo "$C" --branch bx >/dev/null || bad "bees-round new cross-repo"
 entry_acceptance() { # entry_acceptance <kind> <prompt>: looks up the entry and UI-1, and points at no item section, Covers or Tests field
   local f=$2
-  check "entry-$1-takes-the-entry-and-its-specs" 'grep -q "/scripts/work show $id\$" "$f" && grep -q "/scripts/work show UI-1\$" "$f" && ! grep -qiE "item.s? section|unit-section|Covers|Tests field" "$f"' "$(grep -iE "work show|section|Covers|Tests field" "$f")"
+  check "entry-$1-takes-the-entry-and-its-specs" 'grep -q "/scripts/work show $id\$" "$f" && grep -q "/scripts/work show UI-1\$" "$f" && ! grep -qE "[Ii]tem.s? section|[Uu]nit-section|Covers|Tests field" "$f"' "$(grep -iE "work show|section|Covers|Tests field" "$f")"
 }
 claimed() { work "$E" show "$id" --json | python3 -c 'import json,sys; print(json.load(sys.stdin).get("claim"))'; }
 SHIM="$TMP/shim"; mkdir -p "$SHIM"

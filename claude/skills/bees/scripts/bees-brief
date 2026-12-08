@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
 """Assemble a Claude bee's brief from the unit-specific lines on stdin and the verbatim templates.
 
-  bees-brief --kind {impl,review,advise,run} (--plan <plan.md> | --work <dir>) --units <IDs>
-  bees-brief --kind plan-expand --plan <plan.md> --units <IDs>
+  bees-brief --kind {impl,review,advise,run} (--plan <plan> | --work <dir>) --units <IDs>
+  bees-brief --kind plan-expand --plan <plan> --units <IDs>
   bees-brief --kind {fix,recheck} --work <dir> --units <IDs>
-  bees-brief --kind plan-brief --plan <plan.md> --units <IDs>
-  bees-brief --kind plan-brief --work <plan.work> [--units <IDs>]
+  bees-brief --kind plan-brief --plan <plan> --units <IDs>
+  bees-brief --kind plan-brief --work <plan>/work [--units <IDs>]
   bees-brief --kind {impl,fix,review,recheck,advise} --entry <ID> [--units <IDs>]
              [--include <file> --set 'lane=lane-1' --set 'task branch=…' …] < unit-lines
 
-Writes <plan>.work/brief-<units>-<kind>-r<N>.txt and prints the file to read, then ` · <N> lines`
+<plan> is the absolute plan folder <store>/plans/<stem>, holding plan.md and work/; the brief's paths
+never depend on the cwd, which stays the work repo.
+Writes <plan>/work/brief-<units>-<kind>-r<N>.txt and prints the file to read, then ` · <N> lines`
 (a codex round's -p), and the hand-off line naming it once. The
 brief is: stdin, the units line (BEES order), a pointer to each unit's plan section, each --include
 with its <placeholders> filled by --set, the role's standing rules with the shared reading rules
@@ -29,7 +31,7 @@ stdin may be empty, since the ticket is the context.
 --kind run runs the commands stdin names (slot, target SHA, commands): no plan section, only
 codex-implementor's run contract.
 --kind fix and --kind recheck take --work when not using --entry, since a fix unit has no plan section of its own; a
-fix unit <item>-fix<n> whose plan (the .md beside <plan>.work) has the item's section points at
+fix unit <item>-fix<n> whose plan (the plan.md beside <plan>/work) has the item's section points at
 that section as its acceptance, as --plan would, while
 a gate repair (GATE-<n>-fix<m>, a row with no section) or an audit points at none. A fix's stdin
 needs Fixes: and Filter: lines and Review: (the review report and finding ids; the original item's
@@ -233,11 +235,13 @@ if a.entry and a.kind not in ENTRY_KINDS:
     fail(f"--entry is for --kind {', '.join(ENTRY_KINDS)}: other kinds need a plan")
 lone_advise = bool(a.entry) and a.kind == "advise"
 fresh_plan_brief = bool(a.work) and a.kind == "plan-brief"
-a.units = a.units or a.entry or (pathlib.Path(a.work).stem if fresh_plan_brief else None)
+a.units = a.units or a.entry or (pathlib.Path(a.work).resolve().parent.name if fresh_plan_brief else None)
 if not a.units:
     ap.error("the following arguments are required: --units")
 if not a.entry:
-    a.plan, a.work = (pathlib.Path(p) if p else None for p in (a.plan, a.work))
+    a.plan, a.work = (pathlib.Path(p).resolve() if p else None for p in (a.plan, a.work))
+if a.plan and not (a.plan / "plan.md").is_file():
+    fail(f"--plan {a.plan} is no plan folder holding plan.md")
 units = a.units.split(",")
 if "" in units or len(set(units)) != len(units):
     fail("--units takes distinct comma-separated unit IDs")
@@ -247,23 +251,23 @@ if a.round < 1:
     fail("--round starts at 1")
 wrong_form = a.plan and a.kind in WORK_ONLY
 if wrong_form and a.kind != "fix":
-    fail(f"--kind {a.kind} takes --work <plan>.work, not --plan: a fix unit has no plan section")
+    fail(f"--kind {a.kind} takes --work <plan>/work, not --plan: a fix unit has no plan section")
 if a.kind == "fix":
     body = sys.stdin.read().strip()
     missing = missing_fix_labels(body)
-    problems = (["takes --work <plan>.work, not --plan"] if wrong_form else []) + ([f"needs {', '.join(missing)} on stdin"] if missing else [])
+    problems = (["takes --work <plan>/work, not --plan"] if wrong_form else []) + ([f"needs {', '.join(missing)} on stdin"] if missing else [])
     if problems:
         fail(f"--kind fix {'; '.join(problems)}")
-plan_file, sections, plan_text = a.plan, None, ""
+plan_file, sections, plan_text = a.plan and a.plan / "plan.md", None, ""
 if a.plan and a.kind != "run":
-    plan_text = read(a.plan)
+    plan_text = read(plan_file)
     creates = a.kind == "plan-expand" and REQUIREMENTS.search(plan_text)
     missing = [] if creates else [u for u in units if not has_section(plan_text, u)]
     if missing:
-        fail(f"{a.plan}: no '### <ID> · ' section for {', '.join(missing)} (one more '#' per sub-item level)")
+        fail(f"{plan_file}: no '### <ID> · ' section for {', '.join(missing)} (one more '#' per sub-item level)")
     sections = units
 elif a.work and a.kind in WORK_ONLY:
-    plan_file = a.work.with_suffix(".md")
+    plan_file = a.work.parent / "plan.md"
     plan_text = read(plan_file) if plan_file.is_file() else ""
     items = [m[1] for u in units if (m := FIX_UNIT.fullmatch(u))]
     if len(items) == len(units) and all(has_section(plan_text, i) for i in items):
@@ -274,7 +278,7 @@ has_requirements = bool(REQUIREMENTS.search(plan_text))
 role = ROLE[a.kind]
 name = f"{'_'.join(units)}-{a.kind}-r{a.round}"
 entry = json.loads(work("show", a.entry, "--json")) if a.entry else {}
-brief_dir = entry_scratch() if a.entry else (a.work or a.plan.with_suffix(".work")).resolve()
+brief_dir = entry_scratch() if a.entry else a.work or a.plan / "work"
 brief, report = brief_dir / f"brief-{name}.txt", brief_dir / f"report-{name}.md"
 stored = {pathlib.PurePath(n).name for n in entry.get("attachments", [])} | {p.name for p in brief_dir.glob("*")}
 if brief.name in stored:

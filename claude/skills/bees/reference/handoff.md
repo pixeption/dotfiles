@@ -26,22 +26,23 @@ successor could only wait and the relay pays every report twice.
 - [ ] Every owner rule that still applies is carried in the owner's own words, never
       paraphrased: a priority stays an ordering, never a list of entries to leave, since the
       successor acts on the words it reads.
-- [ ] Status file current (`<plan>.status.md`): Now, Next, Blocked, Resources, Rules, Fixes, so
+- [ ] Status file current (`<plan>/status.md`): Now, Next, Blocked, Resources, Rules, Fixes, so
       the successor needs nothing from this tab, and every finished line deleted (bees "Status
       and acceptance"). Each running unit's Now line ends `· in flight`, naming its out-file for a
       codex round. Resources names each lane's holder and
       editor/Play-mode state, each repo's branch, HEAD and uncommitted paths (owner WIP named),
       accepted-but-unintegrated ranges and each kept codex session; Rules holds the owner rules,
       in place; no environment lines — the successor re-runs machine checks.
-- [ ] `git diff --numstat -- <plan>.md`: a handoff edits at most the checklist, so
-      more deletions than those edits mean a truncated write — restore the plan before spawning.
+- [ ] `<plan>/plan.md` is whole: `wc -l` no lower than when this session first read it, and its last
+      section still ends the file, since a handoff edits at most the checklist and the store keeps
+      no history; a truncated write is restored before spawning.
 - [ ] Without a plan (a plan-less ticket on [the work tool](../SKILL.md#the-work-tool)): write a
       handoff file outside the repo (`mktemp -t bees-handoff`) holding the ticket IDs; for each
       in-flight unit, its lane and out-file or report path; this relay's name; and the owner rules
       no ticket records — and pass it by path. An owner question stays an ASK on its ticket (briefs
       "Consults"), never a handoff note, since only an ASK reaches the owner on the board.
-- [ ] Log `handoff: <tab name>` without committing and follow the commit-cadence link in SKILL.md
-      "Status and acceptance".
+- [ ] Log `handoff: <tab name>` in `<plan>/log.md`; nothing is committed (markdown-route.md
+      "Status file, log and landing").
 - [ ] Spawn the successor (below) and confirm it is up (ListAgents shows its name).
 - [ ] Become the relay ("Relaying") until every `in flight` unit is forwarded.
 ```
@@ -52,7 +53,7 @@ Fill `<plan>` and `<read>` in the template, by the first line for a plan and the
 plan-less tickets, with `entries` the ticket IDs the handoff file names, and pipe it to the handoff script, which reads the brief from stdin and is not on PATH:
 
 ```sh
-plan=docs/plans/<plan>.md read='its checklist and status file, then the lanes (bees Setup)'
+plan=<store>/plans/<stem> read='its plan.md checklist and status.md, then the lanes (bees Setup)'
 plan='the round' read="<handoff file>, then \`work show <ID>\` for each of: $entries, and \`work find --claimed\`"
 sed -e "s|<plan>|$plan|g" -e "s|<read>|$read|g" ~/.claude/skills/bees/templates/successor-brief.txt |
   ~/.claude/skills/handoff/scripts/spawn-handoff.sh --cwd <repo> --task "${plan##*/} continued" --model '<exact current model id>'
@@ -64,7 +65,7 @@ Keep its printed `NAME=`: every relay message goes there.
 
 Once the successor is up it is the only ledger keeper, since two writers of the plan
 files, the claim registry or `integration` conflict. The relay edits nothing — no plan file, no
-`workspace.sh` command, no landing, no dispatch, no review — and only forwards, with `SendMessage`
+lane command, no landing, no dispatch, no review — and only forwards, with `SendMessage`
 to the successor's name:
 
 - **A unit hands back**: relay a role-final hand-back (bees "Watching rounds") as

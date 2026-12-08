@@ -135,10 +135,10 @@ if echo "Pause at 200k context" | has_context_figure && ! echo "/tmp/fixture 3k/
   echo "ok   context-figure ignores mktemp paths"; else echo "FAIL context-figure ignores mktemp paths"; fail=1; fi
 pause_text=$(pause 200 | jq -r .hookSpecificOutput.additionalContext)
 for kind in impl fix; do
-  if [ $kind == impl ]; then where=(--plan "$fixture/plan.md"); in="Objective: contract."
-  else where=(--work "$fixture/plan.work"); in=$'Fixes: x\nFilter: f\nReview: r'; fi
+  if [ $kind == impl ]; then where=(--plan "$fixture"); in="Objective: contract."
+  else where=(--work "$fixture/work"); in=$'Fixes: x\nFilter: f\nReview: r'; fi
   printf '%s\n' "$in" | "$here/../scripts/bees-brief" "${where[@]}" --units X-01 --kind $kind >/dev/null
-  brief="$fixture/plan.work/brief-X-01-$kind-r1.txt"
+  brief="$fixture/work/brief-X-01-$kind-r1.txt"
   missing=""
   [[ $pause_text == *"your standing rules"* && $pause_text != *"Outcome"* ]] || missing+=" hook-text"
   grep -q "^Standing rules:" "$brief" || missing+=" standing-rules"
@@ -146,9 +146,9 @@ for kind in impl fix; do
   if has_context_figure < "$brief"; then missing+=" context-figure"; fi
   if [ -z "$missing" ]; then echo "ok   brief-contract $kind"; else echo "FAIL brief-contract $kind:$missing"; fail=1; fi
 done
-echo "Objective: run." | "$here/../scripts/bees-brief" --work "$fixture/plan.work" --units X-01 --kind run >/dev/null
-brief="$fixture/plan.work/brief-X-01-run-r1.txt"
-if [ "$(tail -n +2 "$brief" | sed '1,/^$/d')" == "$(cat "$here/../../codex-implementor/templates/run-contract.md")" ] && ! grep -q "When the context hook tells you to pause" "$brief"; then
+echo "Objective: run." | "$here/../scripts/bees-brief" --work "$fixture/work" --units X-01 --kind run >/dev/null
+brief="$fixture/work/brief-X-01-run-r1.txt"
+if [ "$(tail -n +2 "$brief" | sed '1,/^$/d')" == "$(cat "$here/../../codex-implementor/templates/run-contract.md")"$'\n\n'"$(cat "$here/../templates/standing-rules-handback.txt")" ] && ! grep -q "When the context hook tells you to pause" "$brief"; then
   echo "ok   brief-contract run is the shared run contract"; else echo "FAIL brief-contract run"; fail=1; fi
 
 exit $fail

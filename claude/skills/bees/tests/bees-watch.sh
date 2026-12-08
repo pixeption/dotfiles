@@ -6,7 +6,7 @@ set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 SCRIPT="$here/../scripts/bees-watch"
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
-W="$TMP/p.work"; LOG="$TMP/p.log.md"; mkdir "$W"
+W="$TMP/p/work"; LOG="$TMP/p/log.md"; mkdir -p "$W"
 fail=0
 
 failed_round() { : > "$W/$1"; echo '{}' > "$W/$1.usage"; : > "$W/$1.log"; }
@@ -35,9 +35,9 @@ if [[ $code == 0 ]] && grep -q '^run.txt: running .* idle' <<<"$out"; then echo 
 else echo "FAIL wedged-server-bounded (exit $code): $out"; fail=1; fi
 
 # A DEAD round never touches the server: a stub curl on PATH records each call.
-mkdir "$TMP/bin" "$TMP/q.work"; printf '#!/bin/sh\necho "$@" >> "%s/curl.calls"\nexit 7\n' "$TMP" > "$TMP/bin/curl"; chmod +x "$TMP/bin/curl"
-d="$TMP/q.work/review-Y-r1.txt"; : > "$d"; echo '{"sessionID": "ses_2"}' > "$d.log"; echo 999999 > "$d.pid"
-out=$(PATH="$TMP/bin:$PATH" "$SCRIPT" --dir "$TMP/q.work" 2>&1)
+mkdir -p "$TMP/bin" "$TMP/q/work"; printf '#!/bin/sh\necho "$@" >> "%s/curl.calls"\nexit 7\n' "$TMP" > "$TMP/bin/curl"; chmod +x "$TMP/bin/curl"
+d="$TMP/q/work/review-Y-r1.txt"; : > "$d"; echo '{"sessionID": "ses_2"}' > "$d.log"; echo 999999 > "$d.pid"
+out=$(PATH="$TMP/bin:$PATH" "$SCRIPT" --dir "$TMP/q/work" 2>&1)
 if [ ! -s "$TMP/curl.calls" ] && grep -q '^review-Y-r1.txt: DEAD' <<<"$out"; then echo "ok   dead-round-no-server-call"
 else echo "FAIL dead-round-no-server-call: $(wc -l < "$TMP/curl.calls" 2>/dev/null) curl call(s): $out"; fail=1; fi
 

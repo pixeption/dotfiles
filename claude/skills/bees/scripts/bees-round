@@ -2,25 +2,25 @@
 # Runs a bees round's commands for one plan or one plan-less entry from a named round context, so
 # no call repeats the repo, plan or entry, branch or out-dir.
 #
-#   bees-round new <ctx> --work-repo <dir> (--plan <plan.md> | --entry <ID>) --branch <prefix> [--out <dir>]
+#   bees-round new <ctx> --work-repo <dir> (--plan <plan folder> | --entry <ID>) --branch <prefix>
 #                  [--repo <dir>] [--base <branch>] [--lanes <dir>] [--effort <e>]
 #   bees-round start <ctx> [--resume] [--round <N>] <item> <lane> [note]
 #   bees-round review <ctx> [--fresh <reason>] [--from <sha>] <unit> <sha> [note]
 #   bees-round recheck <ctx> [--fresh <reason>] [--from <sha>] <unit>-fix<k> <sha> <id>[,<id>…] [--fix-commits <sha>[,<sha>…]]
 #   bees-round reviews <ctx>:<unit>:<sha>…
 #   bees-round attach <ctx> <file>
-#   bees-round checkpoint <ctx> <reason>
 #   bees-round [<cmd>] --help
 #
 # new writes the context <rounds home>/<ctx>; every other command reads only that file, never the
 # environment, and refuses a missing context. <rounds home> is $BEES_ROUND_HOME, else
 # ${XDG_STATE_HOME:-~/.local/state}/bees/rounds, because a context outlives a session, so a
 # successor reuses it. --plan or --entry, exactly one, picks the mode, never inferred: a plan
-# context names the plan's Markdown doc, whose briefs go to <plan>.work, and never calls the tool;
-# an entry context's commands never read a plan. new's defaults:
-#   --out        plan contexts only, and required there; an entry context's out-dir is always
-#                <work repo>/docs/attachments/<ID>, where its bees-brief scratch lives, committed when
-#                the ticket closes, and --out is refused.
+# context names the absolute plan folder <store>/plans/<stem> of the work repo's project
+# (scripts/bees-store.bash), refusing one elsewhere, and never calls the tool; its plan.md, status.md
+# and log.md sit in that folder and its out-dir is the folder's work/, where every brief, report and
+# review lands. An entry context's commands never read a plan; its out-dir is
+# <work repo>/docs/attachments/<ID>, where its bees-brief scratch lives, committed when the ticket
+# closes. new's defaults:
 #   --repo       the work repo; the code repo whose lanes the round switches and reviews.
 #   --base main  the branch a unit's branch starts from and is reviewed against.
 #   --lanes      <repo>/.claude/worktrees, where bees lanes live.
@@ -39,11 +39,20 @@
 # built from templates/round-impl.txt. A fix unit <item>-fix<k> gets a --kind fix brief instead,
 # with start's stdin (its Review:/Fixes:/Filter: lines) after the template. If the brief fails,
 # start deletes the branch it made, switches the lane back and releases a claim it took.
+# A repo whose <repo>/.bees/config.json sets a top-level lane_tool (a path, relative to <repo>) runs
+# start under that tool's lane guard: start passes the lane's canonical absolute path to
+# `<lane_tool> reserve <lane> <token>` before any check or claim, so a lane the tool does not manage
+# or another holder reserved is refused untouched and unclaimed, then switches a fresh start through
+# `reuse <lane> <branch> --base <base> --holder <token>` and every resume through `resume <lane>
+# <branch> --holder <token>`, and releases the guard with `release <lane> <token>` when it ends,
+# a failed release failing start. A failed brief there undoes the switch only while the lane is
+# still clean on the new branch.
 #
 # review briefs a codex review of <start>..<sha> from
-# templates/round-review.txt and runs codex-round over a review worktree keyed <ctx>/<unit>; it
+# templates/round-review.txt and runs codex-round over a review worktree keyed <ctx>/<unit>, with
+# a plan context's folder as --repo, so the preflight checks the plan outside the worktree; it
 # prints <out>/review-<unit>-r<N>.txt, N one past the highest round a stored brief or review of the
-# unit reserves (in <out>, <plan>.work or the entry's attachments), so a round that failed midway is
+# unit reserves (in <out> or the entry's attachments), so a round that failed midway is
 # never reused. review and recheck claim N by creating <out>/review-<unit>-r<N>.txt.reserved
 # exclusively before logging, moving to N+1 while another command holds it, so contexts sharing an
 # out-dir never share a round; the file holds the context's name, so codex-round resumes only
@@ -70,13 +79,8 @@
 # attach, in an entry context only, stores <file> on the entry under its basename with `work attach
 # <ID> <file>` and prints that name, passing its `note: ` lines and diagnostics on to stderr; the orchestrator attaches a worker's report before its review
 # and a handoff before spawning the successor, since a worker never writes work state. A plan's
-# reports already sit in <plan>.work. The verdict and the landing are the orchestrator's: a plan's
+# reports already sit in <plan>/work. The verdict and the landing are the orchestrator's: a plan's
 # `review:` log line and the repository's landing procedure, then `work close` for an entry.
-# checkpoint, in a plan context only, is the one docs-only commit a session makes when it stops (an
-# owner wait, `ready` or the close; reference/markdown-route.md "Status file, log and landing"):
-# it commits the plan, <plan>.status.md and <plan>.log.md, by path, in the plan's repo as
-# `docs(plans): <plan> — checkpoint: <reason>`, leaving every other staged or unstaged change, and
-# prints the commit, or `nothing to checkpoint` when those files match HEAD.
 # bees-round runs every `work` call from the work repo.
 #
 # Output: a command logs to <out>/<cmd>-<unit>-r<N>.log, or to <rounds home>/failed/<ctx>-<cmd>.log
@@ -86,6 +90,7 @@
 # <path>` and exits <n>, or without `; log` when the log cannot be written.
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
+. "$here/bees-store.bash"
 templates="$(dirname "$here")/templates"
 home="${BEES_ROUND_HOME:-${XDG_STATE_HOME:-$HOME/.local/state}/bees/rounds}"
 keys="WORK_REPO PLAN ENTRY BRANCH OUT REPO BASE LANES EFFORT"
@@ -154,25 +159,31 @@ sys.stdout.write(t)' "$@"
 }
 
 cmd_new() {
-  local ctx=$1 WORK_REPO="" PLAN="" ENTRY="" BRANCH="" OUT="" REPO="" BASE=main LANES="" EFFORT="" k
+  local ctx=$1 WORK_REPO="" PLAN="" ENTRY="" BRANCH="" OUT="" REPO="" BASE=main LANES="" EFFORT="" k store
   shift
   while [ $# -gt 0 ]; do
     [ $# -ge 2 ] || refuse 2 "new: $1 needs a value"
     case $1 in
-      --work-repo) WORK_REPO=$2 ;; --plan) PLAN=$2 ;; --entry) ENTRY=$2 ;; --branch) BRANCH=$2 ;; --out) OUT=$2 ;;
+      --work-repo) WORK_REPO=$2 ;; --plan) PLAN=$2 ;; --entry) ENTRY=$2 ;; --branch) BRANCH=$2 ;;
       --repo) REPO=$2 ;; --base) BASE=$2 ;; --lanes) LANES=$2 ;;
       --effort) EFFORT=$2 ;;
       *) refuse 2 "new: unknown option $1" ;;
     esac
     shift 2
   done
-  [ -n "$WORK_REPO" ] && [ "${PLAN:+1}${ENTRY:+1}" = 1 ] && [ -n "$BRANCH" ] && [ -n "$OUT$ENTRY" ] ||
-    refuse 2 "new needs --work-repo, exactly one of --plan and --entry, --branch, and --out for a plan"
+  [ -n "$WORK_REPO" ] && [ "${PLAN:+1}${ENTRY:+1}" = 1 ] && [ -n "$BRANCH" ] ||
+    refuse 2 "new needs --work-repo, exactly one of --plan and --entry, and --branch"
   WORK_REPO=$(cd "$WORK_REPO" && pwd) || refuse 2 "new: no work repo $WORK_REPO"
-  if [ -n "$ENTRY" ]; then [ -z "$OUT" ] || refuse 2 "new: --out is only for plan contexts"; OUT="$WORK_REPO/docs/attachments/$ENTRY"; fi
   REPO=$(cd "${REPO:-$WORK_REPO}" && pwd) || refuse 2 "new: no repo $REPO"
-  [ -z "$PLAN" ] || [[ $PLAN == *.md && -f $PLAN ]] || refuse 2 "new: --plan $PLAN is no plan .md file"
-  [ -z "$PLAN" ] || PLAN=$(cd "$(dirname "$PLAN")" && pwd)/${PLAN##*/}
+  if [ -n "$ENTRY" ]; then
+    OUT="$WORK_REPO/docs/attachments/$ENTRY"
+  else
+    [[ $PLAN == /* && -f $PLAN/plan.md ]] || refuse 2 "new: --plan $PLAN is no absolute plan folder holding plan.md"
+    store=$(bees_store "$WORK_REPO" 2>&1) || refuse 2 "new: $store"
+    PLAN=$(cd "$PLAN" && pwd)
+    [ "${PLAN%/*}" -ef "$store/plans" ] || refuse 2 "new: --plan $PLAN is not in $store/plans, the work repo's plans"
+    OUT="$PLAN/work"
+  fi
   OUT=$(mkdir -p "$OUT" && cd "$OUT" && pwd) || refuse 2 "new: cannot create out-dir $OUT"
   [ -z "$LANES" ] || LANES=$(cd "$LANES" && pwd) || refuse 2 "new: cannot resolve --lanes to a directory"
   LANES=${LANES:-$REPO/.claude/worktrees}
@@ -202,12 +213,9 @@ last_round() { # last_round <unit>: the highest N of this context's <out>/review
     max_round "s/^review-$(unit_re "$1")-r([0-9]+)\.txt$/\1/p"
 }
 work_in() { (cd "$WORK_REPO" && "$here/work" "$@"); }
-stored_names() { # the names this context keeps outside <out>: the plan's .work files or the entry's attachments
-  if [ -n "$ENTRY" ]; then
-    work_in show "$ENTRY" --json | python3 -c 'import json,os,sys; print(*map(os.path.basename, json.load(sys.stdin).get("attachments", [])), sep="\n")'
-  else
-    local f; for f in "${PLAN%.md}.work"/*; do [ ! -e "$f" ] || echo "${f##*/}"; done
-  fi
+stored_names() { # the names an entry context keeps outside <out>: its attachments; a plan keeps all in <out>
+  [ -n "$ENTRY" ] || return 0
+  work_in show "$ENTRY" --json | python3 -c 'import json,os,sys; print(*map(os.path.basename, json.load(sys.stdin).get("attachments", [])), sep="\n")'
 }
 next_round() { # next_round <unit>: one past the highest round a stored brief, review or its codex sidecar reserves
   local u; u=$(unit_re "$1")
@@ -225,7 +233,7 @@ reserve() { # reserve <unit>: sets round to the next round no other command hold
 
 codex_review() { # codex_review <unit> <sha> <brief> [codex-round args…]: prints the out-file
   local out="$OUT/review-$1-r$round.txt"
-  "$here/bees-review-worktree" --key "$ctx/$1" "$REPO" "$2" "$codex_round" review -C {} -p "$3" -u "$1" -o "$out" "${@:4}" ${EFFORT:+-e "$EFFORT"} || return
+  "$here/bees-review-worktree" --key "$ctx/$1" "$REPO" "$2" "$codex_round" review -C {} ${PLAN:+--repo "$PLAN"} -p "$3" -u "$1" -o "$out" "${@:4}" ${EFFORT:+-e "$EFFORT"} || return
   [ -f "$out" ] || { echo "codex-round wrote no $out"; return 1; }
   echo "$out"
 }
@@ -251,18 +259,47 @@ restore_prev() { # restore_prev: switches the lane back to $prev, a branch ref o
   else git -C "$wt" switch -q --detach "$prev"; fi
 }
 
+lane_tool_of() { # lane_tool_of <repo>: the lane_tool of <repo>/.bees/config.json, resolved against <repo>; empty when unset
+  local f="$1/.bees/config.json" t
+  [ -f "$f" ] || return 0
+  t=$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1])).get("lane_tool") or "")' "$f") || return
+  [ -z "$t" ] || [[ $t == /* ]] || t="$1/$t"
+  printf '%s' "$t"
+}
+
+release_guard() { # release_guard <lane tool> <lane> <holder>: start's EXIT trap; a failed release fails start
+  local status=$? out
+  out=$("$1" release "$2" "$3" 2>&1) && return
+  echo "start: $1 could not release $2 from $3: $out" >&2
+  [ "$status" -ne 0 ] || exit 1
+}
+
+still_on_branch() { [ "$(git -C "$wt" branch --show-current)" = "$branch" ] && [ -z "$(git -C "$wt" status --porcelain)" ]; }
+
+switch_new() { # switch_new: puts the lane on a new $branch off $BASE, through the lane tool when the repo has one
+  if [ -n "$lane_tool" ]; then "$lane_tool" reuse "$wt" "$branch" --base "$BASE" --holder "$token"
+  else git -C "$wt" switch -c "$branch" "$BASE"; fi
+}
+
 undo_start() { # undo_start: puts the lane back on $prev, deletes $branch and releases the entry's claim
-  restore_prev && git -C "$wt" branch -q -D "$branch" ||
-    echo "start: could not restore $wt to $prev and delete $branch" >&2
+  if [ -n "$lane_tool" ] && ! still_on_branch; then echo "start: left $wt as it is, since it is no longer clean on $branch" >&2
+  else restore_prev && git -C "$wt" branch -q -D "$branch" || echo "start: could not restore $wt to $prev and delete $branch" >&2; fi
   [ -z "$ENTRY" ] || work_in release "$ENTRY" >&2 || echo "start: could not release $ENTRY" >&2
 }
 
 cmd_start() {
-  local item=$1 lane=$2 note=${3:-} wt="$LANES/$2" branch="$BRANCH/$1" status path dirty prev kind=impl brief_scope=("${scope[@]}")
-  if [[ $item =~ -fix[0-9]+$ ]]; then kind=fix; [ -n "$ENTRY" ] || brief_scope=(--work "${PLAN%.md}.work"); fi
+  local item=$1 lane=$2 note=${3:-} wt="$LANES/$2" branch="$BRANCH/$1" status path dirty prev kind=impl brief_scope=("${scope[@]}") lane_tool token="bees-round-start-$$"
+  if [[ $item =~ -fix[0-9]+$ ]]; then kind=fix; [ -n "$ENTRY" ] || brief_scope=(--work "$OUT"); fi
   [ -z "$ENTRY" ] || [ "$item" = "$ENTRY" ] || { [ "$kind" = fix ] && [ "${item%-fix*}" = "$ENTRY" ]; } || refuse 2 "start: $item is not the context's entry $ENTRY"
   need git python3 sed awk "$here/bees-brief" "$templates/round-impl.txt"
   [ -z "$ENTRY" ] || need "$here/work"
+  lane_tool=$(lane_tool_of "$REPO") || refuse 2 "start: cannot read lane_tool from $REPO/.bees/config.json"
+  if [ -n "$lane_tool" ]; then
+    [ -x "$lane_tool" ] || refuse 127 "missing dependency $lane_tool, the lane_tool of $REPO/.bees/config.json"
+    wt=$(cd "$wt" 2>/dev/null && pwd -P) || refuse 2 "start: no lane $wt"
+    "$lane_tool" reserve "$wt" "$token" || refuse 2 "start: $lane_tool refused to reserve $wt"
+    trap "release_guard $(printf '%q ' "$lane_tool" "$wt" "$token")" EXIT
+  fi
   [ "$(git -C "$wt" rev-parse --show-toplevel 2>/dev/null)" -ef "$wt" ] && [ "$(common_dir "$wt")" = "$(common_dir "$REPO")" ] ||
     refuse 2 "start: $wt is not a worktree of $REPO"
   dirty=$(git -C "$wt" status --porcelain) && [ -z "$dirty" ] || refuse 2 "start: lane $wt has uncommitted changes or no readable status"
@@ -272,15 +309,16 @@ cmd_start() {
       branch=$current
     else
       git -C "$wt" rev-parse -q --verify "refs/heads/$branch" >/dev/null || refuse 2 "start: no local branch $branch to resume"
-      git -C "$wt" switch --no-guess "$branch" || return
+      [ -n "$lane_tool" ] || git -C "$wt" switch --no-guess "$branch" || return
     fi
+    [ -z "$lane_tool" ] || "$lane_tool" resume "$wt" "$branch" --holder "$token" || return
   else
     prev=$(git -C "$wt" symbolic-ref -q HEAD || git -C "$wt" rev-parse HEAD)
     git -C "$wt" rev-parse -q --verify "$BASE^{commit}" >/dev/null || refuse 2 "start: base $BASE does not resolve"
     ! git -C "$wt" rev-parse -q --verify "refs/heads/$branch" >/dev/null ||
       refuse 2 "start: branch $branch already exists; continue it with start --resume"
     [ -z "$ENTRY" ] || work_in claim "$ENTRY" "lane $lane" || return
-    git -C "$wt" switch -c "$branch" "$BASE" || {
+    switch_new || {
       status=$?
       [ -n "$ENTRY" ] || return "$status"
       work_in release "$ENTRY" ||
@@ -348,7 +386,7 @@ stop_reviews() { # stop_reviews <status>: ends and reaps every review's process 
 }
 
 cmd_recheck() {
-  local fix=$1 ids=$3 commits=${5:-} unit=${1%-fix*} sha base m path out="$OUT/review-$1-r$round.txt" where=(--work "${PLAN%.md}.work")
+  local fix=$1 ids=$3 commits=${5:-} unit=${1%-fix*} sha base m path out="$OUT/review-$1-r$round.txt" where=(--work "$OUT")
   [ -z "$ENTRY" ] || where=(--entry "$ENTRY")
   need_review round-recheck.txt
   m=$(last_round "$unit")
@@ -372,15 +410,6 @@ cmd_attach() {
   echo "${1##*/}"
 }
 
-cmd_checkpoint() {
-  local dir=${PLAN%/*} name=${PLAN##*/} files=() f
-  [ -f "$PLAN" ] || refuse 2 "checkpoint: missing plan $PLAN; recreate the context with bees-round new"
-  for f in "$PLAN" "${PLAN%.md}.status.md" "${PLAN%.md}.log.md"; do [ ! -e "$f" ] || files+=("$f"); done
-  git -C "$dir" add -- "${files[@]}" || return 1
-  if git -C "$dir" diff --cached --quiet HEAD -- "${files[@]}"; then echo "nothing to checkpoint"; return 0; fi
-  git -C "$dir" commit -q -m "docs(plans): ${name%.md} — checkpoint: $1" -- "${files[@]}" || return 1
-  git -C "$dir" rev-parse HEAD
-}
 
 enter() { # enter <cmd> <ctx> <args ok: 1|0> <usage> [entry]: loads the context, an entry context when asked, else fails with a log under failed/
   local failed="$home/failed/$2-$1.log" why
@@ -388,12 +417,12 @@ enter() { # enter <cmd> <ctx> <args ok: 1|0> <usage> [entry]: loads the context,
   scope=(--plan "$PLAN"); [ -z "$ENTRY" ] || scope=(--entry "$ENTRY")
   [ "$3" -eq 1 ] || logged "$1" "$failed" refuse 2 "$1: usage: bees-round $1 <ctx> $4"
   [ "${5:-}" != entry ] || [ -n "$ENTRY" ] ||
-    logged "$1" "$failed" refuse 2 "$1: $2 is a plan context, whose reports already sit in <plan>.work; $1 needs an entry context"
+    logged "$1" "$failed" refuse 2 "$1: $2 is a plan context, whose reports already sit in <plan>/work; $1 needs an entry context"
 }
 
-[[ ${2:-} != -h && ${2:-} != --help ]] || { case $1 in new|start|review|recheck|reviews|attach|checkpoint) usage "$1"; exit 0 ;; *) usage >&2; exit 2 ;; esac; }
+[[ ${2:-} != -h && ${2:-} != --help ]] || { case $1 in new|start|review|recheck|reviews|attach) usage "$1"; exit 0 ;; *) usage >&2; exit 2 ;; esac; }
 first=${2:-x}; [ "${1:-}" != reviews ] || first=${first%%:*}
-case ${1:-} in new | start | review | recheck | attach | checkpoint)
+case ${1:-} in new | start | review | recheck | attach)
   [[ $first =~ ^[A-Za-z0-9._-]+$ ]] || logged "$1" "$home/failed/$1.log" refuse 2 "$1: invalid context name: $first" ;;
 esac
 ctx=${2:-} codex_round="$HOME/.claude/skills/codex-implementor/scripts/codex-round"
@@ -438,10 +467,5 @@ case ${1:-} in
     shift 2
     enter attach "$ctx" $(($# == 1)) "<file>" entry
     logged attach "$OUT/attach-${1##*/}.log" cmd_attach "$1" 3>&2 ;;
-  checkpoint)
-    shift 2
-    enter checkpoint "$ctx" $(($# == 1)) "<reason>"
-    [ -z "$ENTRY" ] || logged checkpoint "$home/failed/$ctx-checkpoint.log" refuse 2 "checkpoint: $ctx is an entry context; checkpoint needs a plan context"
-    logged checkpoint "$OUT/checkpoint.log" cmd_checkpoint "$1" ;;
   *) usage >&2; exit 2 ;;
 esac

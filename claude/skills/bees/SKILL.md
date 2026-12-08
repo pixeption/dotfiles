@@ -1,7 +1,7 @@
 ---
 name: bees
 description: >-
-  Orchestrates multi-agent development: scores units, routes review to codex and everything else — implementation, tests, planning, advice, runs, diagnosis — to Claude bees, and keeps state in committed plan files. Use when the user asks to delegate or orchestrate coding work across agents, run a plan with bees, or says "bees"; a repo's `/autopilot` runs its "Round".
+  Orchestrates multi-agent development: scores units, routes review to codex and everything else — implementation, tests, planning, advice, runs, diagnosis — to Claude bees, and keeps state in plan files in the project's work store. Use when the user asks to delegate or orchestrate coding work across agents, run a plan with bees, or says "bees"; a repo's `/autopilot` runs its "Round".
 ---
 
 # Bees — orchestrated development
@@ -12,13 +12,15 @@ brief's work, a **round** one wrapper call; context × turns is the cost the rul
 
 ## Setup (every new bees session)
 
-Read, in order, nothing else: each plan the owner names and its `<plan>.status.md`, whole (`plan`
+Read, in order, nothing else: each plan the owner names, its folder `<store>/plans/<stem>/` (`plan`
+skill "File name"; `bees_plan <checkout> <stem>` and `bees_plans <checkout>`, sourced from
+`~/.claude/skills/bees/scripts/bees-store.bash`, resolve it and list the open plans), its `plan.md` and `status.md`, whole (`plan`
 skill "Checklist"), then the lanes — the repo's lane list where it has one, else the
 status file's Resources lanes, each checked with `git -C <lane> status` — and, on the work tool,
 `work find --claimed`:
-the whole state, committed or stored at every landing and every stop, so any machine resumes from
+the whole state, stored at every landing and every stop, so a session on this machine resumes from
 it. Open one section only when a decision of yours turns on it, by
-`awk -v id='<ID>' '/^#+ /{ if (d && length($1) <= d) exit; if ($2 == id) d = length($1) } d' <plan>.md`,
+`awk -v id='<ID>' '/^#+ /{ if (d && length($1) <= d) exit; if ($2 == id) d = length($1) } d' <plan>/plan.md`,
 which matches `<ID>` literally at any depth and stops before the next peer or ancestor heading. A
 helper is read only by its `--help`, never `cat` or Read, since a dump stays in your context every
 turn. The plan's Rules override the defaults. Every decision takes the first row that fits; a
@@ -55,7 +57,7 @@ Read [`reference/plan-lifecycle.md`](reference/plan-lifecycle.md) to plan or cho
 1. **Ten concurrent agents and eight lanes, hard caps, both vendors**, since each agent is one more
    event stream you absorb; only the user changes them. A scout runs before the units it informs.
 2. **One driver per Unity resource, named in the brief by its slot** (a lane, `integration` or a
-   claim the plan names), claimed and released by its holder (`workspaces` skill); others work
+   claim the plan names), reserved and released by its holder through the repo's lane tool; others work
    elsewhere or wait. A command failing because another editor holds the project stops and
    reports; retry and polling loops are forbidden.
 3. **Past its context threshold a session hands off and a sub-agent is not continued**, by the
@@ -159,16 +161,15 @@ A round (a repo's `/autopilot`) plans and runs the repo's delegated work with no
    file its plan task with `--sub` of the selected tickets and claim it before planning.
 3. **Plan** them as one plan (plan-lifecycle "Planning a plan"), a delegated plan, then run it
    through "Lifecycle" 5–8 to its close (step 7) and "Plan close". A plan a row brought skips
-   planning: commit its `Stage: in progress` before its first dispatch, so no other round takes it, and
+   planning: write its `Stage: in progress` to `status.md` before its first dispatch, so no other round takes it, and
    run it through "Lifecycle" 5–8 beside the new one. Any unit the round cannot complete — three
    reds, an open ASK, a blocker nothing in the round clears, a missing capability —
    **defers**, so one stuck item never holds its plan's close; a fix unit defers its item. Collect
    the item and its dependents. Undo their landed work and fixes in reverse landing order across
    the set, keeping its bookkeeping ([markdown-route.md "Deferral bookkeeping"](reference/markdown-route.md#deferral-bookkeeping)),
    and carry on. A deferred unit with
-   unlanded work saves its lane branch as `keep/<item>` and its lane is parked
-   (the repo's lane-park step), since an unparked lane holds its task branch and
-   cannot be reused.
+   unlanded work saves its lane branch as `keep/<item>`, and its lane returns detached at the
+   target tip (markdown-route "Deferral bookkeeping"), since a lane on its task branch is in use.
    **A plan never stops; it closes on what landed.** Past its budget it starts no new sub-item or
    fix unit, lets in-flight work hand back, defers every item still needing implementation or a
    blocking fix, then closes on what landed, after its final gate where it has one. A gate red on
@@ -210,11 +211,12 @@ since each launch costs the orchestrator context; it is a pilot, kept only if th
 ## Briefing an agent
 
 For a brief outside a named round context only:
-`~/.claude/skills/bees/scripts/bees-brief --plan <plan>.md --units <ids> --kind impl --round <N>`
+`~/.claude/skills/bees/scripts/bees-brief --plan <plan> --units <ids> --kind impl --round <N>`
 builds a Claude bee's brief, adding `--include` and a `--set` per placeholder only if the repo's `CLAUDE.md` maps a slot block; stdin, a
-quoted heredoc, carries only `Piece:`, `Decision:` and `Conflicts:` lines the plan lacks. Pass
-`--work <plan>.work` for a work-only brief and `--entry <ID>` for a plan-less ticket's. `reuse` the
-lane first; hand over the `Hand-off:` line `bees-brief` prints; its first line, before ` · `, is
+quoted heredoc, carries only `Piece:`, `Decision:` and `Conflicts:` lines the plan lacks; `<plan>`
+is the absolute plan folder `<store>/plans/<stem>`. Pass
+`--work <plan>/work` for a work-only brief and `--entry <ID>` for a plan-less ticket's. Start the
+lane on the unit's branch first; hand over the `Hand-off:` line `bees-brief` prints; its first line, before ` · `, is
 the brief file. A codex round's `-p` is a
 `--kind review` or `recheck` brief built with `--codex`, which keeps any fix-report pointer but asks
 for the whole review in the final message, since codex-round keeps only that in `-o`. Read
@@ -225,7 +227,7 @@ owner question.
 `bees-round --help`), never by hand, since each call then reads the repo, plan or entry, branch
 and out-dir from one context: `bees-round new <ctx>` writes that context once per plan or entry,
 and `bees-round start <ctx> <item> <lane>` switches the lane to the unit's branch, claiming an
-entry's ticket. Its `review`, `recheck` and `attach` belong to "Status and acceptance" and
+entry's ticket, through the repo's lane tool when its `.bees/config.json` names a `lane_tool`. Its `review`, `recheck` and `attach` belong to "Status and acceptance" and
 "Singleton fix-to-land".
 
 **Point, don't paste** (acceptance is the plan section, a fix the review file and ids), since a
@@ -242,9 +244,9 @@ never waits on a group. Every background command writes its output to a file and
 one line: on success only the artifact's path, exiting 0; on failure its actual exit status and
 the retained log's path (`<cmd> failed (exit <n>): <last log line>; log <path>`), exiting with that
 status, so a notification costs one line. Each round's out-file is
-`docs/plans/<plan>.work/review-<unit>-r<N>.txt`, N counting up per unit (a plan-less ticket's in
+`<plan>/work/review-<unit>-r<N>.txt`, N counting up per unit (a plan-less ticket's in
 its scratch dir; `bees-round` attaches each review and recheck to the ticket itself); watch it with
-`~/.claude/skills/bees/scripts/bees-watch <out-file>` or `--dir <plan>.work`. Read [`reference/watching.md`](reference/watching.md) on a flag or a
+`~/.claude/skills/bees/scripts/bees-watch <out-file>` or `--dir <plan>/work`. Read [`reference/watching.md`](reference/watching.md) on a flag or a
 termination; a stuck round goes to the owner in one line. A bee's hand-back is final when it ends
 on its role's last contract line — the BEES line, and for a reviewer the verdict after it — even
 when the harness says it still waits on its own background work: in the same turn, `TaskStop` it
@@ -263,12 +265,12 @@ A plan whose status Rules set a token or point budget updates its Resources `Bud
 the budget is spent (a `stop:` line); a round's plan follows "Round" step 3 instead. A sub-item
 (`plan` skill "Scoring") is accepted without landing: mark its row and log its `accept:` line, without `landed`, in
 integration, and, unless the budget stopped dispatch, brief the next sub-item into the same lane and branch; after the last, `land` the
-item with `--message` naming it and its sub-items.
+item once, one squash for the whole branch, with `--message` naming it and its sub-items.
 
 **The review**, once per item, by codex in the background, needs no lane: run
 `~/.claude/skills/bees/scripts/bees-round review <ctx> --from <new>^ <ID> <new>` (without a round context,
-`~/.claude/skills/bees/scripts/bees-review-worktree --key <stem>/<ID> <repo> <new> ~/.claude/skills/codex-implementor/scripts/codex-round review -C {} -p <prompt> -o <output> -u <ID> -m <model> -e <effort>`;
-a skill's repo is its `~/.config`), which reviews `git show <new>` minus `docs/plans/<plan>.*` against the
+`~/.claude/skills/bees/scripts/bees-review-worktree --key <stem>/<ID> <repo> <new> ~/.claude/skills/codex-implementor/scripts/codex-round review -C {} --repo <plan> -p <prompt> -o <output> -u <ID> -m <model> -e <effort>`;
+a skill's repo is its `~/.config`), which reviews `git show <new>` against the
 item's section over a detached worktree it removes however the review ends, at one path per `--key` so a recheck resumes its session and another plan's same item ID does not collide
 ([`reference/review.md`](reference/review.md) to choose or brief a reviewer).
 
@@ -284,8 +286,8 @@ For a plan-less ticket, follow [Singleton fix-to-land](#singleton-fix-to-land) i
 Each Critical or Major finding is one Fixes line, never a checklist row: a status-file line ([markdown-route.md "Fixes lines"](reference/markdown-route.md#fixes-lines)). Critical and Major take the next free lane before any new item, and a Critical blocks every
 not-started item depending on the faulty one; a Minor runs only in an idle lane, else is routed
 like any gap ("Intake"); a Nit rides with a fix unit. No exact fix: a diagnosis first.
-One review's lines are one fix unit `<item>-fix<n>`: `reuse <lane> --unit <item>-fix<n> --base
-<target tip> --target <target>`, `~/.claude/skills/bees/scripts/bees-brief --kind fix` with `--work <plan>.work` (briefs
+One review's lines are one fix unit `<item>-fix<n>`: start the landed lane on branch `<item>-fix<n>` at the
+target tip (`bees-round start`), `~/.claude/skills/bees/scripts/bees-brief --kind fix` with `--work <plan>/work` (briefs
 "Composing a brief"); once it hands back, recheck `git diff <base>..HEAD` with `bees-round recheck` until it returns APPROVE
 ([review.md "Once per unit"](reference/review.md#once-per-unit) names the command); then land it
 by the repo's lane-integration step with the subject `fix(<scope>): <item> <ids> — <summary>`
@@ -332,7 +334,7 @@ and one task tracks it ("Plans are tickets" below).
   (`work update <ID> --kind`), merges it (`--dup`), asks the owner, or drops it (`--drop`).
 - **Claims**: bees answer through the session their `WORK_ACTOR` names.
 - **Plans are tickets**: a plan is one task whose body is a goal line and
-  `Plan: docs/plans/<stem>.md`; a plan of existing tickets holds them as sub-tasks (`--sub`), which
+  `Plan: <stem>`, its folder `<store>/plans/<stem>/`; a plan of existing tickets holds them as sub-tasks (`--sub`), which
   reserves them while you hold its claim. Close a plan's task at its close (plan-lifecycle
   "Plan close").
 - **Shape specs with the owner** on a new project or feature, and offer it unprompted when work

@@ -22,7 +22,7 @@ the round's directory (`/session/status` is scoped per directory) or a live wrap
 | `DEAD` | the wrapper's PID (`.pid`) is gone and it never wrote `.usage` | check what it left, re-run |
 
 Under `--dir`, `failed` and `DEAD` reviews show as `history`, not flagged, once a newer round reviews
-the same unit or unit group, or every unit of the round has a `[<unit>] review:` line in `<plan>.log.md`. Then check the editor's state if the
+the same unit or unit group, or every unit of the round has a `[<unit>] review:` line in `<plan>/log.md`. Then check the editor's state if the
 unit held a project. A stuck round's one-line owner report (SKILL.md "Watching rounds") quotes what
 `bees-watch` printed.
 

@@ -17,14 +17,14 @@ FILTER="Filter long command output to the actionable lines"
 
 PAUSE="When the context hook tells you to pause"
 BUDGET="budgets.md"
-PLAN="$TMP/plan.md"
-printf '# Plan\n\n### U-01 · first\n\nSECTION-BODY Tests: --filter SectionTests\n\n### U-02 · second\n\ny\n\n### U-03 · unrelated\n\nz\n\n### U-04 · item\n\nshared\n\n#### U-04.1 · sub\n\nw\n\n##### U-04.1.1 · nested\n\nv\n' > "$PLAN"
+PLAN="$TMP/plan" DOC="$TMP/plan/plan.md"; mkdir -p "$PLAN"
+printf '# Plan\n\n### U-01 · first\n\nSECTION-BODY Tests: --filter SectionTests\n\n### U-02 · second\n\ny\n\n### U-03 · unrelated\n\nz\n\n### U-04 · item\n\nshared\n\n#### U-04.1 · sub\n\nw\n\n##### U-04.1.1 · nested\n\nv\n' > "$DOC"
 IN="Objective: test."
-brief() { # brief <args…>: builds a fresh round from $IN and prints the brief's path; the count outlives the $(…) subshell, since plan and work dir share plan.work
+brief() { # brief <args…>: builds a fresh round from $IN and prints the brief's path; the count outlives the $(…) subshell, since plan and work dir share plan/work
   local round=$(($(cat "$TMP/round" 2>/dev/null || echo 0) + 1)); echo "$round" > "$TMP/round"
   printf '%s\n' "$IN" | "$SCRIPT" "$@" --round "$round" | head -1 | sed 's/ · .*//'
 }
-W="$TMP/plan.work"
+W="$PLAN/work"
 REVIEW_FIX=$'Fixes: MAJ-01 — guard the empty list — a.py:3\nReview: /r/review-U-01-r1.txt, ids MAJ-01\nFilter: --filter SectionTests'
 GATE_FIX=$'Fixes: restore the shard count\nGate: /r/gate-1.txt, tested 0123abcd, failing ShardTests.Count\nFilter: --filter ShardTests'
 fixbrief() { IN="$REVIEW_FIX" brief "$@"; }
@@ -39,7 +39,7 @@ expect_rules() { # expect_rules <name> <brief> <want-skill> <want-section> <want
 }
 points_at() { # points_at <name> <brief> <item>: the brief's one section pointer prints <item>'s own section
   local p; p=$(grep "sed -En '/^### " "$2")
-  if [ "$(grep -c . <<<"$p")" == 1 ] && [ "$(eval "$p" | head -1)" == "$(grep -m1 "^### $3 · " "$PLAN")" ]; then ok "$1"; else bad "$1: [$p]"; fi
+  if [ "$(grep -c . <<<"$p")" == 1 ] && [ "$(eval "$p" | head -1)" == "$(grep -m1 "^### $3 · " "$DOC")" ]; then ok "$1"; else bad "$1: [$p]"; fi
 }
 expect_pause() { # expect_pause <kind> <brief>: pauses when the hook says, once, citing no threshold or budgets.md
   has "$1 rules pause when the hook says" "$2" "$PAUSE" 1
@@ -136,10 +136,10 @@ for lead in "" $'Fix commits:\n'; do
   elif [[ "$out" == *"no report-U-07-fix1-fix-r<N>.md"*"Doc edit:"* ]]; then ok "a recheck without a fix report$case fails naming it"; else bad "recheck without a fix report$case: [$out]"; fi
 done
 for codex in "" --codex; do unit=${codex:+U-10-fix1}; unit=${unit:-U-07-fix1}
-  b=$(round=1; IN=$'Doc edit: '"$PLAN"$'\nMAJ-09 quotes: state the hash reviewed\n'"$REVIEW_FIX" brief --work "$W" --units $unit --kind recheck $codex)
+  b=$(round=1; IN=$'Doc edit: '"$DOC"$'\nMAJ-09 quotes: state the hash reviewed\n'"$REVIEW_FIX" brief --work "$W" --units $unit --kind recheck $codex)
   if [ -f "$b" ]; then
-    has "a planning recheck$codex points at its plan doc" "$b" "  cat $(cd "$TMP" && pwd -P)/plan.md" 1
-    has "a planning recheck$codex reports its plan doc" "$b" "Reviewed: $PLAN (plan doc)" 1
+    has "a planning recheck$codex points at its plan doc" "$b" "  cat $(cd "$PLAN" && pwd -P)/plan.md" 1
+    has "a planning recheck$codex reports its plan doc" "$b" "Reviewed: $DOC (plan doc)" 1
     has "a planning recheck$codex keeps the finding's quote" "$b" "state the hash reviewed" 1
     has "a planning recheck$codex needs no fix report" "$b" "Fix report: " 0
     for code in "hash reviewed," "<hash or range>" "fix diff and"; do has "a planning recheck$codex never asks for the $code" "$b" "$code" 0; done
@@ -201,7 +201,7 @@ has "plan-brief brief points at the unit section" "$b" "sed -En '/^### U-02 ·" 
 expect_pause plan-brief "$b"
 b=$(brief --work "$TMP/work" --units Q-03 --kind plan-brief)
 if [ -f "$b" ] && ! grep -q "sed -En" "$b" && [ "$(count "$b" "$BRIEF_BLOCK")" == 1 ]; then ok "plan-brief needs no plan file"; else bad "plan-brief --work: brief [$b]"; fi
-b=$(brief --work "$TMP/fresh.work" --kind plan-brief)
+b=$(brief --work "$TMP/fresh/work" --kind plan-brief)
 if [[ "$b" == */brief-fresh-plan-brief-r*.txt ]] && [ -f "$b" ]; then ok "plan-brief --work needs no --units"; else bad "plan-brief without --units: [$b]"; fi
 if echo x | "$SCRIPT" --plan "$PLAN" --units U-01 --kind plan-ac --round 98 >/dev/null 2>&1; then bad "kind plan-ac is gone"; else ok "kind plan-ac is gone"; fi
 if echo x | "$SCRIPT" --plan "$PLAN" --units U-01 --kind plan --round 99 >/dev/null 2>&1; then bad "kind plan is gone"; else ok "kind plan is gone"; fi
@@ -227,8 +227,8 @@ for kind in plan-brief plan-expand impl; do
     bad "$kind missing section: [$out]"
   fi
 done
-REQ_PLAN="$TMP/req-plan.md"
-printf '# Plan\n\n## Requirements\n\n| ID | | Requirement | Why | Check |\n|---|---|---|---|---|\n| R1 | must | REQ-BODY | why | test |\n\n## Items\n\n### S-01 · item\n\n**Covers:** R1\n' > "$REQ_PLAN"
+REQ_PLAN="$TMP/req-plan"; mkdir "$REQ_PLAN"
+printf '# Plan\n\n## Requirements\n\n| ID | | Requirement | Why | Check |\n|---|---|---|---|---|\n| R1 | must | REQ-BODY | why | test |\n\n## Items\n\n### S-01 · item\n\n**Covers:** R1\n' > "$REQ_PLAN/plan.md"
 REQ_POINTER="sed -En '/^## Requirements/,/^## /p'"
 b=$(brief --plan "$REQ_PLAN" --units EXPAND --kind plan-expand)
 has "expansion from a requirements-only plan points at the Requirements" "$b" "$REQ_POINTER" 1
@@ -241,8 +241,8 @@ for kind in impl review; do
 done
 if out=$(echo x | "$SCRIPT" --plan "$REQ_PLAN" --units S-09 --kind impl --round 99 2>&1); then bad "impl on a requirements plan accepted a missing item"
 elif [[ "$out" == *"section for S-09"* ]]; then ok "impl on a requirements plan rejects a missing item"; else bad "requirements plan missing item: [$out]"; fi
-BATCH_PLAN="$TMP/batch-plan.md"
-printf '# Batch\n\n### B-01 · fix\n\n**Covers:** GAME-01 · BUG-001\n> BUG-001 · quoted row\n' > "$BATCH_PLAN"
+BATCH_PLAN="$TMP/batch-plan"; mkdir "$BATCH_PLAN"
+printf '# Batch\n\n### B-01 · fix\n\n**Covers:** GAME-01 · BUG-001\n> BUG-001 · quoted row\n' > "$BATCH_PLAN/plan.md"
 for fixture in "$PLAN:U-04" "$BATCH_PLAN:B-01"; do
   for kind in impl review; do
     b=$(brief --plan "${fixture%:*}" --units "${fixture#*:}" --kind $kind)
@@ -254,7 +254,7 @@ for ref in "brief-U-01-impl-r1.txt:1" "lane-brief-ui.txt:0"; do
   if out=$(IN="See ${ref%:*}." brief --plan "$PLAN" --units U-04 --kind impl 2>&1); then refused=0; else refused=1; fi
   if [ $refused == "${ref#*:}" ] && { [ $refused == 0 ] || [[ $out == *"points into another brief"* ]]; }; then ok "stdin naming ${ref%:*}: refused=$refused"; else bad "stdin naming ${ref%:*}: [$out]"; fi
 done
-AUDIT_IN=$'Audit: ~/.claude/skills/codex-review/templates/alignment-audit-prompt.txt\nTarget: 0123abcd, rules docs/rules/process.md, commits U-01 U-02, log /r/plan.log.md'
+AUDIT_IN=$'Audit: ~/.claude/skills/codex-review/templates/alignment-audit-prompt.txt\nTarget: 0123abcd, rules docs/rules/process.md, commits U-01 U-02, log /r/plan/log.md'
 b=$(IN="$AUDIT_IN" brief --work "$W" --units AUDIT --kind review)
 has "--work audit carries the reviewer standing rules" "$b" "Never edit, never run anything that writes to a project." 1
 has "--work audit points at the audit prompt" "$b" "alignment-audit-prompt.txt" 1
@@ -262,7 +262,7 @@ has "--work audit needs no plan section" "$b" "sed -En" 0
 # Entry mode on the real work tool: a lone ticket briefs an advisor from the ticket alone; planner kinds still need a plan.
 . "$here/fixtures/tool-home.sh"
 export TMPDIR="$TMP" WORK_ACTOR=bees-test
-R="$TMP/repo"; git init -q -b main "$R" && git -C "$R" commit -q --allow-empty -m init
+R="$TMP/repo"; git init -q -b main "$R" && git -C "$R" commit -q --allow-empty -m init && register "$R"
 id=$(cd "$R" && "$here/../scripts/work" file task lone | sed -n 's/^filed \([^ ]*\) .*/\1/p')
 b=$(cd "$R" && "$SCRIPT" --entry "$id" --kind advise < /dev/null | head -1 | sed 's/ · .*//')
 has "entry advise reads the ticket" "$b" "work show $id" 1
