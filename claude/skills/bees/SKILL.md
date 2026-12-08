@@ -256,8 +256,8 @@ item's section over a detached worktree it removes however the review ends, at o
 
 For a recheck without a round context, append `--no-subagents` to the `codex-round review` command.
 
-Log lines, their kinds (`accept`, `review`, `gate`, `decision`, `stop`, `escape`,
-`handoff`) and the owner-event markers follow the `plan` skill "Log"; `tools/digest.sh` reads them
+Log lines, their kinds (`dispatch`, `accept`, `review`, `gate`, `decision`, `stop`, `escape`,
+`handoff`), each dispatch's model, each accept's cost and the owner-event markers follow the `plan` skill "Log"; `tools/digest.sh` reads them
 for the owner.
 
 ## Fixes

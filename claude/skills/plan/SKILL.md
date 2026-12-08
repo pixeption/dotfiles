@@ -261,7 +261,8 @@ file the line points to. Kinds:
 
 | kind | event | after the ` — ` |
 |---|---|---|
-| `accept` | an item or sub-item passed its filter | count, filter, `covers <IDs>` (the item's Covers; a legacy item's `rules <IDs>`); an item's landing adds `landed <sha>` |
+| `accept` | an item or sub-item passed its filter | count, filter, `covers <IDs>` (the item's Covers; a legacy item's `rules <IDs>`); an item's landing adds `landed <sha>`; every accept ends with the unit's `cost <n> tokens` or `cost $<n>`, from its report's Cost or `.usage` |
+| `dispatch` | a unit was briefed into a slot | slot, brief file, the model (`bee-opus-low`, `codex …`) |
 | `review` | a landed commit was reviewed | SHA, `clean` or `findings <ids> → Fixes`, file |
 | `gate` | a gate row ran the full suites or read the host's gate | SHA, commands, counts, `green` or `red` |
 | `decision` | a ruling: the owner's, or an agent's the owner already allowed | ids; an owner event adds its marker |
@@ -275,7 +276,8 @@ ASK, `owner-answer Q<n>` for a Markdown-plan question (before it leaves the stat
 The digest counts them, so an answered question keeps its history.
 
 ```markdown
-- 2026-09-24 14:20 [STEP-05] accept: rows with a hint now show its number — 412 green, UIStylePatchTests|UIApplyTests, covers R2, DEMO-01
+- 2026-09-24 11:05 [STEP-05] dispatch: the hint rows start in lane-1 — brief-STEP-05-impl-r1.txt, bee-opus-medium
+- 2026-09-24 14:20 [STEP-05] accept: rows with a hint now show its number — 412 green, UIStylePatchTests|UIApplyTests, covers R2, DEMO-01, cost 310k tokens
 - 2026-09-24 14:40 [STEP-05] review: the hint rows passed review — 3b73b3a clean (review-STEP-05-r1.txt)
 - 2026-09-24 15:02 [STEP-07] decision: the level picker is split into three smaller steps — D8, STEP-07.1–07.3
 - 2026-09-24 15:30 decision: the owner chose a dark board for night mode — owner-answer Q3
@@ -286,7 +288,9 @@ The digest counts them, so an answered question keeps its history.
 ```
 
 Take times from `date '+%F %H:%M'`, never from memory. Old lines are never rewritten.
-`[<ID>] accept:` is the shape `bees-watch` greps to hide superseded rounds.
+`[<ID>] accept:` is the shape `bees-watch` greps to hide superseded rounds. The digest's lead time
+runs from an item's first timed `[<ID>] dispatch:` to its landing accept, so both carry the ID and
+time; an old line without them or a cost prints `–`.
 
 ## Deleting a plan
 
