@@ -93,6 +93,12 @@ up in a consumer, find the root cause and **fix it in the owning package**.
 imperative subject, a body explaining why when non-trivial. Split uncommitted changes that mix
 unrelated concerns into separate atomic commits, each with its own type.
 
+Commit without asking when a check proves the change right: a bug reproduced before the fix and
+gone after it, or a test that observes the asked outcome (a throwaway check, removed afterwards,
+when no existing test does). Then finish the repo's landing steps (board restart, ticket close, …)
+too. When only my eye can judge the result — a sketch, a layout, a visual or wording tweak — don't
+commit: show it and keep adjusting until I say it's right. Pushing still needs its own request.
+
 ## Plans and structured docs
 
 - Write a non-trivial plan (e.g. a refactor) to a markdown file in the repo before implementing,

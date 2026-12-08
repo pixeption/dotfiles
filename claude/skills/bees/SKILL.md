@@ -300,9 +300,10 @@ questions live in the tool's store, read and written through
 `~/.claude/skills/bees/scripts/work`. Load the `work` skill before any write: it owns the tool's
 usage rules (search before filing, specs, asks and owner jobs, `WORK_ACTOR` and claims, closing
 after landing); this section adds only orchestration. Off the tool the backlog is Markdown
-([`reference/markdown-route.md`](reference/markdown-route.md)). The tool has no plans: every plan
-is a Markdown doc with its status file and log, whose only writer is you
-([markdown-route.md "Status file, log and landing"](reference/markdown-route.md#status-file-log-and-landing)).
+([`reference/markdown-route.md`](reference/markdown-route.md)). The store holds no plan content:
+every plan is a Markdown doc with its status file and log, whose only writer is you
+([markdown-route.md "Status file, log and landing"](reference/markdown-route.md#status-file-log-and-landing)),
+and one task tracks it ("Plans are tickets" below).
 
 - **Approval**: play back once any spec an owner's request contradicts; the request, in their own
   words or confirmed after that, is its yes, also for every spec edit it forces: file and report
