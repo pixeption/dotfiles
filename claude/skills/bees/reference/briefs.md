@@ -136,7 +136,7 @@ Do not record the default as an owner answer or write a spec from it.
 **Answering**: the owner answers each question on the board, picking an option or writing Other;
 an answer given in chat, and the specs binding answers become, follow the `work` skill's "Asks and
 owner jobs". The ASK closes with its last answer and retains the answers as the record.
-Then, with those specs written (merging what they overlap), delete only this ASK's `owner:` and Blocked lines and update every entry citing the ASK,
-commit those by path as `docs(rules): <ID> — <summary>`, and log
+As each answer arrives, write any specs it binds (merging what they overlap), update only the entries blocked by that question, and clear only that question's `owner:` and Blocked lines. Leave other questions and their blocks in place. Do not wait for the ASK to close.
+Commit those by path as `docs(rules): <ID> — <summary>`, and log
 `- <date> [<ID>] decision: <plain sentence> — owner-answer <ASK-ID>, spec <ID>, <sha>`, so the
 digest still counts the answer. A must spec is only ever written from such an answer.
