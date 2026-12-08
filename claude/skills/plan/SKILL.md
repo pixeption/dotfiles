@@ -22,7 +22,7 @@ Right under the title:
 **Date:** 2026-09-24
 **Scope:** what is covered (repos, areas)
 **Focus:** why now, what the document is for
-**By:** claude-opus-5-5 · reasoning: high (name any subagent used)
+**By:** <exact model id> · reasoning: high (name any subagent used)
 **Method:** real verification done — compile check, call-site tracing, a build/test run, a review loop
 **Brief approved:** 2026-09-25
 ```
@@ -55,7 +55,9 @@ A plan aims at about 20 items, so a fresh session reads its checklist and status
 guideline, not a cap; sub-item rows do not count toward it. Work is never split into several plans:
 a larger plan groups its work into items with sub-items ("Scoring").
 
-**Replanning an item mid-run** is the orchestrator's, on an advisor's decision: the item gets new
+### Replanning an item mid-run
+
+The replan is the orchestrator's, on an advisor's decision: the item gets new
 sub-items in place, numbered after any it has, so the plan stays one file.
 
 ## IDs and headings
@@ -149,7 +151,24 @@ or fewer, since the implementor reads the decision, not a second diagnosis:
 | **Score** | the item's points ("Scoring") |
 | **Done when** | the item's last line: its Tests pass and every named non-test acceptance check holds; an ordinary item's landed review is tracked separately in the status file and final gate, while a fix unit requires its clean recheck before landing (bees "Fixes") |
 
-**Test budget**, the one statement of it, since agents added too many tests: new persistent
+No field restates a requirement. Plan review (codex-review "Planning reviews under bees") checks
+coverage both ways, each item's Tests against its requirements' Checks, Approach against the source
+and the repo rules, and scores and splits.
+
+- **An item holds everything its implementor needs**, never "detail in report-…", because a pointer
+  makes every implementor reread what the planner already read.
+- **Named files are a starting point, not a limit**: the implementor changes what the work needs and
+  names any file outside the Approach in its report.
+- For convergence tasks, freeze the metric, threshold, reference set and known floor in Tests
+  before the loop, so acceptance cannot move; collect open owner questions in one decision packet
+  with costs.
+
+Two items may run in parallel when the files their Approach names are disjoint and neither's Tests
+read output the other changes.
+
+### Test budget
+
+The one statement of the test budget, since agents added too many tests: new persistent
 coverage meets the global CLAUDE.md "Tests" and the repo's test scope; at most one new test or case
 per requirement, each Tests bullet naming how it is proven, cheapest first — `existing <Class>`,
 `case in <Class>` (preferred), `new <Class>` with a one-line justification (an Integration one
@@ -165,21 +184,6 @@ where a repo rule requires one for that change, because each one costs a lane fa
 filter. Whole player journeys, checks that span items and before/after timings run once, in one
 final end-to-end item, or in the plan's GATE where the repo has one. Plan review flags a duplicate
 or inadmissible test, or a check outside its item's own change, as hard as a missing one.
-
-No field restates a requirement. Plan review (codex-review "Planning reviews under bees") checks
-coverage both ways, each item's Tests against its requirements' Checks, Approach against the source
-and the repo rules, and scores and splits.
-
-- **An item holds everything its implementor needs**, never "detail in report-…", because a pointer
-  makes every implementor reread what the planner already read.
-- **Named files are a starting point, not a limit**: the implementor changes what the work needs and
-  names any file outside the Approach in its report.
-- For convergence tasks, freeze the metric, threshold, reference set and known floor in Tests
-  before the loop, so acceptance cannot move; collect open owner questions in one decision packet
-  with costs.
-
-Two items may run in parallel when the files their Approach names are disjoint and neither's Tests
-read output the other changes.
 
 ### Other plan formats
 

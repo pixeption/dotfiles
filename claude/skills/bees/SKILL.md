@@ -290,7 +290,7 @@ filter. This is execution state, not a review/gate fix unit: no `--kind fix`, no
 
 Agents report gaps and frictions — a missing capability, a confusing command, an unhelpful
 error, a step that took several tries — and you file each as a finding, never only a chat line,
-since an unfiled friction recurs in every session; **only you write** work state — the status files, and the backlog through `~/.claude/skills/bees/scripts/work` on the work tool ("The work tool"), else `docs/backlog.md` and the repo's findings file — since two lanes appending to one table conflict. A commit deleting a backlog row names its ID, so
+since an unfiled friction recurs in every session; **only you write** work state — the status files, and the backlog through `work` on the work tool ("The work tool"), else `docs/backlog.md` and the repo's findings file — since two lanes appending to one table conflict. A commit deleting a backlog row names its ID, so
 `git log --grep <ID>` finds where it went. Route each by
 [`reference/intake.md`](reference/intake.md) at its hand-back and stop; never keep an independent gap queue in a status file. A rule failure enters the backlog through the repo's rules-status check for that area, where it has one: file each of its
 proposals by the same table. Owner questions follow the table's active-plan/no-plan route;
@@ -303,7 +303,7 @@ No row is ever added to a plan already past `ready` ([plan-lifecycle "Planning a
 
 A repo is on the work tool when it holds `.bees/config.json`: its tickets, specs and owner
 questions live in the tool's store, read and written through
-`~/.claude/skills/bees/scripts/work`. Load the `work` skill before any write: it owns the tool's
+`work`. Load the `work` skill before any write: it owns the tool's
 usage rules (search before filing, specs, asks and owner jobs, `WORK_ACTOR` and claims, closing
 after landing); this section adds only orchestration. Off the tool the backlog is Markdown
 ([`reference/markdown-route.md`](reference/markdown-route.md)). The store holds no plan content:
@@ -353,3 +353,8 @@ After a findings review, record the Fixes lines on the ticket. Reuse the lane at
 The **delta**, each fact once: a wait in one line; a report in 2–3 (unit · pts · route · who ·
 outcome · commit/suite · kept or retired); a deferred `owner:` line in ≤ 6, in the question
 shape (`reference/briefs.md` "Consults"), only in a pause or end report; a pause or end in ≤ 10 (changed rows, `Next`, uncommitted state).
+
+## Done when
+
+Every unit the session took on is landed, `blocked` or `needs-decision` with its reason in the
+status file, no agent or background task is still running, and the user has the end report.

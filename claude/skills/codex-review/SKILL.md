@@ -31,7 +31,7 @@ limit): bees logs `review: skipped, codex unavailable`, per bees `reference/revi
 ```bash
 # round 1 — write the prompt to a file first ("Prompt shape")
 ~/.claude/skills/codex-implementor/scripts/codex-round review \
-  -C <repo> -p "$T/r1-prompt.txt" -u <unit> -o "$W/review-<unit>-r1.txt"   # default openai/gpt-6.2-sol / medium
+  -C <repo> -p "$T/r1-prompt.txt" -u <unit> -o "$W/review-<unit>-r1.txt"   # default model and effort: codex-implementor "Models"
 # follow-up or recheck — same session, --no-subagents
 ~/.claude/skills/codex-implementor/scripts/codex-round review \
   -C <repo> -p "$T/r2-prompt.txt" -u <unit> -o "$W/review-<unit>-r2.txt" \
@@ -237,3 +237,8 @@ skill's prompt flow for a **document or design**, `codex exec review` for a **ra
 want no framing. Run it as
 `codex="$("$HOME/.claude/skills/codex-implementor/scripts/resolve-codex")" && "$codex" exec review < /dev/null`
 (`< /dev/null`: codex appends stdin and hangs on an open one).
+
+## Done when
+
+Under bees, the review file is written and its findings are relayed; outside bees, the final pass returns
+`APPROVE` (or the loop pauses with its open findings reported to the user).

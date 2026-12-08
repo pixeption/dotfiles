@@ -7,7 +7,7 @@ description: Triages a repo's open findings in its work store — has the triage
 
 For a repo holding `.bees/config.json`. Load the `bees` skill first, since its "The work tool"
 rules govern every write here, and set `WORK_ACTOR` as the `work` skill's "Claims" says. Set
-`w=~/.claude/skills/bees/scripts/work`, the tool as bees runs it.
+`w=work`, the tool as bees runs it.
 
 1. **Brief.** List the open findings and the earlier drops, so a dropped finding is not accepted
    again unchanged:

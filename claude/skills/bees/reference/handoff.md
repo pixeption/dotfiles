@@ -10,7 +10,9 @@ context runs out, when the context hook fires: the global `PostToolUse` hook (ha
 `scripts/context-nudge`) injects "Context at <n>k: … hand off" once per session. The hook reads
 the transcript, which can lag a turn: if it lags, act on the next.
 
-**When to hand off.** Finish the step in hand (a landing, a dispatch, a consult) and start nothing
+## When to hand off
+
+Finish the step in hand (a landing, a dispatch, a consult) and start nothing
 new; running Claude bees and codex rounds keep running in this session. Then keep accepting
 hand-backs until either a unit becomes startable — a `ready` item or fix unit with a free lane and
 room under the agent cap: hand off then, before starting it — or every unit is done: hand off with

@@ -5,9 +5,8 @@ description: Rules for using the work tool, the git-backed store of a repo's tic
 
 # The work tool
 
-A repo is on the work tool when it holds `.bees/config.json`. Run the tool as `bees-work`
-(`~/.local/bin/bees-work`); `bees-work help` lists every command. `help` and this skill write it
-`work`, which is not a command on PATH. This skill holds only the rules the tool does not enforce:
+A repo is on the work tool when it holds `.bees/config.json`. Run the tool as `work`
+(`~/.local/bin/work`, a symlink to `bees-work`); `work help` lists every command. This skill holds only the rules the tool does not enforce:
 it refuses data corruption and misuse, and notes the rest.
 
 ## The store

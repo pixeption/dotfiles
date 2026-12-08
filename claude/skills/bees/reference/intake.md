@@ -1,6 +1,6 @@
 # Intake: where a reported gap goes
 
-Read when a report lists a gap or a task found during a run. The files, rows and question lines named here are the homes off the work tool; on it the same route files through `~/.claude/skills/bees/scripts/work` (SKILL.md "The work tool"): a row is a task or bug, a finding or proposed row a `finding`, a rule a spec, an owner-backlog row a task tagged for owner work (`work` skill "Asks and owner jobs"), and a question an ASK (`briefs.md` "Consults"). SKILL.md "Intake" holds who writes
+Read when a report lists a gap or a task found during a run. The files, rows and question lines named here are the homes off the work tool; on it the same route files through `work` (SKILL.md "The work tool"): a row is a task or bug, a finding or proposed row a `finding`, a rule a spec, an owner-backlog row a task tagged for owner work (`work` skill "Asks and owner jobs"), and a question an ASK (`briefs.md` "Consults"). SKILL.md "Intake" holds who writes
 what; this table is the only place gap routing is stated, and the root `CLAUDE.md` links here
 through it. A backlog row's columns and ids are defined once, in the `docs/backlog.md` header.
 

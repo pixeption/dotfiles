@@ -8,7 +8,7 @@ Codex only reviews (SKILL.md "Routing"), so no model checks its own habits:
 
 | implementor | reviewer | slot |
 |---|---|---|
-| Claude (`bee-opus-*`) | codex via `codex-review` (`~/.claude/skills/codex-implementor/scripts/codex-round review -m openai/gpt-6.2-sol`, effort per SKILL.md "Routing", CLI fallback) | one (background) |
+| Claude (`bee-opus-*`) | codex via `codex-review` (`~/.claude/skills/codex-implementor/scripts/codex-round review`, default model, effort per SKILL.md "Routing", CLI fallback) | one (background) |
 
 When codex is unavailable (both channels down or a usage limit), the review is skipped and logged
 `review: skipped, codex unavailable`.

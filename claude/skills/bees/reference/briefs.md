@@ -1,5 +1,15 @@
 # Briefs, continuations and advice
 
+## Contents
+
+- Reports
+- Composing a brief
+- Continue or spawn
+- Scout briefs
+- Repeated findings
+- Standing rules
+- Consults
+
 Read when a brief or report needs more than SKILL.md "Briefing an agent" and "Rules" give: a brief
 kind other than `impl`, a scout brief, a continue-or-spawn decision, or a blocker or a question for
 the owner.
@@ -111,7 +121,7 @@ as the `work` skill's "Asks and owner jobs" says. Use this question shape:
 Repeat this block once per question: `<question>` followed by 2–4 `- <option>` lines, exactly one ending in ` (recommended)`, each with its cost (what choosing it costs or changes) on one indented line right under it. Separate blocks with a blank line. The board supplies free-text Other.
 
 For example, run:
-`"$HOME/.claude/skills/bees/scripts/work" file ask "Cache location" --for TASK-12 --questions $'Where does the build cache live?\n- In the shared store (recommended)\n  one more ref every lane fetches\n- In each worktree\n  lanes rebuild what another already built'`
+`work file ask "Cache location" --for TASK-12 --questions $'Where does the build cache live?\n- In the shared store (recommended)\n  one more ref every lane fetches\n- In each worktree\n  lanes rebuild what another already built'`
 
 A question whose answer binds later work ends its text with the spec it writes
 (`spec <area> <new|ID>: "<exact wording>"`); a do-it-or-drop-it question has none.
