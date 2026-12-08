@@ -71,19 +71,16 @@ sub-items in place, numbered after any it has, so the plan stays one file.
 
 ## Scoring
 
-Score each item by judgment, one number for how hard and how big it is together (Fibonacci):
+Score each item by difficulty alone (Fibonacci):
 
 | Pts | Item |
 |---|---|
 | 1 | mechanical: a fully specified change, a suite run, a rename, a given diff |
 | 2 | routine: a known pattern in known files, nothing to design |
-| 3 | one design choice inside one area, or routine work across many files |
-| 5 | several interacting parts or a non-obvious invariant, or a large change in one area |
+| 3 | one design choice inside one area |
+| 5 | several interacting parts or a non-obvious invariant |
 
-An item that scores 8 or 13 — an unknown cause, cross-area trade-offs, new architecture, or more
-than one agent can hold — keeps its row and score and is broken at planning into sub-items scored 5
-or less, `STEP-08.1`, `STEP-08.2` …, because a sub-item, not the item, is what one agent builds and
-one commit holds:
+An item that scores 8 or 13 — an unknown cause, cross-area trade-offs, or new architecture — keeps its row and score and is broken at planning into sub-items scored 5 or less, `STEP-08.1`, `STEP-08.2` …, because a sub-item, not the item, is what one agent builds and one commit holds:
 
 - **Checklist:** an indented row under its item's, `| ↳ [STEP-08.1](#step-081--title) | … |`, with
   its own `Pts`, `Depends` and `Status`. Its `Depends` names only what it waits on beyond its item's
