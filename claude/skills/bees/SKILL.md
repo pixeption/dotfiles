@@ -143,8 +143,9 @@ A round (a repo's `/autopilot`) plans and runs the repo's delegated work with no
 
 1. **Unblock** every open plan's blocked items: [markdown-route.md "Unblock and select"](reference/markdown-route.md#unblock-and-select).
 2. **Select** the round's tickets by that section and the `work` skill's "Ready and blocked",
-   excluding tickets under a claimed plan task; file the round's plan task with `--sub` of the
-   selection and claim it before planning. None selected → step 5.
+   excluding tickets under a claimed plan task. None selected → step 5. One standalone ticket → use
+   `--entry <ID>` under "The work tool"; do not create a plan task. For work that needs a new plan,
+   file its plan task with `--sub` of the selected tickets and claim it before planning.
 3. **Plan** them as one plan (plan-lifecycle "Planning a plan"), a delegated plan, then run it
    through "Lifecycle" 5–8 to its close (step 7) and "Plan close". A plan a row brought skips
    planning: commit its `Stage: in progress` before its first dispatch, so no other round takes it, and

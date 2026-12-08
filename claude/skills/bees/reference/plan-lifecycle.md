@@ -23,16 +23,14 @@ Blocked line naming the stage it resumes once answered.
 0. A ticket is never added to a plan already past `ready`, so the running plan is not disturbed; the next plan picks it up.
 1. `brief draft`: a planner drafts the requirements (`--kind plan-brief`, `--work <plan>.work`)
    for the plan the owner named or a round selected (`plan` skill "The brief: requirements"). Each
-   requirement states an owner want: the owner's words, or an eligible backlog row's — one whose
-   Rules cell names a rule or `feedback`, never `none`, `unsorted` or `Q<n>` (on the work tool, a ticket on `work find --ready`). A want no owner word
-   or eligible row backs is invented work: the planner drops it, or reports the gap behind it for
-   [`intake.md`](intake.md). Item Covers name the tickets or rows the plan takes,
-   reserved as the reservation line under SKILL.md "Lifecycle" says.
+   requirement states an owner want from the owner's words or an eligible ticket selected through
+   `work find --ready`. A want neither source backs is invented work: drop it or route the gap
+   through [`intake.md`](intake.md). Item Covers name the tickets reserved by the claimed plan task.
 2. `brief review`: codex round 1 over the requirements, for the spec only (codex-review "Planning
    reviews under bees"); the planner applies the findings (`plan-brief --round 2`); codex round 2
-   rechecks only those ids. **Skipped** when every requirement is a backlog row the owner already
-   confirmed, in the owner's own words — not an agent's row confirmed by delegation — logged
-   `decision: brief review skipped, every requirement is an owner-confirmed row`, since such a spec
+   rechecks only those ids. **Skipped** when every requirement comes from a ticket the owner already
+   confirmed, in the owner's own words — not an agent's ticket confirmed by delegation — logged
+   `decision: brief review skipped, every requirement is an owner-confirmed ticket`, since such a spec
    was already the owner's. A High or Med still open after round 2 goes to the owner beside the
    brief. Then a Blocked `owner: approve the brief` line; the owner's approval writes
    `**Brief approved:**`, and the requirements are frozen. A delegated plan (SKILL.md "Round")
