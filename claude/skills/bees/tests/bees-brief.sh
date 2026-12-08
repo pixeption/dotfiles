@@ -250,6 +250,10 @@ for fixture in "$PLAN:U-04" "$BATCH_PLAN:B-01"; do
     has "$kind on $(basename "${fixture%:*}") reads its section's own acceptance" "$b" "the section's own fields" 1
   done
 done
+for ref in "brief-U-01-impl-r1.txt:1" "lane-brief-ui.txt:0"; do
+  if out=$(IN="See ${ref%:*}." brief --plan "$PLAN" --units U-04 --kind impl 2>&1); then refused=0; else refused=1; fi
+  if [ $refused == "${ref#*:}" ] && { [ $refused == 0 ] || [[ $out == *"points into another brief"* ]]; }; then ok "stdin naming ${ref%:*}: refused=$refused"; else bad "stdin naming ${ref%:*}: [$out]"; fi
+done
 AUDIT_IN=$'Audit: ~/.claude/skills/codex-review/templates/alignment-audit-prompt.txt\nTarget: 0123abcd, rules docs/rules/process.md, commits U-01 U-02, log /r/plan.log.md'
 b=$(IN="$AUDIT_IN" brief --work "$W" --units AUDIT --kind review)
 has "--work audit carries the reviewer standing rules" "$b" "Never edit, never run anything that writes to a project." 1

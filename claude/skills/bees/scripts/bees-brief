@@ -49,8 +49,8 @@ it; any other plan's section carries its own acceptance, and the brief names onl
 item is: a legacy item's Outcome, a batch item's quoted ticket, or a task item's own fields.
 Exit 1 on a missing template, an existing brief or report (rounds are never overwritten, and two
 concurrent reviews never share a report), an unfilled placeholder in an include, a --set that
-fills nothing, --plan for fix or recheck, a fix brief missing a label, or stdin naming another
-brief file, since a bee reading another unit's brief inherits its scope and rules.
+fills nothing, --plan for fix or recheck, a fix brief missing a label, or a brief (stdin or an include)
+naming another brief file, since a bee reading another unit's brief inherits its scope and rules.
 """
 import argparse, json, pathlib, re, shlex, subprocess, sys
 
@@ -58,6 +58,7 @@ TEMPLATES = pathlib.Path(__file__).resolve().parent.parent / "templates"
 RUN_CONTRACT = TEMPLATES.parent.parent / "codex-implementor" / "templates" / "run-contract.md"
 ROLE = {"impl": "implementor", "fix": "implementor", "review": "reviewer", "recheck": "reviewer",
         "advise": "advisor", "run": "runner", "plan-brief": "planner", "plan-expand": "planner"}
+BRIEF_FILE = re.compile(rf"(?<![\w.-])brief-[\w.-]+-(?:{'|'.join(map(re.escape, ROLE))})-r\d+\.txt")
 WORK_ONLY = {"fix", "recheck"}
 COMMAND_ROLES = {"implementor", "planner"}
 WORK = pathlib.Path(__file__).resolve().parent / "work"
@@ -130,7 +131,9 @@ def item_kind(unit):
     section = re.search(rf"^### {item} · .*?(?=^#{{1,3}} |\Z)", plan_text, re.M | re.S)[0]
     if re.search(r"^\*\*Outcome:\*\*", section, re.M):
         return "legacy"
-    return "batch" if re.search(r"^> ", section, re.M) else "item"
+    ticket = re.search(r"^\*\*Covers:\*\*[^\n]*·[ \t]*(\S+)", section, re.M)
+    quoted = ticket and re.search(rf"(?:\A|^(?!>).*\n)> {re.escape(ticket[1])}\b", section, re.M)
+    return "batch" if quoted else "item"
 
 
 def entry_lines(entry, specs, role):
@@ -283,8 +286,6 @@ fix_report = newest_fix_report() if a.kind == "recheck" and not doc_edit else No
 
 if not body and not lone_advise:
     fail("no unit lines on stdin (piece, decisions, conflicts)")
-if other_brief := re.search(r"\bbrief-[\w.-]+\.txt", body):
-    fail(f"stdin points into another brief ({other_brief[0]}): state the line it needs instead")
 if a.kind == "recheck" and not (fix_report or doc_edit or re.search(r"^Fix commits:[ \t]*\S", body, re.M)):
     fail(f"no report-{'_'.join(units)}-fix-r<N>.md, no Fix commits: line and no Doc edit: line on stdin: a recheck "
          "checks the evidence its fix recorded, the commits of a fix the orchestrator made, or a planning fix's plan doc")
@@ -324,6 +325,8 @@ if role not in ("advisor", "runner"):
     parts.append(as_reviewed(read(TEMPLATES / ("return-reviewer-codex.txt" if a.codex else f"return-{role}.txt")).replace("<report>", shlex.quote(str(report))).strip()))
 
 text = "\n\n".join(parts) + "\n"
+if other_brief := BRIEF_FILE.search(text):
+    fail(f"brief points into another brief ({other_brief[0]}): state the line it needs instead")
 brief_dir.mkdir(parents=True, exist_ok=True)
 brief.write_text(text)
 print(f"{brief} · {len(text.splitlines())} lines")
