@@ -34,16 +34,18 @@ check() { # check <term> <task> <want> <live> <env command prefix...>
 }
 
 expect "fix ui" fix-ui
-expect "fix ui" fix-ui-2 fix-ui
-expect "fix ui" fix-ui-3 fix-ui fix-ui-2
-expect continued-3 continued-4 continued continued-2 continued-3
-expect continued-3 continued-4 continued
+expect "fix ui" "fix-ui (2)" fix-ui
+expect "fix ui" "fix-ui (3)" fix-ui "fix-ui (2)"
+expect bug-123 bug-123 bug-122
+expect bug-123 "bug-123 (2)" bug-123 bug-124
+OWN_ID=2 expect x "bug-123 (4)" bug-123 "bug-123 (3)"
 expect 11-5-round-batch-2 round-batch-2
-expect 11-15-round-batch-2 round-batch-3 round-batch-2
+expect 11-15-round-batch-2 "round-batch-2 (2)" round-batch-2
 expect 2026-11-05-lane-disk lane-disk
-expect "fix ui continued" fix-ui-2 fix-ui
-expect fix-ui-continued-2 fix-ui-3 fix-ui fix-ui-2
-OWN_ID=2 expect "fix ui continued" fix-ui-3 fix-ui fix-ui-2
-OWN_ID=1 expect "something else" round-batch-3 round-batch-2
+expect "fix ui continued" "fix-ui (2)" fix-ui
+expect fix-ui-continued-2 "fix-ui (3)" fix-ui "fix-ui (2)"
+OWN_ID=2 expect "fix ui continued" "fix-ui (3)" fix-ui "fix-ui (2)"
+OWN_ID=1 expect "something else" "round-batch-2 (2)" round-batch-2
+OWN_ID=1 expect "something else" "bug-123 (2)" bug-123
 
 exit $fail

@@ -41,7 +41,7 @@ if [ -n "${REX_BLOCK:-}" ] && command -v rex >/dev/null; then term=rex; else ter
 
 # Rex tabs carry no user vars, so a handoff tab is known by its slug label; Rex's own default
 # labels ("Window 1a2b3c4d") never match.
-slug_labels() { grep -E '^[a-z0-9]+(-[a-z0-9]+)*$' || true; }
+slug_labels() { grep -E '^[a-z0-9]+(-[a-z0-9]+)*( \([0-9]+\))?$' || true; }
 
 # Names of the live handoff sessions: kitty's handoff_name user var each launch sets, or Rex's tab
 # labels (claude rewrites its own argv, so --name cannot be read back from the process).
@@ -69,16 +69,17 @@ strip_continued() { sed -E 's/(.)-(continued|continuation|cont)(-[0-9]+)?$/\1/' 
 # A plan-style date prefix (11-5-, 2026-11-05-) says nothing about the work, so a tab name drops it.
 strip_date() { sed -E 's/^([0-9]{4}-)?[0-9]{1,2}-[0-9]{1,2}-//' <<<"$1"; }
 
-# BASE when no live session shares its stem (BASE without a trailing -N), else stem-N with N one past
-# the highest number in use, BASE's own included: continued -> continued-2, and continued-3 -> continued-4.
+# BASE when no live session shares its stem (BASE without a trailing " (N)"), else "stem (N)" with N
+# one past the highest copy in use, BASE's own included: bug-123 -> bug-123 (2), fix-ui (3) -> fix-ui (4).
+# A trailing -N stays in the stem, since it is often an id (bug-123), not a count.
 next_free_name() {
-  local base="$1" stem="$1" own=1 top
-  [[ $base =~ ^(.+)-([0-9]+)$ ]] && { stem="${BASH_REMATCH[1]}"; own="${BASH_REMATCH[2]}"; }
+  local base="$1" stem="$1" own=1 top re='^(.+) \(([0-9]+)\)$'
+  [[ $base =~ $re ]] && { stem="${BASH_REMATCH[1]}"; own="${BASH_REMATCH[2]}"; }
   top="$(live_session_names | awk -v s="$stem" '
     $0 == s { if (m < 1) m = 1 }
-    index($0, s "-") == 1 && substr($0, length(s) + 2) ~ /^[0-9]+$/ { n = substr($0, length(s) + 2) + 0; if (n > m) m = n }
+    index($0, s " (") == 1 && substr($0, length(s) + 3) ~ /^[0-9]+\)$/ { n = substr($0, length(s) + 3) + 0; if (n > m) m = n }
     END { print m + 0 }')"
-  if [ "$top" -eq 0 ]; then echo "$base"; else echo "$stem-$(( (top > own ? top : own) + 1 ))"; fi
+  if [ "$top" -eq 0 ]; then echo "$base"; else echo "$stem ($(( (top > own ? top : own) + 1 )))"; fi
 }
 
 cwd="$PWD"; name=""; task=""; wtype="tab"; dry=0
@@ -144,7 +145,7 @@ else
 fi
 
 # Name: an explicit --name wins verbatim (sanitized); else the --task slug, else "handoff", numbered
-# past the live sessions sharing its stem (fix-ui, fix-ui-2, fix-ui-3, ...) so each stays mentionable.
+# past the live sessions sharing its stem (fix-ui, fix-ui (2), fix-ui (3), ...) so each stays distinct.
 if [ -n "$name" ]; then
   name="$(slugify "$name")"; [ -n "$name" ] || name="handoff"
 else

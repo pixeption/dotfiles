@@ -55,11 +55,12 @@ Write the message to a file (or pipe it on stdin) and run:
   default; the script exits 2. Effort is inherited from `$CLAUDE_EFFORT`. Override either only when
   the user asks for a different model or effort.
 - **`--task`** names the tab after the work: slugified, a leading date dropped (`11-5-round-batch-2`
-  → `round-batch-2`), and its trailing number bumped past the live handoffs sharing its stem:
-  `fix-ui`, `fix-ui-2`, `fix-ui-3`, and `continued-3` → `continued-4`, never `continued-3-2`. With no
-  `--task` the base is `handoff`. `--name` sets an exact name with no number.
+  → `round-batch-2`), and a ` (N)` copy number added past the live handoffs sharing its name:
+  `fix-ui`, `fix-ui (2)`, `fix-ui (3)`. A trailing `-N` is part of the name, often an id, so
+  `bug-123` → `bug-123 (2)`, never `bug-124`. With no `--task` the base is `handoff`. `--name` sets
+  an exact name with no number.
 - **A handoff from a handoff tab** takes that tab's own name as its base and ignores `--task`, so
-  `fix-ui-2` hands off to `fix-ui-3`; a trailing `continued` in `--task` is dropped, since the number
+  `fix-ui (2)` hands off to `fix-ui (3)`; a trailing `continued` in `--task` is dropped, since the number
   already says it.
 - `--os-window` opens a separate window (kitty only); `--dry-run` previews without spawning and
   prints which terminal (`term:`) it would use.
