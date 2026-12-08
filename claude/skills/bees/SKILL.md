@@ -125,7 +125,10 @@ an `escape` line.
 ```text
 - [ ] 1–4. Plan it to `ready` (plan-lifecycle "Planning a plan").
 - [ ] 5. Run: score and route ("Routing"); roster resources → slots → order; delegate, continue
-         or spawn (reference/briefs.md "Continue or spawn").
+         or spawn (reference/briefs.md "Continue or spawn"). Before dispatching a unit whose
+         check names a device, run the repo's device preflight for that device, since a locked,
+         unplugged or held phone otherwise stops the bee mid-run; red → hold the unit and
+         route what it names ("Intake").
 - [ ] 6. Each hand-back: evaluate; schedule the startable units into the free lanes first; then
          land in the background, reuse its lane and start its review ([markdown-route.md
          "Status file, log and landing"](reference/markdown-route.md#status-file-log-and-landing));
