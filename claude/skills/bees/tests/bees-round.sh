@@ -39,7 +39,7 @@ snapshot() { # snapshot <repo> <plan> <item> <lane>: the lane HEAD and the item 
 failure() { printf 'bees-round: %s failed (exit %s): %s; log %s' "$1" "$2" "$({ grep -m 1 -E '^[a-z][a-z0-9._-]*: ' "$3" || tail -n 1 "$3"; } | head -n 1)" "$3"; }
 
 for p in a b; do
-  repo="$TMP/repo-$p"; fixture "$repo" "p$p"
+  repo="$TMP/repo-$p"; fixture "$repo" "p$p"; register "$repo"
   out=$("$ROUND" new "$p" --work-repo "$repo" --plan "$TMP/p$p.md" --branch "b$p" --out "$TMP/out-$p"); code=$?
   check "new-$p" '[ $code == 0 ] && [ "$out" == "$BEES_ROUND_HOME/$p" ]' "exit $code: $out"
 done
@@ -51,7 +51,7 @@ for p in a b; do
   check "start-$p-prints-one-path" '[ $code == 0 ] && [ "$(wc -l <<<"$out")" -eq 1 ] && [ -f "$out" ]' "exit $code: $out"
   check "start-$p-briefs-its-context" 'grep -qF "Piece: U-01 in lane $lane on branch b$p/U-01 (already switched from main)" "$out" && grep -qF "/^### U-01 ·/" "$out" && grep -qF "/p$p.md" "$out" && [ "$(dirname "$out")" -ef "$TMP/p$p.work" ]' "$out: $(head -3 "$out" 2>/dev/null)"
   check "start-$p-switches-its-lane" '[ "$(git -C "$lane" branch --show-current)" == "b$p/U-01" ]' "lane on $(git -C "$lane" branch --show-current)"
-  check "start-$p-logs-and-claims-nothing" '[ -s "$TMP/out-$p/start-U-01-r1.log" ] && [ -z "$(git -C "$repo" for-each-ref refs/work)" ]' "no log, or a store ref"
+  check "start-$p-logs-and-claims-nothing" '[ -s "$TMP/out-$p/start-U-01-r1.log" ] && [ -z "$(ls -A "$STORES/repo-$p")" ]' "no log, or a store record"
 done
 
 out=$("$ROUND" start nope U-01 lane-1); code=$?; log="$BEES_ROUND_HOME/failed/nope-start.log"

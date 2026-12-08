@@ -20,7 +20,7 @@ out=$(HOME="$TMP/nohome" "$SCRIPTS/work" help 2>&1); code=$?
 check wrapper-names-the-missing-launcher '[ $code == 127 ] && [[ $out == *"$TOOL_REPO/tools/install.sh"* ]]' "exit $code: $out"
 
 # A plan: the brief points at the plan doc, the watch reads the plan's log, and the store is never touched.
-P="$TMP/plan-repo"; fixture "$P"
+P="$TMP/plan-repo"; fixture "$P"; register "$P"
 printf '# Plan\n\n## Requirements\n\n| R1 | must |\n\n## Items\n\n### U-01 · first\n\nSECTION-BODY\n' > "$P/plan.md"
 out=$(cd "$P" && printf 'Objective: test.\n' | "$SCRIPTS/bees-brief" --plan plan.md --units U-01 --kind impl 2>&1); code=$?
 pb=$(head -1 <<<"$out" | sed 's/ · .*//')
@@ -31,20 +31,20 @@ check plan-watch-flags-unreviewed '[ $code == 1 ] && grep -q "^review-X-r1.txt: 
 echo '- [X] review: abc clean' > "$P/plan.log.md"
 out=$(cd "$P" && "$SCRIPTS/bees-watch" --dir plan.work --url http://127.0.0.1:9 2>&1); code=$?
 check plan-watch-hides-reviewed '[ $code == 0 ] && grep -q hidden <<<"$out"' "exit $code: $out"
-check plan-touches-no-store '[ -z "$(git -C "$P" for-each-ref refs/work)" ]' "$(git -C "$P" for-each-ref refs/work)"
+check plan-touches-no-store '[ -z "$(ls -A "$STORES/plan-repo")" ]' "$(ls -A "$STORES/plan-repo")"
 
 # A plan-less entry: the brief points at the entry and its spec; the orchestrator attaches the report.
-E="$TMP/entry"; fixture "$E"
+E="$TMP/entry"; fixture "$E"; register "$E"
 work "$E" file spec UI "Spacing rule" --statement SPEC-STATEMENT >/dev/null || bad "spec fixture"
 filed() { work "$E" file task "$1" --link UI-1 | sed -n 's/^filed \([^ ]*\) .*/\1/p'; }
 id=$(filed ENTRY-TITLE)
-store() { git -C "$E" rev-parse refs/work/store; }
+store() { (cd "$STORES/entry" && find . -type f | sort | xargs shasum); }
 before=$(store)
 out=$(cd "$E" && printf 'Objective: test.\n' | "$SCRIPTS/bees-brief" --entry "$id" --units "$id" --kind impl 2>&1); code=$?
 eb=$(head -1 <<<"$out" | sed 's/ · .*//')
 pointed() { (cd "$TMP" && eval "$(grep -m1 "/scripts/work show $1\$" "$eb")"); }
 check entry-brief-points-at-entry-and-spec '[ $code == 0 ] && pointed "$id" | grep -q ENTRY-TITLE && pointed UI-1 | grep -q SPEC-STATEMENT' "exit $code: $out"
-check entry-brief-holds-no-work-mutation '[ "$(store)" == "$before" ]' "refs/work/store moved from $before to $(store)"
+check entry-brief-holds-no-work-mutation '[ "$(store)" == "$before" ]' "store records changed from $before to $(store)"
 report=$(grep -om1 "[^ ']*/report-$id-impl-r1\.md" "$eb" | head -1); echo REPORT-BODY > "$report"; export BEES_ROUND_HOME="$TMP/rounds"
 "$SCRIPTS/bees-round" new e --work-repo "$E" --entry "$id" --branch be >/dev/null || bad "bees-round new --entry"
 name=$("$SCRIPTS/bees-round" attach e "$report"); code=$?
