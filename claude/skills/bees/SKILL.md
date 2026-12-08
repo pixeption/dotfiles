@@ -180,8 +180,10 @@ A round (a repo's `/autopilot`) plans and runs the repo's delegated work with no
 4. **A round selects once**, sees its plans through their Fixes, any gates and "Plan close", then
    stops; the repo starts the next, so two rounds never compete for lanes and usage.
 5. **Stop** when nothing is eligible, at the Claude usage limit (no new unit; in-flight units land),
-   or once every plan is closed or waits on an `owner:` question; then print
-   the repo's digest (its CLAUDE.md concept table's `digest` row) since the round start date.
+   or once every plan is closed or waits on an `owner:` question; then print the round summary
+   once — `work find --closed --since <round start date>` (what landed), `work find --claimed`
+   (what is in flight) and `work find --kind ask` (what waits on the owner) — and point the owner
+   to the board for the rest.
 
 A round never schedules or polls itself.
 
@@ -273,8 +275,7 @@ item's section over a detached worktree it removes however the review ends, at o
 For a recheck without a round context, append `--no-subagents` to the `codex-round review` command.
 
 Log lines, their kinds (`dispatch`, `accept`, `review`, `gate`, `decision`, `stop`, `escape`,
-`handoff`), each dispatch's model, each accept's cost and the owner-event markers follow the `plan` skill "Log"; `tools/digest.sh` reads them
-for the owner.
+`handoff`), each dispatch's model, each accept's cost and the owner-event markers follow the `plan` skill "Log".
 
 ## Fixes
 

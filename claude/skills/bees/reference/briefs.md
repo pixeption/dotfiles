@@ -138,5 +138,4 @@ an answer given in chat, and the specs binding answers become, follow the `work`
 owner jobs". The ASK closes with its last answer and retains the answers as the record.
 As each answer arrives, write any specs it binds (merging what they overlap), update only the entries blocked by that question, and clear only that question's `owner:` and Blocked lines. Leave other questions and their blocks in place. Do not wait for the ASK to close.
 Commit those by path as `docs(rules): <ID> — <summary>`, and log
-`- <date> [<ID>] decision: <plain sentence> — owner-answer <ASK-ID>, spec <ID>, <sha>`, so the
-digest still counts the answer. A must spec is only ever written from such an answer.
+`- <date> [<ID>] decision: <plain sentence> — owner-answer <ASK-ID>, spec <ID>, <sha>`. A must spec is only ever written from such an answer.
