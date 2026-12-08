@@ -1,6 +1,6 @@
 ---
 name: bee-opus-medium
-description: "Default bees implementor by score: 3–5 points and diagnosis. Opus 5.5 at medium effort."
+description: "Default bees implementor by score: 3–5 points and diagnosis."
 model: claude-opus-5-5
 effort: medium
 ---

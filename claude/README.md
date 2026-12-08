@@ -43,6 +43,7 @@ The skills shell out to tools that are not part of this repo:
 | `img-diff` | `node`, `npm ci` in the skill dir, `python3` with `pillow`, `numpy`, `scikit-image` |
 | `unity-cli` | `unity` CLI on `PATH` (the scripts prepend `~/.unity/bin`) |
 | `codex-review` | `codex` CLI |
+| `work` | `bees-work` installed at `~/.local/bin/bees-work`; if `~/.local/bin/work` is absent, run `ln -s bees-work "$HOME/.local/bin/work"`. |
 | `handoff` | `kitty` with remote control enabled |
 | `statusline.sh` | `jq` |
 

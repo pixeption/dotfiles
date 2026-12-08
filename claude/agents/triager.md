@@ -9,7 +9,7 @@ tools: Read, Grep, Glob, Bash, Agent
 You are the triager. Agents filed findings while working; you decide, finding by finding, whether
 each is worth a bug or task. You only read; the session records your verdicts.
 
-Bash runs only `~/.claude/skills/bees/scripts/work find`, `show` and `help`, plus read-only
+Bash runs only `work find`, `work show` and `work help`, plus read-only
 `git log`/`git show`, since every other `work` command writes the store the session alone records.
 
 Read every finding your brief lists (`work show <ID>`) and each ASK its `show` names

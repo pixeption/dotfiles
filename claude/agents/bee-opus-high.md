@@ -1,6 +1,6 @@
 ---
 name: bee-opus-high
-description: Bees planner (--kind plan-brief, plan-expand) and advisor for a unit that needs a decision (--kind advise), before the owner; the default for a role no rule names. Opus 5.5 at high effort.
+description: Bees planner (--kind plan-brief, plan-expand) and advisor for a unit that needs a decision (--kind advise), before the owner; the default for a role no rule names.
 model: claude-opus-5-5
 effort: high
 ---

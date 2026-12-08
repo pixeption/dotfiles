@@ -240,5 +240,7 @@ want no framing. Run it as
 
 ## Done when
 
-Under bees, the review file is written and its findings are relayed; outside bees, the final pass returns
-`APPROVE` (or the loop pauses with its open findings reported to the user).
+Under bees, the review file is written and the result is relayed, or `review: skipped, codex unavailable`
+is logged. Outside bees, the prompted final pass returns `APPROVE` or the open findings are reported
+when the loop pauses. For raw `codex exec review`, the command has exited and its result has been
+relayed.

@@ -1,6 +1,6 @@
 ---
 name: work
-description: Rules for using the work tool, the git-backed store of a repo's tickets (tasks, bugs, findings), owner questions and specs - searching, filing, linking specs, asking the owner, claiming and closing. Use before starting work on a ticket or any work-tool write, or when the user mentions tickets, specs, asks, the board or `bees-work`.
+description: Rules for using the work tool, the git-backed store of a repo's tickets (tasks, bugs, findings), owner questions and specs - searching, filing, linking specs, asking the owner, claiming and closing. Use before starting work on a ticket or any work-tool write, or when the user mentions tickets, specs, asks, the board or the `work` command.
 ---
 
 # The work tool

@@ -64,7 +64,7 @@ Read [`reference/plan-lifecycle.md`](reference/plan-lifecycle.md) to plan or cho
    whole report stays in context every turn. Side work the
    owner asks for mid-session — a script, a settings edit, a process hunt — goes to a bee or a
    `handoff` session, never your context; an action only the owner can take keeps its Intake route
-   ([`reference/intake.md`](reference/intake.md) "An action only the owner can take"). The bee or
+   ([An action only the owner can take](reference/intake.md#an-action-only-the-owner-can-take)). The bee or
    session given a known settings.json edit writes it directly, its brief saying so, without loading
    `update-config`, overriding that skill's trigger, since the skill's load dwarfs a small edit.
 6. **A unit stops after three reds**: a unit (item, sub-item or fix unit) whose acceptance or a gate
@@ -356,5 +356,6 @@ shape (`reference/briefs.md` "Consults"), only in a pause or end report; a pause
 
 ## Done when
 
-Every unit the session took on is landed, `blocked` or `needs-decision` with its reason in the
-status file, no agent or background task is still running, and the user has the end report.
+Every unit the session took on has landed or has a recorded blocker or pending decision. Record the
+reason in the plan status file for plan units and on the ticket for standalone work. No agent or
+background task is still running, and the user has the end report.
