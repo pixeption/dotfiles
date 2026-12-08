@@ -1,6 +1,6 @@
 # Sourced helper: the machine-wide Unity launch lock. A launcher holds it from its launch decision
 # (a host-budget check included) until its editors run, so two launchers cannot both pass the
-# eight-host cap. It is flock'd fd 8, inherited by child launchers: their take is a no-op on the
+# host cap. It is flock'd fd 8, inherited by child launchers: their take is a no-op on the
 # held lock, and their release frees it for every holder once their editors run. Needs python3.
 UNITY_LAUNCH_LOCK=${UNITY_LAUNCH_LOCK:-$HOME/.unity/launch.lock}
 
