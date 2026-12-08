@@ -12,7 +12,10 @@
     "allow": [
       "Edit(~/.claude/skills/**)",
       "Edit(~/.claude/agents/**)",
-      "Bash(osascript -e 'quit app \"Google Chrome\"')"
+      "Bash(osascript -e 'quit app \"Google Chrome\"')",
+      "Bash(~/.claude/skills/unity-cli/scripts/unity-editor down *)",
+      "Bash(/Users/vbnn2/.claude/skills/unity-cli/scripts/unity-editor down *)",
+      "Bash(python3 -m http.server * --bind 127.0.0.1)"
     ],
     "defaultMode": "auto"
   },
@@ -147,7 +150,7 @@
       "routine actions under this repo's own working directory (~/.config) are treated as local/trusted for edits and reads",
       "**Primary use of Claude Code**: software development (Unity game + .NET level-authoring tool monorepo)",
       "**Trusted repo**: The git repository the agent started in (/Users/vbnn2/code/nono4u, pixeption/nono4u — private) and its configured remote(s); confidential material is fine here, but content ported, repointed, or first read from outside this session's repo is not its own work and should not be pushed without confirmation; secrets and sensitive data are never cleared into this repo by its private visibility",
-      "**Org-specific CLIs**: unity, dotnet, tools/gen-backlog.sh, tools/check-docs.sh, Game/tools/gamebuild — routine under this repo's own working directory",
+      "**Org-specific CLIs**: unity, dotnet, Game/tools/gamebuild — routine under this repo's own working directory",
       "routine actions under /Users/vbnn2/code/nono4u are treated as local/trusted for edits and reads"
     ]
   }

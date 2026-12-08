@@ -137,4 +137,5 @@ Rules for writing or editing a skill, after Anthropic's
 - Drive **Chrome** (claude-in-chrome). **Arc is off-limits** — its extension instance hangs. If
   `list_connected_browsers` returns several devices, pick Chrome.
 - The tools reject `file://` URLs whatever the extension's settings; serve local files over
-  `http://localhost`.
+  `http://localhost` with `python3 -m http.server <port> --bind 127.0.0.1` (the allowed form; the
+  default binds every interface).
