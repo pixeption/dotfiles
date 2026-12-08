@@ -29,7 +29,7 @@ run never waits on the owner, since a question would stall it on them:
 | a rule covers it | follow it |
 | only a prefer rule applies | decide and write why |
 | no rule, reversible | decide it yourself, choosing the option that changes the fewest rules' meanings, and log it as a `decision:` line; one you cannot settle goes to an advisor (briefs "Consults"), and only what neither of you can settle becomes a blocking ASK |
-| no rule, costly to undo — always release, store, accounts, pricing, legal | block the item (briefs "Consults"; a round defers it, "Round") and work on others |
+| no rule, costly to undo — always release, store, accounts, pricing, legal | block the item (briefs "Consults"; a round defers it, "Round") and work on others, unless the repo's rules do not require an owner answer: then its safe default, as "Default and veto" says |
 
 A decision you cannot classify, a change to a frozen artifact included, goes to the advisors (briefs
 "Consults"), who classify it by this table.
@@ -39,10 +39,12 @@ Ask the owner in chat when they are in the session and the answer steers that co
 later run acts on the answer, or when a run would otherwise wait on an absent owner; a chat question
 still unanswered when the session stops becomes an ASK, since only the board reaches an absent owner.
 
-**Default and veto**: every ASK names its default, and once the repo's veto window (its rules' N
-hours) passes unanswered, you proceed on that default and log it as a `decision:` line, since most
-questions have a workable default and an absent owner otherwise stalls the plan. What the repo's
-rules say always waits for the owner, and the costly-to-undo row above, keep blocking. Batch a
+**Default and veto**: every owner question, in chat or on the board, names its default unless the
+repo's rules require an owner answer. Proceed on the stated default N hours after first asking
+(N is the repo's setting) unless the owner vetoes it before then, and log the outcome as a
+`decision:` line, since most questions have a workable default and an absent owner otherwise
+stalls the plan. Carry the original ask time into any board ASK. For costly-to-undo work that does
+not require an owner answer, choose a safe default such as deferring the action. Batch a
 day's new questions into one ask, and never stop a plan while any unit can still start.
 
 Read [`reference/plan-lifecycle.md`](reference/plan-lifecycle.md) to plan or choose the mode, run

@@ -103,8 +103,11 @@ unless new evidence changes the question; otherwise, in order:
      rules' meanings; log it as below and the unit continues on it.
    - **no rule, costly to undo**, or `Cannot decide`: the unit is **blocked**: its lane branch
      saved as `keep/<ID>` and the lane parked as in SKILL.md "Round" step 3, the Blocked line
-     naming that branch; other work continues. It files an ASK in the question
-     shape, with the line `- owner: <ASK-ID> · <decision> — blocks <ID>` under `## Questions` and
+     naming that branch; other work continues, and startable work keeps being scheduled while
+     questions are queued or pending. Queue the question and its blocked unit for the daily ASK:
+     file one ASK on the plan task with one question block per queued decision, then record its ASK
+     ID against each affected unit with the line `- owner: <ASK-ID> · <decision> — blocks <ID>`
+     under `## Questions` and
      `- <ID> · waits on <ASK-ID>` under `## Blocked`. In a round it defers instead, with no `owner:`
      or Blocked line, its ASK still filed ([markdown-route.md "Deferral bookkeeping"](markdown-route.md#deferral-bookkeeping)).
 
@@ -123,6 +126,12 @@ For example, run:
 
 A question whose answer binds later work ends its text with the spec it writes
 (`spec <area> <new|ID>: "<exact wording>"`); a do-it-or-drop-it question has none.
+
+**Expiry**: before selecting work or reporting starvation, check each pending question's veto
+deadline (its original ask time plus the repo's N hours). For each expired, unvetoed question the
+repo's rules do not reserve for the owner, apply and log the default, update the entries it
+blocked, and clear their `owner:` and Blocked lines. Keep the remaining questions and their blocks.
+Do not record the default as an owner answer or write a spec from it.
 
 **Answering**: the owner answers each question on the board, picking an option or writing Other;
 an answer given in chat, and the specs binding answers become, follow the `work` skill's "Asks and
