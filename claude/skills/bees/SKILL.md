@@ -286,8 +286,7 @@ For a plan-less ticket, follow [Singleton fix-to-land](#singleton-fix-to-land) i
 Each Critical or Major finding is one Fixes line, never a checklist row: a status-file line ([markdown-route.md "Fixes lines"](reference/markdown-route.md#fixes-lines)). Critical and Major take the next free lane before any new item, and a Critical blocks every
 not-started item depending on the faulty one; a Minor runs only in an idle lane, else is routed
 like any gap ("Intake"); a Nit rides with a fix unit. No exact fix: a diagnosis first.
-One review's lines are one fix unit `<item>-fix<n>`: start the landed lane on branch `<item>-fix<n>` at the
-target tip (`bees-round start`), `~/.claude/skills/bees/scripts/bees-brief --kind fix` with `--work <plan>/work` (briefs
+One review's lines are one fix unit `<item>-fix<n>`: From a named round context, pipe `Review:` or `Gate:`, `Fixes:` and `Filter:` into `bees-round start <ctx> <item>-fix<n> <lane>`; it starts the branch and emits the fix brief. Outside a round context, start the lane at the target tip and pass the same input to `~/.claude/skills/bees/scripts/bees-brief --work <plan>/work --kind fix --units <item>-fix<n>` (briefs
 "Composing a brief"); once it hands back, recheck `git diff <base>..HEAD` with `bees-round recheck` until it returns APPROVE
 ([review.md "Once per unit"](reference/review.md#once-per-unit) names the command); then land it
 by the repo's lane-integration step with the subject `fix(<scope>): <item> <ids> — <summary>`

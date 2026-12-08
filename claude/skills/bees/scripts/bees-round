@@ -274,7 +274,7 @@ release_guard() { # release_guard <lane tool> <lane> <holder>: start's EXIT trap
   [ "$status" -ne 0 ] || exit 1
 }
 
-still_on_branch() { [ "$(git -C "$wt" branch --show-current)" = "$branch" ] && [ -z "$(git -C "$wt" status --porcelain)" ]; }
+still_on_branch() { local dirty; [ "$(git -C "$wt" branch --show-current)" = "$branch" ] && dirty=$(git -C "$wt" status --porcelain) && [ -z "$dirty" ]; }
 
 switch_new() { # switch_new: puts the lane on a new $branch off $BASE, through the lane tool when the repo has one
   if [ -n "$lane_tool" ]; then "$lane_tool" reuse "$wt" "$branch" --base "$BASE" --holder "$token"

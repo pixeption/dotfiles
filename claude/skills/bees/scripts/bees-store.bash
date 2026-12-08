@@ -39,5 +39,9 @@ bees_plan() {
 }
 bees_plans() {
   local store f; store=$(bees_store "$1") || return
-  for f in "$store"/plans/*/plan.md; do [ ! -f "$f" ] || basename "$(dirname "$f")"; done
+  for f in "$store"/plans/*/plan.md; do
+    [ -f "$f" ] || continue
+    [ ! -f "${f%/*}/status.md" ] || ! grep -qx 'Stage: closed' "${f%/*}/status.md" || continue
+    basename "$(dirname "$f")"
+  done
 }

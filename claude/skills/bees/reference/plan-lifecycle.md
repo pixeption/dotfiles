@@ -97,8 +97,8 @@ after any gate runner has handed back and exited:
    the landed commits
    (`git log --grep` of each item ID) and the log's
    `Deviation:` lines, by the verbatim prompt
-   `~/.claude/skills/codex-review/templates/alignment-audit-prompt.txt`: `~/.claude/skills/codex-implementor/scripts/codex-round review --repo <plan> -e
-   high -u AUDIT -o <plan>/work/review-AUDIT-r1.txt`, one discovery round, no recheck. When codex
+   `~/.claude/skills/codex-review/templates/alignment-audit-prompt.txt`: `~/.claude/skills/bees/scripts/bees-review-worktree <repo> <last-landed-sha> ~/.claude/skills/codex-implementor/scripts/codex-round review -C '{}' --repo <absolute-plan-folder> -p <filled-audit-prompt> -e high -u AUDIT -o <absolute-plan-folder>/work/review-AUDIT-r1.txt`,
+   with the prompt filled in with the absolute plan and log paths; one discovery round, no recheck. When codex
    is unavailable it is never skipped: a `bee-opus-high` runs it from
    `~/.claude/skills/bees/scripts/bees-brief --work <plan>/work --kind review --units AUDIT`, stdin pointing at that prompt and naming the target
    SHA, rules, commits and log. Route each `AL-<n>` finding, never fix it: one a rule backs → a
@@ -107,15 +107,18 @@ after any gate runner has handed back and exited:
 1. No lane may still be reserved by this plan's units: land its work, or save it to `keep/<item>`
    and return the lane detached at the target tip ([markdown-route.md "Deferral bookkeeping"](markdown-route.md#deferral-bookkeeping)),
    then release the lane's reservation; a lane kept for an owner question is named in the report.
-2. Run the open-ticket check of `plan` skill "Deleting a plan", then compose the report, naming any
-   hold it found, and keep it in the status file until it is sent.
+2. Run the open-ticket check of `plan` skill "Deleting a plan", omitting the tickets step 5 closes
+   (the plan's own task and the tickets it holds), then compose the report, naming any hold the
+   check found, and keep it in the status file until it is sent.
 3. Stop the OpenCode server with `opencode-preflight --stop`, which stops only an idle one;
    otherwise record why it remains running.
 4. Send the report.
 5. On the work tool, close the plan's task (`work close <ID>`), with any ticket it holds whose
    changes landed.
-6. Delete the plan folder, `work/` included (`plan` skill "Deleting a plan"), unless step 2 found an
-   open ticket linking into it: then the folder stays for the owner. No commit records the close.
+6. Rerun the full open-ticket check of `plan` skill "Deleting a plan" now that those tickets are
+   closed, and delete the plan folder, `work/` included, only if it is clear. If an open ticket
+   still links into it, the folder stays for the owner: write `Stage: closed` to its `status.md`
+   and clear the unfinished close step from Now, so `bees_plans` no longer lists it. No commit records the close.
 
 Until the folder is deleted, Now names the next unfinished close step. The sent report, the closed
 task and the landed commits are the durable completion record.

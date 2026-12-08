@@ -238,6 +238,8 @@ fresh_plan_brief = bool(a.work) and a.kind == "plan-brief"
 a.units = a.units or a.entry or (pathlib.Path(a.work).resolve().parent.name if fresh_plan_brief else None)
 if not a.units:
     ap.error("the following arguments are required: --units")
+if a.plan is not None and not pathlib.Path(a.plan).is_absolute():
+    fail("--plan requires an absolute plan folder")
 if not a.entry:
     a.plan, a.work = (pathlib.Path(p).resolve() if p else None for p in (a.plan, a.work))
 if a.plan and not (a.plan / "plan.md").is_file():

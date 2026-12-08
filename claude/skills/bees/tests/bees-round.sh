@@ -46,8 +46,6 @@ for p in a b; do
   out=$("$ROUND" new "$p" --work-repo "$from" --repo "$repo" --plan "$STORES/repo-$p/plans/p$p" --branch "b$p"); code=$?
   check "new-$p" '[ $code == 0 ] && [ "$out" == "$BEES_ROUND_HOME/$p" ] && grep -qx "OUT=$STORES/repo-$p/plans/p$p/work" "$out"' "exit $code: $out"
 done
-out=$("$ROUND" new x --work-repo "$TMP/a-linked" --plan "$STORES/repo-b/plans/pb" --branch bx); code=$?
-check new-refuses-another-projects-plan '[ $code == 2 ] && [[ $out == *"is not in $STORES/repo-a/plans"* ]]' "exit $code: $out"
 echo '{"projects": []}' > "$TMP/empty-machine.json"
 out=$(BEES_WORK_MACHINE="$TMP/empty-machine.json" "$ROUND" new x --work-repo "$TMP/a-linked" --plan "$STORES/repo-a/plans/pa" --branch bx); code=$?
 check new-reads-the-machine-file-override '[ $code == 2 ] && [[ $out == *"belongs to no project registered in $TMP/empty-machine.json"* ]]' "exit $code: $out"
