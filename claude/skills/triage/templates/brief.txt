@@ -1,0 +1,4 @@
+Triage each finding listed below, in this order; your agent file holds the rules and the
+verdict format. Answer with the verdict lines only.
+
+Findings:
