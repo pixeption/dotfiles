@@ -39,6 +39,12 @@ Ask the owner in chat when they are in the session and the answer steers that co
 later run acts on the answer, or when a run would otherwise wait on an absent owner; a chat question
 still unanswered when the session stops becomes an ASK, since only the board reaches an absent owner.
 
+**Default and veto**: every ASK names its default, and once the repo's veto window (its rules' N
+hours) passes unanswered, you proceed on that default and log it as a `decision:` line, since most
+questions have a workable default and an absent owner otherwise stalls the plan. What the repo's
+rules say always waits for the owner, and the costly-to-undo row above, keep blocking. Batch a
+day's new questions into one ask, and never stop a plan while any unit can still start.
+
 Read [`reference/plan-lifecycle.md`](reference/plan-lifecycle.md) to plan or choose the mode, run
 "Preflight" before the session's first codex review, or "Plan close" once "Lifecycle" step 7 allows.
 
