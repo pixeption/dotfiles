@@ -20,8 +20,7 @@ Each review stage is at most two codex rounds, one discovery and one recheck of 
 fixes, never a round 3. While an owner answer holds the plan, `Stage: waiting on owner`, its
 Blocked line naming the stage it resumes once answered.
 
-0. `sort feedback`, off the work tool: the repo's designer agent sorts every `unsorted` backlog row
-   ([markdown-route.md "Sort"](markdown-route.md#sort)). A row is never added to a plan already past `ready`, so the running plan is not disturbed; the next plan picks it up.
+0. A ticket is never added to a plan already past `ready`, so the running plan is not disturbed; the next plan picks it up.
 1. `brief draft`: a planner drafts the requirements (`--kind plan-brief`, `--work <plan>.work`)
    for the plan the owner named or a round selected (`plan` skill "The brief: requirements"). Each
    requirement states an owner want: the owner's words, or an eligible backlog row's — one whose
@@ -106,7 +105,7 @@ after any gate runner has handed back and exited:
    is unavailable it is never skipped: a `bee-opus-high` runs it from
    `~/.claude/skills/bees/scripts/bees-brief --work <plan>.work --kind review --units AUDIT`, stdin pointing at that prompt and naming the target
    SHA, rules, commits and log. Route each `AL-<n>` finding, never fix it: one a rule backs → a
-   backlog row or ticket naming its Rules (SKILL.md "Intake"); one no rule covers → a row with Rules `none`, or a question only when the owner must decide (SKILL.md "Intake"). Log
+   finding naming its Rules (SKILL.md "Intake"); one no rule covers → a finding with Rules `none`, or a question only when the owner must decide (SKILL.md "Intake"). Log
    `[AUDIT] review: <n> findings → rows <ids>, Q<ids> (<file>)`.
 1. No lane may still be claimed by this plan's units: land its work, save it to a `keep/` branch
    and park the lane (SKILL.md "Round" step 3), or release a lane holding none, since only a
@@ -125,7 +124,7 @@ the close commit is the durable completion record.
 
 The report (about 10 lines) comes from the checklist, the status file and the log: the items
 landed with their SHAs (`git log --grep '<ID>'`); the findings and their fix units (the log's
-`review:` lines, the fix units' recheck `review:` lines); the findings (or backlog rows with state `review`) added; the alignment audit's findings and the rows and
+`review:` lines, the fix units' recheck `review:` lines); the findings added; the alignment audit's findings and the rows and
 questions they became; the
 rework count — findings whose fix changed an item that already depended on the faulty one and had
 landed; and whether the server was stopped or why it remains running.

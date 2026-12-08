@@ -1,61 +1,36 @@
-# The Markdown route: plan state, and backlogs off the tool
+# Plan state in Markdown
 
 Every plan keeps its state in committed Markdown beside its doc, since the work tool stores no
-plans: read "Status file, log and landing", "Fixes lines" and "Close" for any plan. A repo off the
-tool (no `.bees/config.json`) also keeps its backlog in Markdown, by "Sort", "Unblock and select",
-"Deferral bookkeeping" and "Rows line"; a repo on the tool runs those steps by SKILL.md "The work
-tool". Dispatch, acceptance and handoff stay in SKILL.md.
-
-## Sort
-
-SKILL.md "Round" step 1 and plan-lifecycle "Planning a plan" step 0: brief the repo's designer
-`sort feedback` over every `unsorted` backlog row and write each verdict as the row's Rules — a
-rule it breaks → that rule ID (a fix row); clear in its own words → `feedback`; a conflict or
-unclear words → a `Q<n>` owner question in the question shape, Rules = `Q<n>` until answered,
-with a DESIGN row, written where [`intake.md`](intake.md) puts it, plus a journey entry when only
-play can confirm it. A `duplicate <ID>` verdict merges the row into `<ID>` — its words appended
-to that Description, its Rules added — and deletes it, committed by path as `docs(backlog): merge
-<row> into <ID>`.
+plans; its tickets, selection and deferral go through `work` (SKILL.md "The work tool"). Dispatch,
+acceptance and handoff stay in SKILL.md.
 
 ## Unblock and select
 
-SKILL.md "Round" step 2. First recheck every block in each open plan's status (`## Next`,
-`## Blocked`) and each row's Description: a blocker that is a row gone from the backlog (its
-finishing commit names it: `git log --grep <id>`) or a checked-off plan item is done — clear the
-block, log `unblock: <item> — <blocker> landed <sha>`, and the item or row is startable again.
-Then select 15–20 delegated rows (the repo's standing delegation), or every one when fewer are
-eligible, since a plan's fixed cost — planning, gate, close — pays off only across many items:
-rows the delegation leaves eligible — a row needs no rule of its own, only none it would break —
-on no open plan's `Rows:` line, in the delegation's priority order, then highest Severity first,
-filling from the next group or area once one runs out. Before planning, a `bee-scout` checks the
-selected rows against the history and the current code, since a row can outlive its fix: one
-already done is deleted by a commit naming it and that evidence (`docs(backlog): <id> already done
-in <sha>`), one duplicating an open row is merged as in "Sort", and the next eligible row takes
-its place. A selected row whose Description holds `Plan: <plan>.md`, naming a `ready` plan,
-brings that plan into the round (SKILL.md "Round" step 3).
+SKILL.md "Round" steps 1–2. First recheck every block in each open plan's status (`## Next`,
+`## Blocked`): a blocker that is a closed ticket or a checked-off plan item is done — clear the
+block, log `unblock: <item> — <blocker> landed <sha>`, and the item is startable again. Then select
+15–20 eligible tickets (the repo's standing delegation), or every one when fewer are eligible, since
+a plan's fixed cost — planning, gate, close — pays off only across many items: in the delegation's
+priority order, then highest severity first, filling from the next group or area once one runs
+out. Before planning, a `bee-scout` checks the selected tickets against the history and the
+current code, since a ticket can outlive its fix: one already done is closed (`work close <ID>
+--drop "done in <sha>"`), one duplicating an open ticket is merged (`--dup`), and the next
+eligible ticket takes its place. A selected ticket whose body holds `Plan: <plan>.md`, naming a
+`ready` plan, brings that plan into the round (SKILL.md "Round" step 3).
 
 ## Deferral bookkeeping
 
-SKILL.md "Round" step 3: undoing a deferred set preserves plan, status, log and backlog
-bookkeeping. For each deferred item, restore its backlog row if landing deleted it, or add one if
-it had none; set its State `deferred`. Record what landed, the blocker and last output, open Fixes,
-and any unanswered question in its Description. If the lane branch was saved as `keep/<item>`,
-record that branch there too. Remove its Fixes lines from status and its entries from `Rows:` and
-the gates, and log `defer: <item> — <reason>`.
+SKILL.md "Round" step 3: undoing a deferred set preserves plan, status, log and ticket
+bookkeeping. Release each deferred item's ticket with `work release <ID> --defer "<what landed,
+the blocker and last output, open Fixes, any unanswered question, its keep/ branch>"`, remove its
+Fixes lines from status and its entries from the gates, and log `defer: <item> — <reason>`.
 
 ## Batch plan bookkeeping
 
 A batch plan (SKILL.md "Small rows skip planning") carries `Stage: ready` and a log, and its items
-quote each row's or ticket's title and description verbatim when created, since landing deletes a
-row before its review. Off the tool it also holds a `Rows:` line ("Rows line"), committed before
-any dispatch so it reserves them. Whether one bee takes several of its rows follows the pilot rule
-in [SKILL.md "Small rows skip planning"](../SKILL.md#small-rows-skip-planning).
-
-## Rows line
-
-plan-lifecycle "Planning a plan" step 1, off the tool: the plan's header lists every row it takes
-on one `Rows:` line, which alone marks them held while the plan is open — no backlog state does —
-and each item's landing deletes the rows its Covers takes (the repo's lane-integration step).
+quote each ticket's title and description verbatim when created, since the ticket closes before its
+review. Whether one bee takes several of its tickets follows the pilot rule in [SKILL.md "Small
+rows skip planning"](../SKILL.md#small-rows-skip-planning).
 
 ## Status file, log and landing
 

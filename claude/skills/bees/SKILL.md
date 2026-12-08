@@ -122,7 +122,7 @@ an `escape` line.
          land in the background, reuse its lane and start its review ([markdown-route.md
          "Status file, log and landing"](reference/markdown-route.md#status-file-log-and-landing));
          route every gap ("Intake"); report. Nothing `ready` after rechecking blocks as in
-         "Round" step 2, and no in-flight work can clear them → in a round, defer the blocked
+         "Round" step 1, and no in-flight work can clear them → in a round, defer the blocked
          units ("Round" step 3); otherwise report starvation and stop.
 - [ ] 7. Close once [markdown-route.md "Close"](reference/markdown-route.md#close) allows. A
          repo whose rule keeps full suites out of plans has no GATE row: its plan closes on that alone → "Plan close".
@@ -135,18 +135,16 @@ an `escape` line.
 - [ ] 8. Context hook fired → reference/handoff.md "When to hand off".
 ```
 
-A plan reserves its work by its plan task on the work tool ("The work tool"), else by its
-[Rows line](reference/markdown-route.md#rows-line).
+A plan reserves its tickets by its claimed plan task ("The work tool").
 
 ## Round
 
-A round (a repo's `/autopilot`) plans and runs the repo's delegated work with no owner step, until usage runs out. On the tool,
-"The work tool" replaces its sort, selection and backlog deferral; off it, each step names its
-procedure in [`reference/markdown-route.md`](reference/markdown-route.md):
+A round (a repo's `/autopilot`) plans and runs the repo's delegated work with no owner step, until usage runs out.
 
-1. **Sort** every `unsorted` backlog row: [markdown-route.md "Sort"](reference/markdown-route.md#sort).
-2. **Unblock, then select**: [markdown-route.md "Unblock and select"](reference/markdown-route.md#unblock-and-select).
-   None selected → step 5.
+1. **Unblock** every open plan's blocked items: [markdown-route.md "Unblock and select"](reference/markdown-route.md#unblock-and-select).
+2. **Select** the round's tickets by that section and the `work` skill's "Ready and blocked",
+   excluding tickets under a claimed plan task; file the round's plan task with `--sub` of the
+   selection and claim it before planning. None selected → step 5.
 3. **Plan** them as one plan (plan-lifecycle "Planning a plan"), a delegated plan, then run it
    through "Lifecycle" 5–8 to its close (step 7) and "Plan close". A plan a row brought skips
    planning: commit its `Stage: in progress` before its first dispatch, so no other round takes it, and
@@ -162,10 +160,10 @@ procedure in [`reference/markdown-route.md`](reference/markdown-route.md):
    **A plan never stops; it closes on what landed.** Past its budget it starts no new sub-item or
    fix unit, lets in-flight work hand back, defers every item still needing implementation or a
    blocking fix, then closes on what landed, after its final gate where it has one. A gate red on
-   the same check three times with no unit to defer: run that check on the plan's base SHA — red there → reuse the backlog row
-   naming that failure, or file a `BUG` row with the check and its output; the gate counts green
-   bar that check only where the repo's gate rule allows, naming the qualifying row in its gate
-   line. Otherwise, or green on the base since
+   the same check three times with no unit to defer: run that check on the plan's base SHA — red there → reuse the open ticket
+   naming that failure, or file a finding ("Intake") with the check and its output; the gate counts
+   green bar that check only where the repo's gate rule allows, naming the qualifying ticket in its
+   gate line. Otherwise, or green on the base since
    this plan broke it → an `owner:` question, and the plan stays open.
 4. **A round selects once**, sees its plans through their Fixes, any gates and "Plan close", then
    stops; the repo starts the next, so two rounds never compete for lanes and usage.
@@ -180,9 +178,9 @@ A round never schedules or polls itself.
 Small rows skip planning, since the full lifecycle on a few-line fix costs more than the fix.
 Step 3 first splits the selected rows: **small rows** — each in one area, 2 points or less, its
 rule or `feedback` already confirmed — go into one minimal **batch plan**; the rest are planned as
-step 3 says; on the work tool, a lone ticket gets no plan ("The work tool"). The batch plan holds a checklist; one `### <ID> · <title>` item per row, with
+step 3 says; a lone ticket gets no plan ("The work tool"). The batch plan holds a checklist; one `### <ID> · <title>` item per row, with
 `**Covers:** <its rule IDs> · <row>`; and, where the repo gates in plans, one `GATE-1` depending
-on every item; and its row quotes, stage and log, off the tool also its `Rows:` line ([markdown-route.md
+on every item; and its ticket quotes, stage and log ([markdown-route.md
 "Batch plan bookkeeping"](reference/markdown-route.md#batch-plan-bookkeeping)). It has no brief,
 expansion or plan review: the implementor diagnoses, fixes and reports its verification list,
 which you accept under the `plan` skill's "Test budget" before landing; each item lands and is
@@ -217,7 +215,8 @@ entry's ticket. Its `review`, `recheck` and `attach` belong to "Status and accep
 "Singleton fix-to-land".
 
 **Point, don't paste** (acceptance is the plan section, a fix the review file and ids), since a
-pasted line is paid again in your context. **The BEES line** is the outcome: a malformed one is
+pasted line is paid again in your context; never point a brief into another brief, which
+`bees-brief` refuses, since a bee reading it inherits another unit's scope and rules. **The BEES line** is the outcome: a malformed one is
 yours to judge after "Watching rounds" checks whether it is final, never an automatic re-run; `needs-decision` or `blocked` goes to briefs "Consults",
 `handoff` to briefs "Continue or spawn".
 
@@ -290,8 +289,7 @@ filter. This is execution state, not a review/gate fix unit: no `--kind fix`, no
 
 Agents report gaps and frictions — a missing capability, a confusing command, an unhelpful
 error, a step that took several tries — and you file each as a finding, never only a chat line,
-since an unfiled friction recurs in every session; **only you write** work state — the status files, and the backlog through `work` on the work tool ("The work tool"), else `docs/backlog.md` and the repo's findings file — since two lanes appending to one table conflict. A commit deleting a backlog row names its ID, so
-`git log --grep <ID>` finds where it went. Route each by
+since an unfiled friction recurs in every session; **only you write** work state — the status files, and the store through `work` ("The work tool") — since two lanes writing one state conflict. Route each by
 [`reference/intake.md`](reference/intake.md) at its hand-back and stop; never keep an independent gap queue in a status file. A rule failure enters the backlog through the repo's rules-status check for that area, where it has one: file each of its
 proposals by the same table. Owner questions follow the table's active-plan/no-plan route;
 only the owner starts a plan, bar an item's replan (`plan` skill "Replanning an item mid-run") and a
@@ -301,12 +299,11 @@ No row is ever added to a plan already past `ready` ([plan-lifecycle "Planning a
 
 ## The work tool
 
-A repo is on the work tool when it holds `.bees/config.json`: its tickets, specs and owner
+Bees runs on the work tool (a repo's `.bees/config.json`): its tickets, specs and owner
 questions live in the tool's store, read and written through
 `work`. Load the `work` skill before any write: it owns the tool's
 usage rules (search before filing, specs, asks and owner jobs, `WORK_ACTOR` and claims, closing
-after landing); this section adds only orchestration. Off the tool the backlog is Markdown
-([`reference/markdown-route.md`](reference/markdown-route.md)). The store holds no plan content:
+after landing); this section adds only orchestration. The store holds no plan content:
 every plan is a Markdown doc with its status file and log, whose only writer is you
 ([markdown-route.md "Status file, log and landing"](reference/markdown-route.md#status-file-log-and-landing)),
 and one task tracks it ("Plans are tickets" below).
@@ -333,16 +330,10 @@ and one task tracks it ("Plans are tickets" below).
   only where a rule is still unclear, give a concrete example (a number, a screen, a player's move)
   whenever you suggest a rule, and file the specs (`work file spec`) on the owner's yes.
 
-**Round** on the tool: follow the `work` skill's "Ready and blocked" section and exclude tickets
-under a claimed plan task. Select as many eligible tickets as
-[markdown-route.md "Unblock and select"](reference/markdown-route.md#unblock-and-select)
-says, and run its scout check (one already done → `work close <ID> --drop "done in <sha>"`). In an open plan,
-an item is startable once its Depends rows are ✅. File the round's plan task with `--sub` of the
-selection and claim it before planning. A lone eligible ticket gets no plan: use an `--entry <ID>` context and follow
+**Round**: in an open plan, an item is startable once its Depends rows are ✅. A lone eligible ticket gets no plan: use an `--entry <ID>` context and follow
 "Briefing an agent" to start it, then land, review and close it; a decision or draft it needs goes to an
 advisor briefed with `bees-brief --entry <ID> --kind advise`. A deferred ticket is
-`work release <ID> --defer "<what landed, the blocker, its keep/ branch>"`, the plan files kept as
-markdown-route.md "Deferral bookkeeping" says.
+released as [markdown-route.md "Deferral bookkeeping"](reference/markdown-route.md#deferral-bookkeeping) says.
 
 ### Singleton fix-to-land
 
