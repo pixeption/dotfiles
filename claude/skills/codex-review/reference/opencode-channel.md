@@ -22,7 +22,7 @@ Read before the first round of a session, and when a round fails or goes quiet.
 - [ ] -o names a new out-file; under bees $W/review-<unit>-r<N>.txt
 - [ ] every repo outside -C passed as an absolute --repo
 - [ ] while it runs: bees-watch <out-file>, never the .log
-- [ ] on finish: read the out-file and .usage; a Blocked: line is a failed round, not a result;
+- [ ] on finish: read the out-file and .usage, under bees only through bees-report; a Blocked: line is a failed round, not a result;
       one on a usage limit (429) means codex is unavailable, so the review is skipped (bees "Routing")
 ```
 

@@ -18,7 +18,7 @@ the round's directory (`/session/status` is scoped per directory) or a live wrap
 | `quiet but BUSY (tool running)` | a long tool call — a Unity suite can be silent for 20 minutes | leave it |
 | `quiet but BUSY (model stream …)` | a provider holding a stream open with no output | leave it: `opencode-round` fails the round itself (`Blocked: the model stream stalled`) after `OPENCODE_ROUND_STALL_MIN` (15) minutes unchanged; resume with `-s` and the same prompt |
 | `ACTIVITY UNKNOWN` | the server did not answer for the session | check the server |
-| `failed (…)` | the wrapper finished but the out-file is empty or carries its `Blocked:` line (an `error` event, a rejected ask, a non-zero `opencode run` exit, a run that never started or a session gone unreadable (a wedged server: `opencode-preflight --stop` once no round is attached), no final message, an unfinished final step, a review without a verdict); the wrapper exited 1 | read the out-file, decide |
+| `failed (…)` | the wrapper finished but the out-file is empty or carries its `Blocked:` line (an `error` event, a rejected ask, a non-zero `opencode run` exit, a run that never started or a session gone unreadable (a wedged server: `opencode-preflight --stop` once no round is attached), no final message, an unfinished final step, a review without a verdict); the wrapper exited 1 | read the out-file with `bees-report`, decide |
 | `DEAD` | the wrapper's PID (`.pid`) is gone and it never wrote `.usage` | check what it left, re-run |
 
 Under `--dir`, `failed` and `DEAD` reviews show as `history`, not flagged, once a newer round reviews
