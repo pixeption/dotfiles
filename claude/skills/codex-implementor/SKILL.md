@@ -20,8 +20,7 @@ $S/codex-round stop <out-file>    # stop a running round
 $S/opencode-preflight --stop      # stop the server: only when idle
 ```
 
-Exit 0 finished · 1 failed or refused · 2 usage · 3 codex unavailable; then read the out-file, under bees only through
-`bees-report` (bees "Rules", "Delegate execution, including reading").
+Exit 0 finished · 1 failed or refused · 2 usage · 3 codex unavailable. Under bees, follow bees "Delegate execution, including reading". Outside bees, read the out-file.
 A review's command lines are codex-review's "Run it".
 
 `tester --role <playtester|auditor> --lane <lane> -C <that lane> -p <brief> -o <out>` runs one

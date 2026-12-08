@@ -56,11 +56,12 @@ Read [`reference/plan-lifecycle.md`](reference/plan-lifecycle.md) to plan or cho
 4. **Evidence, not claims**: a suite count beside its `report: … · finished <HH:MM>` line timed to
    the round, a real run, a byte-identity check; never open the XML.
 5. **Delegate execution, including reading**: more than one diff, a few definitions or two reports
-   is a **scout**, whose evidence lands once while files you read stay every turn. Your one intake
-   path: a bee's hand-back ending on its `BEES:` line and, for a round, `bees-watch`'s one line;
-   then a report or out-file only through `~/.claude/skills/bees/scripts/bees-report <file>...`
-   (adding `--finding <IDs>` or `--lane <path> --since <sha>` in the same call), never Read or
-   `cat`, since a whole report stays in context every turn. Side work the
+   is a **scout**, whose evidence lands once while files you read stay every turn. For bee hand-backs, take only the `BEES:` trailer and any
+   verdict line. For wrapped rounds, use `bees-watch <out-file>` as the only status intake. Once it reports `finished`, run
+   `~/.claude/skills/bees/scripts/bees-report "$out" | grep -E '^(BEES: |APPROVE$|CHANGES_REQUIRED$|\(no BEES line:)'`
+   for the result. Use unfiltered `bees-report` only to diagnose a failed or malformed round, and
+   `--finding <IDs>` only to retrieve findings you need. Never open the out-file directly, since a
+   whole report stays in context every turn. Side work the
    owner asks for mid-session — a script, a settings edit, a process hunt — goes to a bee or a
    `handoff` session, never your context; an action only the owner can take keeps its Intake route
    ([`reference/intake.md`](reference/intake.md) "An action only the owner can take"). The bee or
