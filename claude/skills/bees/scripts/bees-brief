@@ -45,10 +45,12 @@ creates a plan's items from its Requirements section, needing no item section fo
 a legacy plan's named items. Both are the read-only planner: its standing rules plus the stage's
 block from templates/planner-<stage>.txt.
 A plan with a Requirements section points every unit at it beside the unit's section, never copying
-it; a legacy or batch plan's section carries its own acceptance.
+it; any other plan's section carries its own acceptance, and the brief names only the variant its
+item is: a legacy item's Outcome, a batch item's quoted ticket, or a task item's own fields.
 Exit 1 on a missing template, an existing brief or report (rounds are never overwritten, and two
 concurrent reviews never share a report), an unfilled placeholder in an include, a --set that
-fills nothing, --plan for fix or recheck, or a fix brief missing a label.
+fills nothing, --plan for fix or recheck, a fix brief missing a label, or stdin naming another
+brief file, since a bee reading another unit's brief inherits its scope and rules.
 """
 import argparse, json, pathlib, re, shlex, subprocess, sys
 
@@ -84,9 +86,12 @@ SPEC = {
 }
 REQUIREMENTS = re.compile(r"^## Requirements\s*$", re.M)
 ACCEPTANCE = {
-    True: "Acceptance: the requirements its Covers names, in the plan's Requirements section, read-only:",
-    False: "Acceptance: the section's own fields — a legacy item's Outcome, Right, Wrong and Rules, "
-           "a batch item's quoted backlog row.",
+    "requirements": "Acceptance: the requirements its Covers names, in the plan's Requirements section, read-only:",
+    "legacy": "Acceptance: the section's own fields — its Outcome, Right, Wrong and Rules (its Covers).",
+    "batch": "Acceptance: the section's own fields — its quoted ticket; with no Tests field it adds at most one "
+             "test or case per ticket, and its `tests:` line is the verification list the orchestrator accepts "
+             "before landing.",
+    "item": "Acceptance: the section's own fields — its Covers, Approach, Tests and Done when.",
 }
 SPEC_MARKERS = {"unsorted", "feedback", "none"}
 TICKET_ID = re.compile(r"(TASK|BUG|FIND)-")
@@ -112,9 +117,20 @@ def spec_lines(plan, units, role, kind, has_requirements):
     lines = [spec.format(plan=plan)] + \
             [line for u in units for line in section_lines(u)]
     if role in ("implementor", "reviewer"):
-        lines.append(ACCEPTANCE[has_requirements])
-        lines += [requirements] if has_requirements else []
+        if has_requirements:
+            lines += [ACCEPTANCE["requirements"], requirements]
+        else:
+            lines += list(dict.fromkeys(ACCEPTANCE[item_kind(u)] for u in units))
     return lines
+
+
+def item_kind(unit):
+    """Which acceptance an item section carries: a legacy item's Outcome, a batch item's quoted ticket, or its own fields."""
+    item = re.escape(unit.split(".")[0])
+    section = re.search(rf"^### {item} · .*?(?=^#{{1,3}} |\Z)", plan_text, re.M | re.S)[0]
+    if re.search(r"^\*\*Outcome:\*\*", section, re.M):
+        return "legacy"
+    return "batch" if re.search(r"^> ", section, re.M) else "item"
 
 
 def entry_lines(entry, specs, role):
@@ -267,6 +283,8 @@ fix_report = newest_fix_report() if a.kind == "recheck" and not doc_edit else No
 
 if not body and not lone_advise:
     fail("no unit lines on stdin (piece, decisions, conflicts)")
+if other_brief := re.search(r"\bbrief-[\w.-]+\.txt", body):
+    fail(f"stdin points into another brief ({other_brief[0]}): state the line it needs instead")
 if a.kind == "recheck" and not (fix_report or doc_edit or re.search(r"^Fix commits:[ \t]*\S", body, re.M)):
     fail(f"no report-{'_'.join(units)}-fix-r<N>.md, no Fix commits: line and no Doc edit: line on stdin: a recheck "
          "checks the evidence its fix recorded, the commits of a fix the orchestrator made, or a planning fix's plan doc")
