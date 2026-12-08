@@ -52,8 +52,8 @@ path, and recover a mistake by re-applying from a copy.
 Before committing, check the diff against the classes reviewers most often raise as Major:
 - Every doc, CLAUDE.md, skill or guidance line that describes what you changed now says the new thing.
 - Every acceptance row is applied or carries its recorded skip reason; none is dropped silently.
-- A deleted or merged test names a surviving test that asserts the same code or rule.
+- Test removals follow CLAUDE.md’s “Tests” guidance. When coverage is folded into a surviving test, name that test and the behavior it still proves.
 - The change covers every case, row or caller the acceptance names, not only the first.
-- Every required run and compile has its evidence in this session's report.
+- The report records evidence for each completed check and any obligation or ticket the repo’s landing rules require for a check that did not run or pass.
 - Your commit holds every file the item touched, and nothing of anyone else's.
 - A lock, slot or claim you take or inherit stays held until the step that needs it ends.
