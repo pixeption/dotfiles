@@ -61,6 +61,8 @@ The lane is `reuse`d before dispatch because the bee only claims it.
 One question, the area to look in, what "answered" looks like, and "read-only, no editor, no
 sub-agents, stop when answered, `Needs diagnosis` if it needs a run or a judgment". Paste its
 `Answer`/`Constraints` lines (`bee-scout.md`) into the implementor's brief, never the transcript.
+A scout job fits in about 3 minutes of lookups, since the hook stops it at 250 s: several questions
+go to several scouts at once, and aggregating a data set goes to `bee-opus-low` as a run.
 
 - Bad: "Diagnose why selection breaks after undo." (a diagnosis unit)
 - Good: "List every writer of `PuzzleProgress` and the tests that cover `UndoStack`; file:line each."
