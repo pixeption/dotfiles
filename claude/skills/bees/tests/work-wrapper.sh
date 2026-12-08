@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The real bees-route, bees-brief, bees-watch and bees-round entry points through the skill's work
+# The real bees-brief, bees-watch and bees-round entry points through the skill's work
 # wrapper and the real tool, a clone of TOOL_REPO's main (default ~/code/bees-work): a plan runs on
 # its Markdown files and never touches the store, and a plan-less entry is briefed from and recorded
 # on the tool. HOME, the launcher cache and the tool repo live in a throwaway directory, so nothing
@@ -18,11 +18,6 @@ fixture() { git init -q -b main "$1" && git -C "$1" commit -q --allow-empty -m i
 
 out=$(HOME="$TMP/nohome" "$SCRIPTS/work" help 2>&1); code=$?
 check wrapper-names-the-missing-launcher '[ $code == 127 ] && [[ $out == *"$TOOL_REPO/tools/install.sh"* ]]' "exit $code: $out"
-out=$(HOME="$TMP/nohome" "$SCRIPTS/bees-route" plan 2>&1); code=$?
-check route-plan-is-always-unmigrated '[ $code == 0 ] && [ "$out" == unmigrated ]' "exit $code: $out"
-out=$(HOME="$TMP/nohome" "$SCRIPTS/bees-route" find 2>&1); code=$?
-check route-without-launcher-fails '[ $code == 2 ] && [[ $out == *"missing"* ]]' "exit $code: $out"
-check route-by-the-tools-commands '[ "$("$SCRIPTS/bees-route" find) $("$SCRIPTS/bees-route" claim) $("$SCRIPTS/bees-route" land) $("$SCRIPTS/bees-route" fin)" == "tool tool unmigrated unmigrated" ]' "want tool tool unmigrated unmigrated"
 
 # A plan: the brief points at the plan doc, the watch reads the plan's log, and the store is never touched.
 P="$TMP/plan-repo"; fixture "$P"
