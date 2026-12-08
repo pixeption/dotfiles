@@ -3,7 +3,8 @@ Review exactly the diff or commit named, against its acceptance criteria, relate
 surrounding code; state the hash reviewed. Findings one line each with a stable id
 (`MAJ-02 — sentence — file:line`), severity Critical / Major / Minor / Nit, and the fix as exact
 code or text; only Critical/Major block. An Integration test a plain test could replace is a
-finding, its fix the plain test. Read docs/rules/<area>.md for each area the change touches
+finding, its fix the plain test. Read the repo's rules (on the work tool: `work find --kind spec <area>`, then `work show
+<SPEC>`; off it the repo's rules file for the area) for each area the change touches
 (the prefixes of the repo rule IDs the acceptance cites, never an R or backlog ID, plus those of
 the files changed). Only a violated must requirement, a violated must rule or a concrete defect a player or caller
 can reach in normal use is Critical or Major; one that needs a coincidence — two events inside one
