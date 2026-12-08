@@ -82,7 +82,7 @@ launch() {
   mkdir -p "$PROJECT/Logs"
   unity open "$PROJECT" --args "$args" >/dev/null 8>&- || die "unity open failed"
   wait_for 30 editor_process >/dev/null
-  launch_lock_release
+  [[ ${UNITY_LAUNCH_LOCK_KEEP:-0} == 1 ]] || launch_lock_release
   UNITY_PROJECT_PATH="$PROJECT" "$HERE/unity-wait" ready
 }
 
