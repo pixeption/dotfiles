@@ -230,7 +230,7 @@ one line: on success only the artifact's path, exiting 0; on failure its actual 
 the retained log's path (`<cmd> failed (exit <n>): <last log line>; log <path>`), exiting with that
 status, so a notification costs one line. Each round's out-file is
 `docs/plans/<plan>.work/review-<unit>-r<N>.txt`, N counting up per unit (a plan-less ticket's in
-its scratch dir, attached to the ticket with `work attach` once read); watch it with
+its scratch dir; `bees-round` attaches each review and recheck to the ticket itself); watch it with
 `~/.claude/skills/bees/scripts/bees-watch <out-file>` or `--dir <plan>.work`. Read [`reference/watching.md`](reference/watching.md) on a flag or a
 termination; a stuck round goes to the owner in one line. A bee's hand-back is final when it ends
 on its role's last contract line — the BEES line, and for a reviewer the verdict after it — even
