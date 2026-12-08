@@ -12,7 +12,7 @@ description: >-
 Read the `## Autopilot` section of the repo's CLAUDE.md first. It holds everything repo-specific:
 
 - **Branch**: the checkout the round runs from, and where it lands if that differs.
-- **Gate**: the command a plan's GATE row runs, or none.
+- **Gate**: the repo's gate (its concept table's `gate` row), or none.
 - **Selection**: the order on top of `work find --ready`, using the rules below that it names.
 - **End of round**: steps run after the digest, before the successor (push, build, `/playtest`).
 
@@ -54,9 +54,9 @@ with no options is asked for a free-text answer, recorded with
 
 ## End of round
 
-When the round stops, print the digest: `work find --closed --since <round start date>` (what
-landed), `work find --claimed` (what is in flight) and `work find --kind ask` (what waits on the
-owner). Run the section's end-of-round steps; a refused push or dispatch is reported, never forced.
+When the round stops, print the digest: the repo's concept table's `digest` row, with the round
+start date; with no such row, `work find --closed --since <round start date>` (what landed),
+`work find --claimed` (what is in flight) and `work find --kind ask` (what waits on the owner). Run the section's end-of-round steps; a refused push or dispatch is reported, never forced.
 
 Then, with Claude usage left and unless the round stopped because nothing was eligible, chain the
 next round as a bees successor (bees reference/handoff.md "Spawning the successor", work tool

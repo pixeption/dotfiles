@@ -223,7 +223,8 @@ text: fix the section structurally rather than adding rounds.
 
 ## Reading the findings back
 
-Read the out-file directly. Triage as lead: apply what you agree with (paste the reviewer's fix
+Read the out-file directly; under bees only through `bees-report` (bees "Rules", "Delegate execution,
+including reading"). Triage as lead: apply what you agree with (paste the reviewer's fix
 text), apply differently or reject with a reason, treat suggestions as optional. Under bees, a
 recheck returns `Fixed / Partial / Open / Regressed` id lists scoped to the listed findings plus
 anything the fix introduced; a clean review is valid.

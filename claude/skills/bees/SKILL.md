@@ -165,7 +165,7 @@ procedure in [`reference/markdown-route.md`](reference/markdown-route.md):
    stops; the repo starts the next, so two rounds never compete for lanes and usage.
 5. **Stop** when nothing is eligible, at the Claude usage limit (no new unit; in-flight units land),
    or once every plan is closed or waits on an `owner:` question; then print
-   `tools/digest.sh --since <round start date>`.
+   the repo's digest (its CLAUDE.md concept table's `digest` row) since the round start date.
 
 A round never schedules or polls itself.
 
