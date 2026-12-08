@@ -9,6 +9,7 @@
 #   bees-round recheck <ctx> [--fresh <reason>] [--from <sha>] <unit>-fix<k> <sha> <id>[,<id>…] [--fix-commits <sha>[,<sha>…]]
 #   bees-round reviews <ctx>:<unit>:<sha>…
 #   bees-round attach <ctx> <file>
+#   bees-round checkpoint <ctx> <reason>
 #   bees-round [<cmd>] --help
 #
 # new writes the context <rounds home>/<ctx>; every other command reads only that file, never the
@@ -71,6 +72,11 @@
 # and a handoff before spawning the successor, since a worker never writes work state. A plan's
 # reports already sit in <plan>.work. The verdict and the landing are the orchestrator's: a plan's
 # `review:` log line and the repository's landing procedure, then `work close` for an entry.
+# checkpoint, in a plan context only, is the one docs-only commit a session makes when it stops (an
+# owner wait, `ready` or the close; reference/markdown-route.md "Status file, log and landing"):
+# it commits the plan, <plan>.status.md and <plan>.log.md, by path, in the plan's repo as
+# `docs(plans): <plan> — checkpoint: <reason>`, leaving every other staged or unstaged change, and
+# prints the commit, or `nothing to checkpoint` when those files match HEAD.
 # bees-round runs every `work` call from the work repo.
 #
 # Output: a command logs to <out>/<cmd>-<unit>-r<N>.log, or to <rounds home>/failed/<ctx>-<cmd>.log
@@ -366,6 +372,15 @@ cmd_attach() {
   echo "${1##*/}"
 }
 
+cmd_checkpoint() {
+  local dir=${PLAN%/*} name=${PLAN##*/} files=() f
+  for f in "$PLAN" "${PLAN%.md}.status.md" "${PLAN%.md}.log.md"; do [ ! -e "$f" ] || files+=("$f"); done
+  git -C "$dir" add -- "${files[@]}" || return 1
+  if git -C "$dir" diff --cached --quiet HEAD -- "${files[@]}"; then echo "nothing to checkpoint"; return 0; fi
+  git -C "$dir" commit -q -m "docs(plans): ${name%.md} — checkpoint: $1" -- "${files[@]}" || return 1
+  git -C "$dir" rev-parse HEAD
+}
+
 enter() { # enter <cmd> <ctx> <args ok: 1|0> <usage> [entry]: loads the context, an entry context when asked, else fails with a log under failed/
   local failed="$home/failed/$2-$1.log" why
   load "$2" || logged "$1" "$failed" refuse 2 "$1: $why"
@@ -375,9 +390,9 @@ enter() { # enter <cmd> <ctx> <args ok: 1|0> <usage> [entry]: loads the context,
     logged "$1" "$failed" refuse 2 "$1: $2 is a plan context, whose reports already sit in <plan>.work; $1 needs an entry context"
 }
 
-[[ ${2:-} != -h && ${2:-} != --help ]] || { case $1 in new|start|review|recheck|reviews|attach) usage "$1"; exit 0 ;; *) usage >&2; exit 2 ;; esac; }
+[[ ${2:-} != -h && ${2:-} != --help ]] || { case $1 in new|start|review|recheck|reviews|attach|checkpoint) usage "$1"; exit 0 ;; *) usage >&2; exit 2 ;; esac; }
 first=${2:-x}; [ "${1:-}" != reviews ] || first=${first%%:*}
-case ${1:-} in new | start | review | recheck | attach)
+case ${1:-} in new | start | review | recheck | attach | checkpoint)
   [[ $first =~ ^[A-Za-z0-9._-]+$ ]] || logged "$1" "$home/failed/$1.log" refuse 2 "$1: invalid context name: $first" ;;
 esac
 ctx=${2:-} codex_round="$HOME/.claude/skills/codex-implementor/scripts/codex-round"
@@ -422,5 +437,10 @@ case ${1:-} in
     shift 2
     enter attach "$ctx" $(($# == 1)) "<file>" entry
     logged attach "$OUT/attach-${1##*/}.log" cmd_attach "$1" 3>&2 ;;
+  checkpoint)
+    shift 2
+    enter checkpoint "$ctx" $(($# == 1)) "<reason>"
+    [ -z "$ENTRY" ] || logged checkpoint "$home/failed/$ctx-checkpoint.log" refuse 2 "checkpoint: $ctx is an entry context; checkpoint needs a plan context"
+    logged checkpoint "$OUT/checkpoint.log" cmd_checkpoint "$1" ;;
   *) usage >&2; exit 2 ;;
 esac

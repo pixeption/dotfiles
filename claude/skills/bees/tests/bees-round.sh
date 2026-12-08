@@ -102,6 +102,13 @@ check start-fix-unit-briefs-kind-fix '[ $code == 0 ] && [[ $out == */brief-U-01-
 before=$(snapshot "$A" pa U-04-fix1 lane-2)
 out=$("$ROUND" start a U-04-fix1 lane-2 </dev/null); code=$?
 check failed-brief-restores-lane-and-deletes-branch '[ $code != 0 ] && [ "$(snapshot "$A" pa U-04-fix1 lane-2)" == "$before" ] && [ -z "$(git -C "$A/.claude/worktrees/lane-2" branch --show-current)" ]' "exit $code: $out; before $before now $(snapshot "$A" pa U-04-fix1 lane-2)"
+C="$TMP/repo-c"; mkdir -p "$C/docs" && git init -q -b main "$C" && printf plan > "$C/docs/pc.md" && git -C "$C" add docs && git -C "$C" commit -qm init
+"$ROUND" new c --work-repo "$C" --plan "$C/docs/pc.md" --branch bc --out "$TMP/out-c" >/dev/null
+printf 'plan2' > "$C/docs/pc.md"; printf status > "$C/docs/pc.status.md"; printf log > "$C/docs/pc.log.md"; printf x > "$C/other"; git -C "$C" add other
+out=$("$ROUND" checkpoint c "owner wait"); code=$?
+check checkpoint-commits-only-the-plan-files-once '[ $code == 0 ] && [ "$out" == "$(git -C "$C" rev-parse HEAD)" ] && [ "$(git -C "$C" log -1 --format=%s)" == "docs(plans): pc — checkpoint: owner wait" ] && [ "$(git -C "$C" show --format= --name-only HEAD | sort | tr "\n" " ")" == "docs/pc.log.md docs/pc.md docs/pc.status.md " ] && [ "$(git -C "$C" diff --cached --name-only)" == other ]' "exit $code: $out"
+out=$("$ROUND" checkpoint c ready); code=$?
+check checkpoint-with-nothing-changed-commits-nothing '[ $code == 0 ] && [ "$out" == "nothing to checkpoint" ] && [ "$(git -C "$C" rev-list --count HEAD)" == 2 ]' "exit $code: $out"
 fi
 
 
