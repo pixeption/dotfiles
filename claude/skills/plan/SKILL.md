@@ -102,6 +102,10 @@ a read-only diagnosis before the fix it scopes — keep code and its tests in on
 into sub-items that need each other's uncommitted work. An item whose score you cannot name starts
 with a read-only diagnosis sub-item (3) that returns the rest.
 
+A score measures difficulty, not volume, so cap volume too: a sub-item touches about 30 files or
+rows at most, because past that an implementor runs out of context. Split a bigger one, or route
+its mechanical bulk to a script or a procedure (bees "Routing").
+
 ## Item fields by stage
 
 A plan's `Stage:` takes a value from bees `templates/status.md`; bees plan-lifecycle "Planning a

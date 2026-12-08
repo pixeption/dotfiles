@@ -95,6 +95,8 @@ stage first.
    applied then tested — by `bee-sonnet-high`, since following steps needs no judgment; a gate's
    suites run by `bee-haiku`, since running one script and reporting it is cheaper
    still; a step that fails or does not match stops it with a report, never an improvised fix.
+   **Bulk** past the plan "Scoring" volume cap — the same mechanical edit over many files or rows —
+   goes to a script or to `bee-sonnet-high` as a procedure, never to an implementor.
 3. **Codex unavailable**: log `review: skipped, codex unavailable`.
    **A Claude usage limit**: start no new unit; report the pause, since codex does not implement.
 
