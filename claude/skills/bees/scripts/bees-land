@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# Land a lane: rebase the commits of <lane-dir> onto the branch checked out in <target-checkout>,
+# squash them into one commit on that branch, and move the branch, index and worktree to it while
+# keeping the target's uncommitted edits, never stashing or resetting them.
+#
+#   bees-land <target-checkout> <lane-dir> [--push] [message]
+#
+# The lane must be a clean worktree of the same repository, whose refs use the files backend. The
+# message defaults to the lane's one commit's; several commits need one. The target's index.lock and
+# HEAD.lock are held from revalidation through publication, so a concurrent switch or commit there is
+# refused, and the branch moves only by compare-and-swap against the tip captured at the start. The
+# squash's short SHA is printed once the branch, index and worktree hold it; the lane is then detached
+# there, and --push runs `git push origin <branch>`.
+# Exit 2: refused or rolled back, one line on stderr; the lane is back at its own tip unless the line
+# says the rollback failed. Exit 3: landed locally, but detaching the lane or the push failed; stderr
+# has the retry.
+set -euo pipefail
+usage="usage: bees-land <target-checkout> <lane-dir> [--push] [message]"
+case ${1:-} in -h|--help) echo "$usage"; exit 0 ;; esac
+fail(){ echo "bees-land: $*" >&2; exit 2; }
+[ $# -ge 2 ] || fail "$usage"
+command -v git >/dev/null || fail "git not found; install git"
+top(){ git -C "$1" rev-parse --show-toplevel 2>/dev/null; }
+target=$(top "$1") || fail "no such checkout: $1"
+lane=$(top "$2") || fail "no such lane: $2"
+shift 2; push=
+if [ "${1:-}" = --push ]; then push=1; shift; fi
+[ $# -le 1 ] || fail "$usage"
+msg=${1:-}
+cd "$target"
+branch=$(git symbolic-ref -q --short HEAD) || fail "$target has no branch checked out"
+tip=$(git rev-parse --verify -q HEAD) || fail "$target has no commits"
+common(){ git -C "$1" rev-parse --path-format=absolute --git-common-dir; }
+[ "$lane" != "$target" ] && [ "$(common "$lane")" = "$(common .)" ] || fail "$lane is not another worktree of $target's repository"
+[ -z "$(git -C "$lane" status --porcelain)" ] || fail "$lane has uncommitted changes; commit or drop them"
+lanetip=$(git -C "$lane" rev-parse HEAD)
+n=$(git rev-list --count "$tip..$lanetip")
+((n)) || fail "nothing to land: $lane has no commits beyond $branch"
+((n == 1)) || [ -n "$msg" ] || fail "$lane has $n commits; give the squash a message"
+msg=${msg:-$(git log -1 --format=%B "$lanetip")}
+
+[ "$(git rev-parse --show-ref-format 2>/dev/null)" = files ] || fail "$target's refs do not use the files backend; land by hand"
+
+if ! git -C "$lane" rebase -q --no-update-refs "$tip" >/dev/null 2>&1; then
+  paths=$(git -C "$lane" diff --name-only --diff-filter=U | paste -sd ' ' -)
+  git -C "$lane" rebase --abort 2>/dev/null || git -C "$lane" reset -q --keep "$lanetip" 2>/dev/null ||
+    fail "rollback failed: inspect $lane (expected $lanetip)"
+  fail "$lane conflicts with $branch in: ${paths:-unknown paths}; resolve by rebasing the lane by hand"
+fi
+refuse(){ git -C "$lane" reset -q --keep "$lanetip" 2>/dev/null || echo "bees-land: cannot restore $lane to $lanetip" >&2; fail "$@"; }
+tree=$(git rev-parse "$(git -C "$lane" rev-parse HEAD)^{tree}")
+[ "$tree" != "$(git rev-parse "$tip^{tree}")" ] || refuse "nothing to land: $lane's changes are already on $branch"
+new=$(git commit-tree "$tree" -p "$tip" -m "$msg" 2>/dev/null) \
+  || refuse "cannot create the squash commit; check Git author identity and repository permissions"
+
+gitdir=$(git rev-parse --absolute-git-dir)
+tmp=$(mktemp -d) || refuse "cannot allocate a temporary index for $target"
+ilock= hlock=
+trap 'rm -rf "$tmp"; rm -f ${ilock:+"$ilock"} ${hlock:+"$hlock"}' EXIT
+take(){ (set -o noclobber; : > "$gitdir/$1.lock") 2>/dev/null || refuse "$target is busy (its $1.lock exists); rerun when it is free"; }
+take index; ilock=$gitdir/index.lock
+take HEAD; hlock=$gitdir/HEAD.lock
+[ "$(git symbolic-ref -q HEAD)" = "refs/heads/$branch" ] && [ "$(git rev-parse HEAD)" = "$tip" ] \
+  || refuse "$target left $branch at ${tip:0:7} during landing; rerun"
+delta(){ git diff --binary "$tip" "$new"; }
+cp "$gitdir/index" "$tmp/index" || refuse "cannot copy $target's index"
+delta | GIT_INDEX_FILE=$tmp/index git apply --whitespace=nowarn --cached 2>/dev/null || refuse "staged edits in $target conflict with the landing"
+delta | git apply --whitespace=nowarn --check 2>/dev/null || refuse "uncommitted edits in $target conflict with the landing"
+is_gitlink(){ local e; IFS= read -rd '' e < <(git ls-files -sz -- ":(literal)$1") && [[ $e == "160000 "*" 0"$'\t'"$1" ]]; }
+is_plain_dir(){ [ -d "$1" ] && [ ! -L "$1" ] && [ ! -e "$1/.git" ] && ! is_gitlink "$1"; }
+record(){ if is_plain_dir "$1"; then git update-index --force-remove -- "$1"; else git update-index --add --remove --replace -- "$1"; fi; }
+snapshot(){
+  cp "$gitdir/index" "$tmp/$1" &&
+    git diff -z --name-only --no-renames "$tip" "$new" | while IFS= read -rd '' p; do GIT_INDEX_FILE=$tmp/$1 record "$p" || exit; done &&
+    GIT_INDEX_FILE=$tmp/$1 git write-tree
+}
+pre=$(snapshot pre) && cp "$tmp/pre" "$tmp/post" && delta | GIT_INDEX_FILE=$tmp/post git apply --whitespace=nowarn --cached 2>/dev/null &&
+  post=$(GIT_INDEX_FILE=$tmp/post git write-tree) || refuse "cannot record $target's checkout before landing"
+cas(){ git -C "$lane" update-ref -m "$1" "refs/heads/$branch" "$2" "$3" 2>/dev/null; }
+cas bees-land "$new" "$tip" || refuse "$branch moved or its update was refused; nothing landed"
+changed(){ git diff --name-only "$1" "$2" | LC_ALL=C sort; }
+restore(){
+  cur=$(snapshot cur) && [ -z "$(LC_ALL=C comm -12 <(changed "$pre" "$cur") <(changed "$post" "$cur"))" ] &&
+    git diff --binary "$cur" "$pre" | git apply --allow-empty --whitespace=nowarn 2>/dev/null
+}
+rollback(){ restore && cas "bees-land rollback" "$tip" "$new" || fail "rollback failed: inspect $target ($branch and git status); the lane stays rebased"; }
+delta | git apply --whitespace=nowarn 2>/dev/null || { rollback; refuse "the worktree patch failed in $target; nothing landed"; }
+{ cat "$tmp/index" > "$ilock" && mv -f "$ilock" "$gitdir/index"; } || { rollback; refuse "cannot write $target's index; nothing landed"; }
+ilock=; rm -f "$hlock"; hlock=
+short=$(git rev-parse --short "$new"); echo "$short"
+git -C "$lane" checkout -q --detach "$new" 2>/dev/null ||
+  { printf 'bees-land: landed %s on %s, but cannot detach the lane; retry: git -C %q checkout --detach %s\n' "$short" "$branch" "$lane" "$new" >&2; exit 3; }
+[ -z "$push" ] || git push -q origin "$branch" ||
+  { printf 'bees-land: landed locally on %s; push failed; retry: git -C %q push origin %q\n' "$branch" "$target" "$branch" >&2; exit 3; }
