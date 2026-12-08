@@ -8,9 +8,9 @@ SCRIPT="$here/../scripts/bee-scout-deadline"
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 fail=0
 
-call() { # call <agent|""> [VAR=value …]: sets $out and $code
+call() { # call <agent|""> [VAR=value …]: sets $out and $code; $TOOL defaults to Grep
   local agent=$1; shift
-  out=$(jq -nc --arg a "$agent" '{session_id: "s", hook_event_name: "PreToolUse", tool_name: "Grep", tool_input: {}}
+  out=$(jq -nc --arg a "$agent" --arg t "${TOOL:-Grep}" '{session_id: "s", hook_event_name: "PreToolUse", tool_name: $t, tool_input: {}}
       + if $a == "" then {} else {agent_id: $a, agent_type: "bee-scout"} end' \
     | env TMPDIR="$TMP" "$@" "$SCRIPT" 2>&1); code=$?
 }
@@ -24,5 +24,6 @@ expect() { # expect <label> allow|deny
 call ""; expect "no agent_id" allow
 call A; expect "within the limit" allow
 call A BEE_SCOUT_DEADLINE=0; expect "past the limit" deny
+TOOL=SubagentHandback call A BEE_SCOUT_DEADLINE=0; expect "handback past the limit" allow
 
 exit $fail

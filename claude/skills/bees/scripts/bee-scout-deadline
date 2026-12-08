@@ -3,13 +3,14 @@
 have passed since its first one, so it must report with what it has.
 
 Each call appends its time to a log in $TMPDIR, keyed by session and agent; no agent_id means no output.
+SubagentHandback always passes, since it carries the report the limit asks for.
   BEE_SCOUT_DEADLINE   default 250: the waiting implementor's prompt cache goes cold at 5 idle minutes
 """
 import json, os, pathlib, sys, time
 
 hook = json.load(sys.stdin)
 sid, agent = hook.get("session_id"), hook.get("agent_id")
-if not (sid and agent):
+if hook.get("tool_name") == "SubagentHandback" or not (sid and agent):
     sys.exit(0)
 limit = int(os.environ.get("BEE_SCOUT_DEADLINE", 250))
 log = pathlib.Path(os.environ.get("TMPDIR", "/tmp")) / f"bee-scout-deadline-{sid}-{agent}"
